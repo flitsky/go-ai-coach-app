@@ -47,11 +47,36 @@ internal enum class UiLanguage(
 internal val LocalUiStrings = staticCompositionLocalOf { UiStringsKorean }
 
 /**
- * 저장된 표시 언어 — 이름이 없거나 알 수 없는 값이면 한국어다(값 하나 때문에 앱이 죽지 않게).
+ * 기기 언어 태그(예: `"ko-KR"`, `"ja-JP"`, `"zh-Hans-CN"`, `"en-US"`, `"de-DE"`)를 앱 표시 언어로 옮긴다.
+ * 지원하는 4개 언어 중 한국어·일본어·중국어는 각 언어로, 영어 및 그 외 모든 언어는 **영어**를 기본값으로 쓴다.
+ */
+internal fun defaultUiLanguageForLocaleTag(languageTag: String?): UiLanguage =
+    when (
+        languageTag
+            ?.trim()
+            ?.lowercase()
+            ?.substringBefore('-')
+            ?.substringBefore('_')
+    ) {
+        "ko" -> UiLanguage.Korean
+        "ja" -> UiLanguage.Japanese
+        "zh" -> UiLanguage.ChineseSimplified
+        else -> UiLanguage.English
+    }
+
+/** 플랫폼 OS의 현재 표시 언어 태그(예: Android `Locale.getDefault().toLanguageTag()`, iOS `NSLocale.preferredLanguages`). */
+internal expect fun systemLanguageTag(): String
+
+/**
+ * 저장된 표시 언어 — 사용자가 직접 고른 값이 있으면 그것을 따르고, 고른 적이 없거나 알 수 없는 값이면
+ * 기기 OS 언어(미지원 언어는 영어)로 시작한다(값 하나 때문에 앱이 죽지 않게).
  * 컴포즈 밖(공유로 사진을 받는 문 — 백로그 #263)도 이것으로 읽는다.
  */
-internal fun savedUiLanguage(store: UiLanguageStorePort): UiLanguage =
-    store.loadName()?.let { name -> UiLanguage.entries.firstOrNull { it.name == name } } ?: UiLanguage.Korean
+internal fun savedUiLanguage(
+    store: UiLanguageStorePort,
+    defaultLanguage: UiLanguage = defaultUiLanguageForLocaleTag(systemLanguageTag()),
+): UiLanguage =
+    store.loadName()?.let { name -> UiLanguage.entries.firstOrNull { it.name == name } } ?: defaultLanguage
 
 /**
  * 화면 표시 언어를 트리 전역에 공급한다.
