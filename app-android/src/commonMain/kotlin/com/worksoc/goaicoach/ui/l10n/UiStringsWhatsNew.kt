@@ -21,6 +21,27 @@ internal class WhatsNewRelease(
 
 internal object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> = listOf(
+        // 1.8.8 — 최초 실행 시 기기 OS 언어 자동 감지(한국어·영어·일본어·중국어, 그 외 영어 기본값) + 사진 공유 진입 언어 동기화(사용자 2026-11-29).
+        WhatsNewRelease(versionCode = 10808, versionName = "1.8.8") { language ->
+            when (language) {
+                UiLanguage.Korean -> listOf(
+                    "앱을 처음 켤 때 기기 언어(한국어·영어·일본어·중국어)를 자동으로 따라가며, 그 외 언어 환경에서는 영어가 기본으로 열려요.",
+                    "설정에서 직접 고른 언어는 그대로 유지되고, 바둑판 사진을 공유해서 들어올 때도 기기 언어가 반영돼요.",
+                )
+                UiLanguage.English -> listOf(
+                    "On first launch, the app now automatically follows your device language (English, Korean, Japanese, Simplified Chinese), defaulting to English otherwise.",
+                    "Your manual language choice in Settings is preserved, and shared board-photo imports now respect your device language too.",
+                )
+                UiLanguage.Japanese -> listOf(
+                    "初回起動時に端末の言語（日本語・英語・韓国語・中国語）へ自動で合わせ、その他の言語環境では英語が初期表示されるようになりました。",
+                    "設定で選んだ言語はそのまま保持され、碁盤写真を共有して開いたときも端末言語が反映されます。",
+                )
+                UiLanguage.ChineseSimplified -> listOf(
+                    "首次启动时会自动跟随设备系统语言（中文、英语、韩语、日语），其他语言环境默认以英语显示。",
+                    "在设置中手动选择的语言会保持不变，从分享棋盘照片进入时也会应用设备语言。",
+                )
+            }
+        },
         // 1.8.7 — 1.8.5 이후 프로덕션 직행 통합본(1.8.6은 내부 테스트만 거침):
         // 오늘의 운세 금박 프리미엄 연출 + 전용 특별 운세 120편·행운 포인트, 「바둑판 촬영 분석」 대국 본 메뉴 승격·실험실 중복 제거,
         // 끝난 판 좌상단 ← 홈, 이전 대국 이어하기 안전 보호, QA-04~23 사용성 개선 + 인앱 스토어 리뷰 API(사용자 2026-11-25).
