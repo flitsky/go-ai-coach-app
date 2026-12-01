@@ -21,6 +21,27 @@ internal class WhatsNewRelease(
 
 internal object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> = listOf(
+        // 1.8.9 — 프리미엄 연간 구독 패스 선택기 + 스토어 실가격 기반 동적 할인율 배지 추가(사용자 2026-12-02).
+        WhatsNewRelease(versionCode = 10809, versionName = "1.8.9") { language ->
+            when (language) {
+                UiLanguage.Korean -> listOf(
+                    "프리미엄 구독에 연간 요금제가 추가되어, 월간·연간 중 원하는 주기를 직접 고를 수 있어요.",
+                    "연간 요금제에는 월간 대비 절약되는 할인율이 자동으로 계산되어 함께 표시돼요.",
+                )
+                UiLanguage.English -> listOf(
+                    "Added a yearly option to the Premium subscription, so you can choose between monthly and yearly billing.",
+                    "The yearly option automatically shows how much you save compared with monthly billing in your local currency.",
+                )
+                UiLanguage.Japanese -> listOf(
+                    "プレミアム登録に年額プランを追加し、月額・年額からご希望の周期を選べるようになりました。",
+                    "年額プランには月額と比べた割引率が、お住まいの地域の価格に合わせて自動表示されます。",
+                )
+                UiLanguage.ChineseSimplified -> listOf(
+                    "高级订阅新增年度方案，可在月度与年度周期之间自由选择。",
+                    "年度方案会根据当地商店价格自动计算并显示相对月度的立省比例。",
+                )
+            }
+        },
         // 1.8.8 — 최초 실행 시 기기 OS 언어 자동 감지(한국어·영어·일본어·중국어, 그 외 영어 기본값) + 사진 공유 진입 언어 동기화(사용자 2026-11-29).
         WhatsNewRelease(versionCode = 10808, versionName = "1.8.8") { language ->
             when (language) {

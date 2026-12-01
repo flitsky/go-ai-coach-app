@@ -50,7 +50,7 @@ AI와 대국하며 실수를 색으로 짚어주는 무료 바둑 학습 앱, �
 앱 설치와 기본 대국(착수, 계가, 접바둑 등)은 완전히 무료입니다.
 형세 보기·추천 수 같은 AI 코칭 기능은 캐릭터와 두는 대국마다 3회씩 무료로 써 볼 수 있습니다(광고 없이, 누구나). 더 쓰고 싶을 때는 두 가지 방법이 있습니다. 짧은 광고를 한 번 보면 1시간 동안 전부 열리고(그 1시간 안에는 새 대국을 여러 판 시작해도 계속 이용 가능), 매일 출석해서 받은 1회권으로는 광고 없이 한 번씩 쓸 수 있습니다.
 무르기도 캐릭터와 두는 대국마다 3회씩 무료이고, 같은 광고 1시간 활성화로 열리며, 출석 3일차 보상으로 영구 해금됩니다.
-광고 없이 편하게 쓰고 싶다면 프리미엄 구독(월 3,900원)이 있습니다. 구독 중에는 광고 없이 이용할 수 있고, AI 코칭 기능을 무제한으로 쓸 수 있으며, 상대 캐릭터를 모두 고를 수 있습니다. 구독은 해지하기 전까지 자동으로 갱신되며, 해지는 Play 스토어의 구독 관리에서 언제든 할 수 있습니다.
+광고 없이 편하게 쓰고 싶다면 프리미엄 구독(월 3,900원 · 연 29,000원)이 있습니다. 구독 중에는 광고 없이 이용할 수 있고, AI 코칭 기능을 무제한으로 쓸 수 있으며, 상대 캐릭터를 모두 고를 수 있습니다. 구독은 해지하기 전까지 자동으로 갱신되며, 해지는 Play 스토어의 구독 관리에서 언제든 할 수 있습니다.
 
 [이런 분께 추천합니다]
 - 바둑을 처음 배우는 입문자부터, 자신의 실수를 구체적으로 짚어줄 코치가 필요한 중급자까지
@@ -114,7 +114,7 @@ Installing the app and playing (stones, scoring, handicap and all) is free.
 
 Evaluation and top moves are free three times each in every game against a character, no ad needed. Beyond that, one short ad unlocks them for a full hour, or a single-use pass from your daily check-in covers one use. Undo: 3 free per game, the same ad hour, or permanent as the day-3 check-in reward.
 
-If you would rather not watch ads, there is a Premium subscription (billed monthly; the price for your country is shown on this page). While it is active there are no ads, the coaching features work without limit, and every opponent is available. It renews until you cancel it in the Play Store.
+If you would rather not watch ads, there is a Premium subscription (billed monthly or yearly; the price for your country is shown on this page). While it is active there are no ads, the coaching features work without limit, and every opponent is available. It renews until you cancel it in the Play Store.
 
 [WHO IT'S FOR]
 - Beginners, and anyone who wants a coach that can say exactly which move was the mistake
@@ -148,7 +148,31 @@ Go, Baduk, Weiqi, igo, Go AI, Go game, Go review, learn Go, Go lessons, Go coach
    · **앱 안 「새로워진 점」도 같은 범위로**(백로그 #257) — `app-android/src/main/java/com/worksoc/goaicoach/ui/l10n/UiStringsWhatsNew.kt`에 그 versionCode로 묶음을 더한다(4개 언어, 더 짧게).
      묶음이 없는 버전에는 앱에서 아무것도 안 뜬다. 1.4.0 묶음은 2026-10-13에 미리 적어 두었다.
 
-──────── 지금 붙여넣을 것 — 1.8.7 (versionCode 10807, 2026-11-25) ────────
+──────── 지금 붙여넣을 것 — 1.8.9 (versionCode 10809, 2026-12-02) ────────
+
+<ko-KR>
+프리미엄 연간 구독 패스가 추가되었습니다.
+
+· 월간·연간 요금제 중 원하는 주기를 직접 선택해 구독할 수 있어요
+· 연간 요금제 선택 시 월간 대비 절약되는 할인율이 자동으로 계산되어 표시돼요
+· 기존 1.8.8 기기 언어 자동 감지 변경점도 앱 내 「새로워진 점」에서 확인할 수 있어요
+</ko-KR>
+<en-US>
+Added a Yearly Premium subscription option.
+
+· Choose between Monthly and Yearly billing right in the subscription screen
+· The Yearly option automatically displays your local currency savings percentage compared with monthly billing
+· Included the 1.8.8 device-language auto-detection summary in the in-app What's New dialog
+</en-US>
+<ja-JP>
+プレミアム登録に年額プランを追加しました。
+
+・購読画面で月額・年額からご希望のプランを選べるようになりました
+・年額プランには月額と比べた割引率が地域価格に合わせて自動表示されます
+・1.8.8の端末言語自動検出の案内もアプリ内「新着情報」から確認できます
+</ja-JP>
+
+──────── 지난 버전 — 1.8.7 (versionCode 10807, 2026-11-25) ────────
 
 ✅ **기준선은 1.8.5**(프로덕션 10805 — 2026-11-09; 1.8.6은 내부 테스트만 거침). 이 본문은 1.8.5 뒤에 사용자에게 달라진 전부를 담는다:
    1.8.7(오늘의 운세 금박 프리미엄 연출 + 전용 특별 운세 120편·행운 포인트, 「바둑판 촬영 분석」 이름 직관화·대국 본 메뉴 승격·실험실 중복 제거) +
