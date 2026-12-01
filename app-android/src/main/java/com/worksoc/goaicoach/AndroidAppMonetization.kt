@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.worksoc.goaicoach.application.diagnostic.DiagnosticEventLogPort
+import com.worksoc.goaicoach.application.premium.port.PremiumPlanSelection
 import com.worksoc.goaicoach.application.premium.state.PremiumState
 import com.worksoc.goaicoach.platform.AdsConsentManager
 import com.worksoc.goaicoach.platform.AppMonetization
@@ -15,8 +16,10 @@ import com.worksoc.goaicoach.platform.AppMonetization
  * 액티비티가 아니면 결제 · 광고가 「쓸 수 없음」인 규칙도 그 함수들 안에 그대로 있다.
  */
 internal class AndroidAppMonetization(private val context: Context) : AppMonetization {
-    override suspend fun performPremiumPurchase(diagnosticEventLog: DiagnosticEventLogPort) =
-        performPremiumPurchase(context, diagnosticEventLog)
+    override suspend fun performPremiumPurchase(
+        diagnosticEventLog: DiagnosticEventLogPort,
+        plan: PremiumPlanSelection?,
+    ) = performPremiumPurchase(context, diagnosticEventLog, plan)
 
     override suspend fun performPremiumPurchaseRestore(diagnosticEventLog: DiagnosticEventLogPort, currentState: PremiumState) =
         performPremiumPurchaseRestore(context, diagnosticEventLog, currentState)
@@ -28,6 +31,8 @@ internal class AndroidAppMonetization(private val context: Context) : AppMonetiz
         performPremiumAdGrant(context, diagnosticEventLog, currentState)
 
     override suspend fun queryPremiumProductInfo() = queryPremiumProductInfo(context)
+
+    override suspend fun queryPremiumPlans() = queryPremiumPlans(context)
 
     override suspend fun performBotCharacterPurchase() = performBotCharacterPurchase(context)
 

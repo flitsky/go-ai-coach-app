@@ -9,7 +9,7 @@ package com.worksoc.goaicoach.application.premium.port
  */
 interface PurchasePort {
     /** 구매 플로우를 실제로 띄우고, 완료(또는 취소/실패) 결과를 반환한다. */
-    suspend fun purchasePremium(): PurchaseOutcome
+    suspend fun purchasePremium(plan: PremiumPlanSelection? = null): PurchaseOutcome
 
     /** 앱 시작 시 이미 소유 중인 구매가 있는지 조회한다 — 재설치 등으로 로컬 상태가 사라진 경우 복원용. */
     suspend fun restorePurchases(): PurchaseOutcome
@@ -26,6 +26,13 @@ interface PurchasePort {
      * **구독 버튼 자체를 잠그면 안 된다** — 실제 금액은 Play 결제 시트가 반드시 보여준다.
      */
     suspend fun queryPremiumProductInfo(): PremiumProductInfo?
+
+    /**
+     * 월간·연간 등 **구독 가능한 요금제 목록**을 스토어에서 읽어 온다 — 아무것도 사지 않는다.
+     * 기본 구현은 단일 상품 조회([queryPremiumProductInfo])를 감싸 기존 스텁/테스트 호환을 유지한다.
+     */
+    suspend fun queryPremiumPlans(): List<PremiumProductInfo> =
+        listOfNotNull(queryPremiumProductInfo())
 }
 
 /** [PurchaseOutcome.NotPurchased]가 발생한 원인 — 진단 로그에서 구분하기 위함이다. */

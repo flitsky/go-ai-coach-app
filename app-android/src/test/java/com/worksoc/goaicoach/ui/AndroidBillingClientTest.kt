@@ -1,9 +1,14 @@
 package com.worksoc.goaicoach.ui
 
 import com.android.billingclient.api.BillingClient
+import com.worksoc.goaicoach.application.premium.port.BillingPeriod
+import com.worksoc.goaicoach.application.premium.port.PremiumPlanSelection
 import com.worksoc.goaicoach.architecture.RepoPaths
 import com.worksoc.goaicoach.architecture.readContractSource
+import com.worksoc.goaicoach.platform.SubscriptionOfferCandidate
 import com.worksoc.goaicoach.platform.billingOfferToken
+import com.worksoc.goaicoach.platform.extractSubscriptionPlans
+import com.worksoc.goaicoach.platform.selectSubscriptionOfferToken
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -118,6 +123,68 @@ class AndroidBillingClientTest {
         assertTrue(
             "`productType`에 기본값이 되살아났다 — 호출부가 다시 조용히 빠뜨릴 수 있다(#26 ⓕ).",
             !adapter.contains("private val productType: String ="),
+        )
+    }
+
+    /** 월간·연간 기본 요금제가 함께 있을 때 연간 우선으로 추출하고, 고른 요금제의 최신 토큰을 정확히 고른다. */
+    @Test
+    fun multiPlanExtractionAndOfferTokenSelectionRespectTheChosenPlan() {
+        val monthly = SubscriptionOfferCandidate(
+            basePlanId = "monthly",
+            offerId = null,
+            offerToken = "tok-monthly",
+            formattedPrice = "₩3,900",
+            priceAmountMicros = 3_900_000_000L,
+            period = BillingPeriod.Monthly,
+        )
+        val yearlyPromo = SubscriptionOfferCandidate(
+            basePlanId = "yearly",
+            offerId = "intro-promo",
+            offerToken = "tok-yearly-promo",
+            formattedPrice = "₩29,000",
+            priceAmountMicros = 29_000_000_000L,
+            period = BillingPeriod.Yearly,
+        )
+        val yearlyBase = SubscriptionOfferCandidate(
+            basePlanId = "yearly",
+            offerId = null,
+            offerToken = "tok-yearly-base",
+            formattedPrice = "₩29,000",
+            priceAmountMicros = 29_000_000_000L,
+            period = BillingPeriod.Yearly,
+        )
+        val candidates = listOf(monthly, yearlyPromo, yearlyBase)
+
+        val plans = extractSubscriptionPlans("premium_basic", candidates)
+        assertEquals(listOf(BillingPeriod.Yearly, BillingPeriod.Monthly), plans.map { it.period })
+        assertEquals(listOf("yearly", "monthly"), plans.map { it.basePlanId })
+
+        assertEquals(
+            "tok-yearly-base",
+            selectSubscriptionOfferToken(
+                productType = BillingClient.ProductType.SUBS,
+                oneTimeOfferToken = null,
+                candidates = candidates,
+                plan = PremiumPlanSelection(period = BillingPeriod.Yearly, basePlanId = "yearly"),
+            ),
+        )
+        assertEquals(
+            "tok-monthly",
+            selectSubscriptionOfferToken(
+                productType = BillingClient.ProductType.SUBS,
+                oneTimeOfferToken = null,
+                candidates = candidates,
+                plan = PremiumPlanSelection(period = BillingPeriod.Monthly, basePlanId = "monthly"),
+            ),
+        )
+        // 고른 주기가 목록에 없으면 다른 주기로 몰래 결제하지 않고 null(ProductUnavailable)로 멈춘다.
+        assertNull(
+            selectSubscriptionOfferToken(
+                productType = BillingClient.ProductType.SUBS,
+                oneTimeOfferToken = null,
+                candidates = listOf(monthly),
+                plan = PremiumPlanSelection(period = BillingPeriod.Yearly, basePlanId = "yearly"),
+            ),
         )
     }
 }

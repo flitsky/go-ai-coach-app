@@ -10,6 +10,7 @@ import com.worksoc.goaicoach.application.premium.app.runPremiumAdGrantApplicatio
 import com.worksoc.goaicoach.application.premium.app.runPremiumPurchaseApplication
 import com.worksoc.goaicoach.application.premium.port.AdRewardFailureReason
 import com.worksoc.goaicoach.application.premium.port.AdRewardOutcome
+import com.worksoc.goaicoach.application.premium.port.PremiumPlanSelection
 import com.worksoc.goaicoach.application.premium.port.PremiumProductInfo
 import com.worksoc.goaicoach.application.premium.port.PurchaseFailureReason
 import com.worksoc.goaicoach.application.premium.port.PurchaseOutcome
@@ -18,10 +19,11 @@ import com.worksoc.goaicoach.application.time.currentEpochMillis
 import com.worksoc.goaicoach.ios.IosAdsSource
 import com.worksoc.goaicoach.ios.IosBackgroundMusic
 import com.worksoc.goaicoach.ios.IosPremiumProductId
+import com.worksoc.goaicoach.ios.IosPremiumProductIds
 import com.worksoc.goaicoach.ios.IosStoreSource
 import com.worksoc.goaicoach.ios.consentAllowsAds
 import com.worksoc.goaicoach.ios.entitlementOutcome
-import com.worksoc.goaicoach.ios.premiumProductInfo
+import com.worksoc.goaicoach.ios.premiumPlans
 import com.worksoc.goaicoach.ios.privacyOptionsShown
 import com.worksoc.goaicoach.ios.purchaseOutcome
 import com.worksoc.goaicoach.ios.restoreOutcome
@@ -50,14 +52,18 @@ internal class IosAppMonetization(
 ) : AppMonetization {
     private val unavailable = PurchaseOutcome.NotPurchased(PurchaseFailureReason.Unavailable)
 
-    override suspend fun performPremiumPurchase(diagnosticEventLog: DiagnosticEventLogPort) =
-        resolve(diagnosticEventLog, PurchaseTrigger.Explicit, PremiumState()) { it.purchaseOutcome(IosPremiumProductId) }
+    override suspend fun performPremiumPurchase(
+        diagnosticEventLog: DiagnosticEventLogPort,
+        plan: PremiumPlanSelection?,
+    ) = resolve(diagnosticEventLog, PurchaseTrigger.Explicit, PremiumState()) {
+        it.purchaseOutcome(plan?.productId ?: IosPremiumProductId)
+    }
 
     override suspend fun performPremiumPurchaseRestore(diagnosticEventLog: DiagnosticEventLogPort, currentState: PremiumState) =
-        resolve(diagnosticEventLog, PurchaseTrigger.Restore, currentState) { it.entitlementOutcome(IosPremiumProductId) }
+        resolve(diagnosticEventLog, PurchaseTrigger.Restore, currentState) { it.entitlementOutcome(IosPremiumProductIds) }
 
     override suspend fun performPremiumPurchaseUserRestore(diagnosticEventLog: DiagnosticEventLogPort, currentState: PremiumState) =
-        resolve(diagnosticEventLog, PurchaseTrigger.Restore, currentState) { it.restoreOutcome(IosPremiumProductId) }
+        resolve(diagnosticEventLog, PurchaseTrigger.Restore, currentState) { it.restoreOutcome(IosPremiumProductIds) }
 
     private suspend fun resolve(
         diagnosticEventLog: DiagnosticEventLogPort,
@@ -82,7 +88,10 @@ internal class IosAppMonetization(
         return outcome to result.nextState
     }
 
-    override suspend fun queryPremiumProductInfo(): PremiumProductInfo? = store?.premiumProductInfo(IosPremiumProductId)
+    override suspend fun queryPremiumProductInfo(): PremiumProductInfo? = queryPremiumPlans().firstOrNull()
+
+    override suspend fun queryPremiumPlans(): List<PremiumProductInfo> =
+        store?.premiumPlans(IosPremiumProductIds).orEmpty()
 
     override suspend fun performBotCharacterPurchase(): PurchaseOutcome = unavailable
 

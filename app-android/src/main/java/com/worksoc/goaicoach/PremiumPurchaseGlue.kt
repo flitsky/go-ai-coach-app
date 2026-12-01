@@ -11,6 +11,7 @@ import com.worksoc.goaicoach.application.premium.app.runPremiumAdGrantApplicatio
 import com.worksoc.goaicoach.application.premium.app.runPremiumPurchaseApplication
 import com.worksoc.goaicoach.application.premium.port.AdRewardFailureReason
 import com.worksoc.goaicoach.application.premium.port.AdRewardOutcome
+import com.worksoc.goaicoach.application.premium.port.PremiumPlanSelection
 import com.worksoc.goaicoach.application.premium.port.PremiumProductInfo
 import com.worksoc.goaicoach.application.premium.port.PurchaseFailureReason
 import com.worksoc.goaicoach.application.premium.port.PurchaseOutcome
@@ -28,9 +29,10 @@ import com.worksoc.goaicoach.platform.AndroidRewardedInterstitialAdClient
 internal suspend fun performPremiumPurchase(
     context: Context,
     diagnosticEventLog: DiagnosticEventLogPort,
+    plan: PremiumPlanSelection? = null,
 ): Pair<PurchaseOutcome, PremiumState?> =
     resolvePremiumPurchase(context, diagnosticEventLog, PurchaseTrigger.Explicit) { activity ->
-        AndroidBillingClient(activity, BuildConfig.PREMIUM_PRODUCT_ID, PremiumProductType).purchasePremium()
+        AndroidBillingClient(activity, BuildConfig.PREMIUM_PRODUCT_ID, PremiumProductType).purchasePremium(plan)
     }
 
 /** 앱 시작 시 복원 조회 버전 — [performPremiumPurchase]와 판정 로직(상태 전이/로그)을 그대로 공유한다. */
@@ -55,6 +57,16 @@ internal suspend fun queryPremiumProductInfo(context: Context): PremiumProductIn
     val activity = context as? Activity ?: return null
     return AndroidBillingClient(activity, BuildConfig.PREMIUM_PRODUCT_ID, PremiumProductType)
         .queryPremiumProductInfo()
+}
+
+/**
+ * 월간·연간 등 구독 가능한 요금제 목록을 Play에서 읽어 온다 — 아무것도 사지 않는다.
+ * [performPremiumPurchase]와 같은 상품 ID·종류([PremiumProductType])를 쓴다.
+ */
+internal suspend fun queryPremiumPlans(context: Context): List<PremiumProductInfo> {
+    val activity = context as? Activity ?: return emptyList()
+    return AndroidBillingClient(activity, BuildConfig.PREMIUM_PRODUCT_ID, PremiumProductType)
+        .queryPremiumPlans()
 }
 
 /**

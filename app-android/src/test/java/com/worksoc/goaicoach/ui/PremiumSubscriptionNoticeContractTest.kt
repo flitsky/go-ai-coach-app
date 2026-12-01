@@ -18,12 +18,14 @@ import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionInactiveLabelFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionInactiveTaglineFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionManageActionFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionNothingToRestoreMessageFor
+import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPlanTitleFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPriceLineFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPriceLoadingFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPriceUnavailableFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionRestoreActionFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionRestoreUnavailableMessageFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionRestoredMessageFor
+import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionSavingsBadgeFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionSubscribeActionFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionTermsOfUseFor
 import java.io.File
@@ -82,6 +84,9 @@ class PremiumSubscriptionNoticeContractTest {
         "premiumSubscriptionBenefitRoster" to ::premiumSubscriptionBenefitRosterFor,
         "premiumSubscriptionBenefitFeatures" to ::premiumSubscriptionBenefitFeaturesFor,
         "premiumSubscriptionBenefitFeatureNames" to ::premiumSubscriptionBenefitFeatureNamesFor,
+        "premiumSubscriptionPlanMonthly" to { premiumSubscriptionPlanTitleFor(it, BillingPeriod.Monthly) },
+        "premiumSubscriptionPlanYearly" to { premiumSubscriptionPlanTitleFor(it, BillingPeriod.Yearly) },
+        "premiumSubscriptionSavingsBadge" to { premiumSubscriptionSavingsBadgeFor(it, 38) },
     )
 
     /**
@@ -167,10 +172,16 @@ class PremiumSubscriptionNoticeContractTest {
     @Test
     fun everyPurchaseEntryPointDrawsTheSharedNoticeBlock() {
         listOf(upsellFile, noticeFile).forEach { path ->
+            val src = source(path)
             assertTrue(
                 "`$path`가 결제 버튼을 그리면서 `PremiumSubscriptionNoticeBlock`을 그리지 않는다 — " +
                     "구글 정책은 **결제를 시작하는 자리에** 가격·주기·자동갱신 고지를 요구한다(#159).",
-                source(path).contains("PremiumSubscriptionNoticeBlock("),
+                src.contains("PremiumSubscriptionNoticeBlock("),
+            )
+            assertTrue(
+                "`$path`가 월간·연간 요금제 선택기(`PremiumPlanSelector`)를 그리지 않는다 — " +
+                    "두 결제 지점이 같은 요금제 선택 UI를 공유해야 한다.",
+                src.contains("PremiumPlanSelector("),
             )
         }
     }

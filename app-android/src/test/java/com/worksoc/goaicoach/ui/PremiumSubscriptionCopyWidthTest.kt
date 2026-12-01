@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.ui
 
+import com.worksoc.goaicoach.application.premium.port.BillingPeriod
 import com.worksoc.goaicoach.platform.AppStoreKind
 import com.worksoc.goaicoach.ui.l10n.UiLanguage
 import com.worksoc.goaicoach.ui.l10n.premiumStaleSubscriptionBodyFor
@@ -11,8 +12,10 @@ import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionCancelNoticeFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionInactiveLabelFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionInactiveTaglineFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionManageActionFor
+import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPlanTitleFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPriceLoadingFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPriceUnavailableFor
+import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionSavingsBadgeFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionSubscribeActionFor
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,6 +56,9 @@ class PremiumSubscriptionCopyWidthTest {
         "ManageActions" to ::premiumSubscriptionManageActionFor,
         "SubscribeActions" to ::premiumSubscriptionSubscribeActionFor,
         "PriceLoadingLabels" to ::premiumSubscriptionPriceLoadingFor,
+        "PlanMonthlyLabels" to { premiumSubscriptionPlanTitleFor(it, BillingPeriod.Monthly) },
+        "PlanYearlyLabels" to { premiumSubscriptionPlanTitleFor(it, BillingPeriod.Yearly) },
+        "SavingsBadge(38%)" to { premiumSubscriptionSavingsBadgeFor(it, 38) },
     )
 
     /** 다이얼로그에서 접히는 고지 문장들 — 상한은 느슨하고, 균형만 본다. */

@@ -1,7 +1,9 @@
 package com.worksoc.goaicoach.application.premium.port
 
+import kotlin.math.roundToInt
+
 /**
- * Play가 말해 주는 **구독 상품의 고지 재료**(백로그 #159).
+ * Play/App Store가 말해 주는 **구독 상품의 고지 재료**(백로그 #159).
  *
  * ⚠️ **가격을 문구에 박지 않기 위해 존재한다.** `UiStrings`가 *"Play가 지역/통화별로 다른 값을
  * 보여주는데 앱이 하나를 적어 두면 어긋난다"* 며 금액을 문구에 쓰는 것을 금지해 뒀다(#18).
@@ -12,13 +14,40 @@ package com.worksoc.goaicoach.application.premium.port
  * **Play Developer API(서버)에만** 있다 — 그 사실이 #158이 자체 만료 시계를 접은 직접 이유이고,
  * 다시 여는 것이 #174의 U-44다. 이 타입에 만료일을 **지어내 넣지 말 것.**
  *
- * @param formattedPrice Play가 그 사용자의 지역·통화로 이미 포맷한 금액 문자열(`"₩3,900"` 등).
+ * @param formattedPrice 스토어가 그 사용자의 지역·통화로 이미 포맷한 금액 문자열(`"₩3,900"` 등).
  *   앱이 숫자를 다시 만지지 않는다 — 통화 기호 위치와 자릿수 구분은 나라마다 다르다.
  * @param period 결제 주기. Play는 ISO-8601 기간 문자열로 주므로 [billingPeriodFromIso8601]이 옮긴다.
+ * @param priceAmountMicros 스토어가 준 정가(마이크로 단위, 1원 = `1_000_000L`). 월간·연간 두 요금제가
+ *   함께 있을 때 **할인율(%)만** 계산하는 재료다 — 앱이 금액 문자열을 새로 만들지 않는다.
+ * @param basePlanId 안드로이드 Play 구독 기본 요금제 ID(`"monthly"` · `"yearly"` 등).
+ *   `offerToken`은 조회마다 바뀔 수 있어, 실제 결제 시점에 같은 요금제를 안정적으로 고르기 위해 둔다.
+ * @param productId iOS App Store 상품 ID(`"premium_basic_monthly"` · `"premium_basic_yearly"` 등).
  */
 data class PremiumProductInfo(
     val formattedPrice: String,
     val period: BillingPeriod,
+    val priceAmountMicros: Long? = null,
+    val basePlanId: String? = null,
+    val productId: String? = null,
+) {
+    /** 사용자가 고른 요금제를 결제 호출에 넘길 식별자로 옮긴다. */
+    fun toPlanSelection(): PremiumPlanSelection = PremiumPlanSelection(
+        period = period,
+        basePlanId = basePlanId,
+        productId = productId,
+    )
+}
+
+/**
+ * 사용자가 결제 직전에 고른 **구독 요금제 식별자**.
+ *
+ * 안드로이드는 [basePlanId](우선) → [period](폴백)로 최신 `ProductDetails`에서 새 `offerToken`을 고르고,
+ * iOS는 [productId]로 해당 App Store 상품의 구매 시트를 띄운다.
+ */
+data class PremiumPlanSelection(
+    val period: BillingPeriod,
+    val basePlanId: String? = null,
+    val productId: String? = null,
 )
 
 /**
@@ -58,3 +87,53 @@ fun billingPeriodFromIso8601(raw: String?): BillingPeriod =
         "P1Y", "P12M" -> BillingPeriod.Yearly
         else -> BillingPeriod.Unknown
     }
+
+/**
+ * 월간 정가 × 12 대비 연간 정가의 **절약률(%)**을 반올림 정수로 계산한다.
+ *
+ * ⚠️ 통화 기호나 환산 금액 문자열을 만들지 않는다 — **백분율 정수**만 돌려주므로 178개국 모든 통화에서
+ * 스토어 실가격과 정확히 일치한다. 연간이 월간×12보다 싸지 않거나 1% 미만이면 `null`을 돌려
+ * 거짓 할인 배지가 절대 뜨지 않게 한다.
+ */
+fun calculateAnnualSavingsPercent(
+    monthlyPriceMicros: Long,
+    yearlyPriceMicros: Long,
+): Int? {
+    if (monthlyPriceMicros <= 0L || yearlyPriceMicros <= 0L) return null
+    val annualized = monthlyPriceMicros.toDouble() * 12.0
+    if (yearlyPriceMicros.toDouble() >= annualized) return null
+    val percent = (((annualized - yearlyPriceMicros.toDouble()) / annualized) * 100.0).roundToInt()
+    return percent.takeIf { it in 1..99 }
+}
+
+/**
+ * 스토어가 내려 준 요금제 목록에 월간·연간이 **모두** 있고 가격이 유효할 때만 연간 할인율(%)을 계산한다.
+ * 연간 요금제가 아직 스토어에 열리지 않았거나 둘 중 하나가 빠져 있으면 `null`이다.
+ */
+fun annualSavingsPercentFor(plans: List<PremiumProductInfo>): Int? {
+    val monthly = plans.firstOrNull { it.period == BillingPeriod.Monthly }?.priceAmountMicros ?: return null
+    val yearly = plans.firstOrNull { it.period == BillingPeriod.Yearly }?.priceAmountMicros ?: return null
+    return calculateAnnualSavingsPercent(monthly, yearly)
+}
+
+/**
+ * 요금제 선택 UI에 보여 줄 순서로 정리한다 — **연간 우선**, 다음 월간, 그 외 주기 순.
+ * 같은 주기가 중복되면 먼저 온 항목만 남겨 중복 카드가 생기지 않게 한다.
+ */
+fun orderSubscriptionPlans(plans: List<PremiumProductInfo>): List<PremiumProductInfo> =
+    plans
+        .distinctBy { it.period }
+        .sortedBy { periodDisplayOrder(it.period) }
+
+/** 요금제 선택 UI의 기본 선택 항목 — 연간이 있으면 연간, 아니면 첫 항목. */
+fun defaultSelectedPlan(plans: List<PremiumProductInfo>): PremiumProductInfo? =
+    plans.firstOrNull { it.period == BillingPeriod.Yearly } ?: plans.firstOrNull()
+
+private fun periodDisplayOrder(period: BillingPeriod): Int = when (period) {
+    BillingPeriod.Yearly -> 0
+    BillingPeriod.Monthly -> 1
+    BillingPeriod.SemiAnnual -> 2
+    BillingPeriod.Quarterly -> 3
+    BillingPeriod.Weekly -> 4
+    BillingPeriod.Unknown -> 5
+}

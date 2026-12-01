@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -23,6 +24,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,15 +38,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.worksoc.goaicoach.application.premium.port.BillingPeriod
 import com.worksoc.goaicoach.application.premium.port.PremiumProductInfo
 import com.worksoc.goaicoach.application.premium.port.PurchaseFailureReason
 import com.worksoc.goaicoach.application.premium.port.PurchaseOutcome
+import com.worksoc.goaicoach.application.premium.port.annualSavingsPercentFor
+import com.worksoc.goaicoach.application.premium.port.defaultSelectedPlan
+import com.worksoc.goaicoach.application.premium.port.orderSubscriptionPlans
 import com.worksoc.goaicoach.platform.AppStoreKind
 import com.worksoc.goaicoach.ui.designsystem.AppBorderWidth
 import com.worksoc.goaicoach.ui.designsystem.AppElevation
@@ -56,6 +65,7 @@ import com.worksoc.goaicoach.ui.designsystem.PremiumGold
 import com.worksoc.goaicoach.ui.designsystem.PremiumGoldDeep
 import com.worksoc.goaicoach.ui.designsystem.PremiumGoldGradient
 import com.worksoc.goaicoach.ui.designsystem.PremiumGoldLight
+import com.worksoc.goaicoach.ui.designsystem.boostedFortunePalette
 import com.worksoc.goaicoach.ui.foundation.FeatureFlags
 import com.worksoc.goaicoach.ui.foundation.LocalAppPlatform
 import com.worksoc.goaicoach.ui.foundation.PRIVACY_POLICY_URL
@@ -74,12 +84,14 @@ import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionInactiveLabelFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionInactiveTaglineFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionManageActionFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionNothingToRestoreMessageFor
+import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPlanTitleFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPriceLineFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPriceLoadingFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionPriceUnavailableFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionRestoreActionFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionRestoreUnavailableMessageFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionRestoredMessageFor
+import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionSavingsBadgeFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionSubscribeActionFor
 import com.worksoc.goaicoach.ui.l10n.premiumSubscriptionTermsOfUseFor
 import com.worksoc.goaicoach.ui.l10n.purchaseFailureMessageFor
@@ -105,38 +117,172 @@ import kotlinx.coroutines.launch
  * `isAdGrantInProgress`를 자체 `remember`로 소유하는 것과 같은 이유다.
  */
 internal sealed interface PremiumProductInfoState {
-    /** 아직 Play에 물어보는 중. 가격 자리에 *"불러오는 중"* 을 적는다. */
+    /** 아직 Play/App Store에 물어보는 중. 가격 자리에 *"불러오는 중"* 을 적는다. */
     data object Loading : PremiumProductInfoState
 
-    data class Loaded(val info: PremiumProductInfo) : PremiumProductInfoState
+    data class Loaded(
+        val plans: List<PremiumProductInfo>,
+        val selectedPlan: PremiumProductInfo = plans.first(),
+    ) : PremiumProductInfoState {
+        /** 현재 선택된 요금제 — [PremiumSubscriptionNoticeBlock]이 이 값으로 가격·주기를 고지한다. */
+        val info: PremiumProductInfo get() = selectedPlan
+    }
 
     /**
-     * 못 읽었다. ⚠️ **"상품이 없다"가 아니다** — 네트워크·Play 연결 문제도 여기로 온다.
-     * 그래서 구독 버튼을 **잠그지 않는다**(실제 금액은 Play 결제 시트가 반드시 보여준다).
+     * 못 읽었다. ⚠️ **"상품이 없다"가 아니다** — 네트워크·스토어 연결 문제도 여기로 온다.
+     * 그래서 구독 버튼을 **잠그지 않는다**(실제 금액은 결제 시트가 반드시 보여준다).
      */
     data object Unavailable : PremiumProductInfoState
 }
 
+internal data class PremiumPlanPickerState(
+    val productInfo: PremiumProductInfoState,
+    val selectedPlan: PremiumProductInfo?,
+    val onSelectPlan: (PremiumProductInfo) -> Unit,
+)
+
 /**
- * 구독 상품의 가격·주기를 Play에서 한 번 읽는다.
+ * 구독 요금제 목록(월간·연간)을 스토어에서 한 번 읽고 선택 상태를 관리한다.
  *
  * ⚠️ **고지가 실제로 필요한 순간에만 부를 것**(다이얼로그가 떠 있을 때). 화면을 여는 것만으로
  * billing 연결을 맺으면 마이페이지를 열 때마다 값을 치른다 — 카드는 가격을 적지 않으므로
  * 조회할 이유가 없다.
  */
 @Composable
-internal fun rememberPremiumProductInfo(): PremiumProductInfoState {
+internal fun rememberPremiumPlanPickerState(): PremiumPlanPickerState {
     val monetization = rememberAppMonetization()
-    var state by remember { mutableStateOf<PremiumProductInfoState>(PremiumProductInfoState.Loading) }
+    var isLoading by remember { mutableStateOf(true) }
+    var plans by remember { mutableStateOf<List<PremiumProductInfo>>(emptyList()) }
+    var selectedPlan by remember { mutableStateOf<PremiumProductInfo?>(null) }
+
     LaunchedEffect(Unit) {
-        val info = monetization.queryPremiumProductInfo()
-        state = if (info != null) {
-            PremiumProductInfoState.Loaded(info)
-        } else {
-            PremiumProductInfoState.Unavailable
+        val loaded = orderSubscriptionPlans(monetization.queryPremiumPlans())
+        plans = loaded
+        selectedPlan = defaultSelectedPlan(loaded)
+        isLoading = false
+    }
+
+    val activePlan = selectedPlan ?: plans.firstOrNull()
+    val state = when {
+        isLoading -> PremiumProductInfoState.Loading
+        activePlan != null -> PremiumProductInfoState.Loaded(plans = plans, selectedPlan = activePlan)
+        else -> PremiumProductInfoState.Unavailable
+    }
+    return PremiumPlanPickerState(
+        productInfo = state,
+        selectedPlan = activePlan,
+        onSelectPlan = { chosen -> selectedPlan = chosen },
+    )
+}
+
+@Composable
+internal fun rememberPremiumProductInfo(): PremiumProductInfoState =
+    rememberPremiumPlanPickerState().productInfo
+
+/**
+ * 월간·연간 두 요금제가 **함께** 열려 있을 때만 보여 주는 요금제 선택기.
+ *
+ * 연간 요금제가 아직 스토어에 열리지 않아 1개만 내려온 동안은 아무것도 그리지 않아 기존 단일
+ * 요금제 UI와 완전히 동일하게 동작한다. 할인율 배지는 스토어 실가격에서 런타임으로 계산된 값이
+ * 유효할 때만 연간 카드에 표시한다.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PremiumPlanSelector(
+    productInfo: PremiumProductInfoState,
+    enabled: Boolean,
+    onSelectPlan: (PremiumProductInfo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val loaded = productInfo as? PremiumProductInfoState.Loaded ?: return
+    if (loaded.plans.size < 2) return
+    val strings = LocalUiStrings.current
+    val palette = boostedFortunePalette()
+    val savingsPercent = annualSavingsPercentFor(loaded.plans)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.Space8),
+    ) {
+        loaded.plans.forEach { plan ->
+            val isSelected = plan == loaded.selectedPlan
+            val cardShape = RoundedCornerShape(AppRadius.Corner12)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(
+                        if (isSelected) PremiumGoldLight.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
+                        cardShape,
+                    )
+                    .border(
+                        width = if (isSelected) AppBorderWidth.Strong else AppBorderWidth.Hairline,
+                        color = if (isSelected) PremiumGold else MaterialTheme.colorScheme.outlineVariant,
+                        shape = cardShape,
+                    )
+                    .selectable(
+                        selected = isSelected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onSelectPlan(plan) },
+                    )
+                    .padding(horizontal = AppSpacing.Space12, vertical = AppSpacing.Space10),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Space10),
+            ) {
+                RadioButton(
+                    selected = isSelected,
+                    onClick = null,
+                    enabled = enabled,
+                    colors = RadioButtonDefaults.colors(
+                        selectedColor = palette.accentText,
+                        unselectedColor = MaterialTheme.colorScheme.outline,
+                    ),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.Space2),
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.Space6),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.Space4),
+                    ) {
+                        Text(
+                            text = premiumSubscriptionPlanTitleFor(strings.language, plan.period),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = AppTextSize.Text14,
+                            color = if (isSelected) palette.accentText else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+                        if (plan.period == BillingPeriod.Yearly && savingsPercent != null) {
+                            val badgeShape = RoundedCornerShape(AppRadius.Corner24)
+                            Text(
+                                text = premiumSubscriptionSavingsBadgeFor(strings.language, savingsPercent),
+                                fontSize = AppTextSize.Text12,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.accentText,
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .background(palette.badgeBg, badgeShape)
+                                    .border(AppBorderWidth.Hairline, palette.badgeBorder, badgeShape)
+                                    .padding(horizontal = AppSpacing.Space8, vertical = AppSpacing.Space2),
+                            )
+                        }
+                    }
+                    Text(
+                        text = premiumSubscriptionPriceLineFor(
+                            language = strings.language,
+                            formattedPrice = plan.formattedPrice,
+                            period = plan.period,
+                        ),
+                        fontSize = AppTextSize.Text13,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isSelected) palette.accentText else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
-    return state
 }
 
 /**
@@ -465,7 +611,7 @@ internal fun PremiumSubscribeDialog(onDismiss: () -> Unit) {
     val premium = LocalPremiumUiState.current
     val strings = LocalUiStrings.current
     val scope = rememberCoroutineScope()
-    val productInfo = rememberPremiumProductInfo()
+    val planPicker = rememberPremiumPlanPickerState()
     var isPurchaseInProgress by remember { mutableStateOf(false) }
     var isRestoring by remember { mutableStateOf(false) }
     val isBusy = isPurchaseInProgress || isRestoring
@@ -492,8 +638,13 @@ internal fun PremiumSubscribeDialog(onDismiss: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                 )
                 PremiumBenefitsList(strings.language)
+                PremiumPlanSelector(
+                    productInfo = planPicker.productInfo,
+                    enabled = !isBusy,
+                    onSelectPlan = planPicker.onSelectPlan,
+                )
                 PremiumSubscriptionNoticeBlock(
-                    productInfo = productInfo,
+                    productInfo = planPicker.productInfo,
                     restoreEnabled = !isPurchaseInProgress,
                     onRestoreBusyChange = { isRestoring = it },
                     onRestored = onDismiss,
@@ -510,7 +661,7 @@ internal fun PremiumSubscribeDialog(onDismiss: () -> Unit) {
                         errorMessage = null
                         isPurchaseInProgress = true
                         scope.launch {
-                            val outcome = premium.purchasePremium()
+                            val outcome = premium.purchasePremium(planPicker.selectedPlan?.toPlanSelection())
                             isPurchaseInProgress = false
                             when (outcome) {
                                 PurchaseOutcome.Purchased -> onDismiss()

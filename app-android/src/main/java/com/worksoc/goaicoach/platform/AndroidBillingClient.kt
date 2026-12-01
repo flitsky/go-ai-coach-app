@@ -12,11 +12,14 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import com.worksoc.goaicoach.application.premium.port.BillingPeriod
+import com.worksoc.goaicoach.application.premium.port.PremiumPlanSelection
 import com.worksoc.goaicoach.application.premium.port.PremiumProductInfo
 import com.worksoc.goaicoach.application.premium.port.PurchaseFailureReason
 import com.worksoc.goaicoach.application.premium.port.PurchaseOutcome
 import com.worksoc.goaicoach.application.premium.port.PurchasePort
 import com.worksoc.goaicoach.application.premium.port.billingPeriodFromIso8601
+import com.worksoc.goaicoach.application.premium.port.orderSubscriptionPlans
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -63,20 +66,20 @@ internal class AndroidBillingClient(
         }
     }
 
-    override suspend fun purchasePremium(): PurchaseOutcome {
+    override suspend fun purchasePremium(plan: PremiumPlanSelection?): PurchaseOutcome {
         val client = connectOnce() ?: return PurchaseOutcome.NotPurchased(PurchaseFailureReason.BillingUnavailable)
         return try {
             val productDetails = queryProductDetailsOnce(client)
                 ?: return PurchaseOutcome.NotPurchased(PurchaseFailureReason.ProductUnavailable)
             // ⚠️ 오퍼 토큰을 꺼내는 자리가 상품 종류마다 **다르다** — 구독은
             // `subscriptionOfferDetails`에 있고 `oneTimePurchaseOfferDetails`는 항상 `null`이다.
-            // 이 분기가 없으면 구독은 "상품 없음"으로 조용히 실패한다.
-            val offerToken = billingOfferToken(
+            // `offerToken`은 조회마다 새로 발급될 수 있어, 사용자가 고른 `basePlanId`/`period`로
+            // 방금 조회한 최신 목록에서 일치하는 토큰을 고른다.
+            val offerToken = selectSubscriptionOfferToken(
                 productType = productType,
                 oneTimeOfferToken = productDetails.oneTimePurchaseOfferDetails?.offerToken,
-                subscriptionOfferTokens = productDetails.subscriptionOfferDetails
-                    ?.map { offer -> offer.offerToken }
-                    .orEmpty(),
+                candidates = productDetails.toSubscriptionOfferCandidates(),
+                plan = plan,
             ) ?: return PurchaseOutcome.NotPurchased(PurchaseFailureReason.ProductUnavailable)
             outcomeFromLaunchedFlow(client, productDetails, offerToken)
         } finally {
@@ -104,43 +107,55 @@ internal class AndroidBillingClient(
     }
 
     /**
-     * 고지에 쓸 가격·주기만 읽는다(#159) — **결제 플로우를 띄우지 않는다.**
+     * 고지에 쓸 가격·주기를 Play에서 읽는다(#159 · 연간 구독 패스) — **결제 플로우를 띄우지 않는다.**
      *
-     * ⚠️ **오퍼 목록에서 첫 번째를 고르는 것은 `billingOfferToken`과 같은 임시 규칙이다**(#159가
-     * 부채로 남긴 그 줄). 기본 요금제 하나에 오퍼가 없으면 목록도 하나라 지금은 맞지만,
-     * **7일 무료체험을 붙이는 날 여기와 저기를 함께 고쳐야 한다** — 둘이 다른 오퍼를 고르면
-     * 고지한 가격과 실제로 결제되는 가격이 어긋난다.
-     *
-     * ⚠️ 가격 단계(`pricingPhases`)도 **첫 번째**를 읽는다. 무료체험이 붙으면 첫 단계가 `0원`이
-     * 되므로, 그날 이 줄은 *"체험 뒤 정가"* 를 함께 말하도록 바뀌어야 한다.
+     * 월간·연간처럼 여러 기본 요금제가 열려 있으면 [queryPremiumPlans]가 모두 읽어 오고,
+     * 단일 조회([queryPremiumProductInfo])는 그중 대표 항목(연간 우선, 없으면 월간)을 돌려준다.
      */
-    override suspend fun queryPremiumProductInfo(): PremiumProductInfo? {
-        val client = connectOnce() ?: return null
+    override suspend fun queryPremiumProductInfo(): PremiumProductInfo? =
+        queryPremiumPlans().firstOrNull()
+
+    override suspend fun queryPremiumPlans(): List<PremiumProductInfo> {
+        val client = connectOnce() ?: return emptyList()
         return try {
-            val details = queryProductDetailsOnce(client) ?: return null
-            val subscriptionPhase = details.subscriptionOfferDetails
-                ?.firstOrNull()
-                ?.pricingPhases
-                ?.pricingPhaseList
-                ?.firstOrNull()
-            if (subscriptionPhase != null) {
-                PremiumProductInfo(
-                    formattedPrice = subscriptionPhase.formattedPrice,
-                    period = billingPeriodFromIso8601(subscriptionPhase.billingPeriod),
-                )
+            val details = queryProductDetailsOnce(client) ?: return emptyList()
+            val subscriptionPlans = extractSubscriptionPlans(
+                productId = productId,
+                candidates = details.toSubscriptionOfferCandidates(),
+            )
+            if (subscriptionPlans.isNotEmpty()) {
+                subscriptionPlans
             } else {
                 // 단발 상품(캐릭터)도 같은 어댑터를 쓴다 — 그쪽은 주기가 없다.
                 details.oneTimePurchaseOfferDetails?.let { oneTime ->
-                    PremiumProductInfo(
-                        formattedPrice = oneTime.formattedPrice,
-                        period = com.worksoc.goaicoach.application.premium.port.BillingPeriod.Unknown,
+                    listOf(
+                        PremiumProductInfo(
+                            formattedPrice = oneTime.formattedPrice,
+                            period = BillingPeriod.Unknown,
+                            priceAmountMicros = oneTime.priceAmountMicros,
+                            productId = productId,
+                        ),
                     )
-                }
+                }.orEmpty()
             }
         } finally {
             client.endConnection()
         }
     }
+
+    private fun ProductDetails.toSubscriptionOfferCandidates(): List<SubscriptionOfferCandidate> =
+        subscriptionOfferDetails.orEmpty().mapNotNull { offer ->
+            // 프로모션/무료체험 단계가 앞에 붙어도 정가·정규 주기는 마지막 recurring phase에 있다.
+            val phase = offer.pricingPhases.pricingPhaseList.lastOrNull() ?: return@mapNotNull null
+            SubscriptionOfferCandidate(
+                basePlanId = offer.basePlanId,
+                offerId = offer.offerId,
+                offerToken = offer.offerToken,
+                formattedPrice = phase.formattedPrice,
+                priceAmountMicros = phase.priceAmountMicros,
+                period = billingPeriodFromIso8601(phase.billingPeriod),
+            )
+        }
 
     private suspend fun connectOnce(): BillingClient? {
         val client = BillingClient.newBuilder(activity)
@@ -300,3 +315,68 @@ internal fun billingOfferToken(
     } else {
         oneTimeOfferToken
     }
+
+/**
+ * Play `ProductDetails.SubscriptionOfferDetails`에서 테스트 가능한 순수 필드만 추린 후보.
+ * `ProductDetails`를 단위 테스트에서 만들 수 없어 요금제 추출·토큰 선택 규칙을 순수 함수로 고정한다.
+ */
+internal data class SubscriptionOfferCandidate(
+    val basePlanId: String?,
+    val offerId: String?,
+    val offerToken: String,
+    val formattedPrice: String,
+    val priceAmountMicros: Long,
+    val period: BillingPeriod,
+)
+
+/**
+ * 여러 구독 오퍼에서 기본 요금제(`offerId == null`)를 우선으로 주기당 하나씩 추려 정렬한다.
+ */
+internal fun extractSubscriptionPlans(
+    productId: String,
+    candidates: List<SubscriptionOfferCandidate>,
+): List<PremiumProductInfo> {
+    val preferredPerPeriod = candidates
+        .groupBy { it.period }
+        .values
+        .map { group -> group.firstOrNull { it.offerId == null } ?: group.first() }
+        .map { candidate ->
+            PremiumProductInfo(
+                formattedPrice = candidate.formattedPrice,
+                period = candidate.period,
+                priceAmountMicros = candidate.priceAmountMicros,
+                basePlanId = candidate.basePlanId,
+                productId = productId,
+            )
+        }
+    return orderSubscriptionPlans(preferredPerPeriod)
+}
+
+/**
+ * 사용자가 고른 요금제([plan])에 맞는 최신 `offerToken`을 고른다.
+ *
+ * - `plan == null`: 가격 조회 실패 등으로 요금제를 못 고른 상태 — 기존 [billingOfferToken] 규칙으로 폴백.
+ * - `plan != null`: `basePlanId` 완전 일치(우선) → `period` 일치(폴백) 순으로 기본 요금제 오퍼를 찾는다.
+ *   둘 다 없으면 다른 주기의 요금제로 몰래 결제하지 않도록 `null`([PurchaseFailureReason.ProductUnavailable])을 돌려준다.
+ */
+internal fun selectSubscriptionOfferToken(
+    productType: String,
+    oneTimeOfferToken: String?,
+    candidates: List<SubscriptionOfferCandidate>,
+    plan: PremiumPlanSelection?,
+): String? {
+    if (productType != BillingClient.ProductType.SUBS) {
+        return billingOfferToken(productType, oneTimeOfferToken, emptyList())
+    }
+    if (plan == null) {
+        return candidates.firstOrNull { it.offerId == null }?.offerToken
+            ?: billingOfferToken(productType, oneTimeOfferToken, candidates.map { it.offerToken })
+    }
+    val byBasePlan = plan.basePlanId?.let { targetBasePlan ->
+        val matches = candidates.filter { it.basePlanId == targetBasePlan }
+        matches.firstOrNull { it.offerId == null } ?: matches.firstOrNull()
+    }
+    if (byBasePlan != null) return byBasePlan.offerToken
+    val byPeriod = candidates.filter { it.period == plan.period }
+    return (byPeriod.firstOrNull { it.offerId == null } ?: byPeriod.firstOrNull())?.offerToken
+}

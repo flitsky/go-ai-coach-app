@@ -2,6 +2,7 @@ package com.worksoc.goaicoach.platform
 
 import com.worksoc.goaicoach.application.diagnostic.DiagnosticEventLogPort
 import com.worksoc.goaicoach.application.premium.port.AdRewardOutcome
+import com.worksoc.goaicoach.application.premium.port.PremiumPlanSelection
 import com.worksoc.goaicoach.application.premium.port.PremiumProductInfo
 import com.worksoc.goaicoach.application.premium.port.PurchaseOutcome
 import com.worksoc.goaicoach.application.premium.state.PremiumState
@@ -14,7 +15,10 @@ import com.worksoc.goaicoach.application.premium.state.PremiumState
  * 함수 이름과 반환은 옛 전역 함수(`performPremiumPurchase(context, …)` 등)와 같다 — 첫 인자(문맥)만 빠졌다.
  */
 interface AppMonetization {
-    suspend fun performPremiumPurchase(diagnosticEventLog: DiagnosticEventLogPort): Pair<PurchaseOutcome, PremiumState?>
+    suspend fun performPremiumPurchase(
+        diagnosticEventLog: DiagnosticEventLogPort,
+        plan: PremiumPlanSelection? = null,
+    ): Pair<PurchaseOutcome, PremiumState?>
 
     suspend fun performPremiumPurchaseRestore(
         diagnosticEventLog: DiagnosticEventLogPort,
@@ -36,6 +40,10 @@ interface AppMonetization {
     ): Pair<AdRewardOutcome, PremiumState?>
 
     suspend fun queryPremiumProductInfo(): PremiumProductInfo?
+
+    /** 월간·연간 등 선택 가능한 구독 요금제 목록을 읽는다. */
+    suspend fun queryPremiumPlans(): List<PremiumProductInfo> =
+        listOfNotNull(queryPremiumProductInfo())
 
     suspend fun performBotCharacterPurchase(): PurchaseOutcome
 

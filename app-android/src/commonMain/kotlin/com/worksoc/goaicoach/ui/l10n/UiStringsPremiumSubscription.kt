@@ -152,6 +152,24 @@ private val SubscribeActions: Map<UiLanguage, String> = mapOf(
     UiLanguage.ChineseSimplified to "立即订阅",
 )
 
+/**
+ * 요금제 선택 카드의 월간/연간 제목 — 좁은 화면(360dp) · 1.3배 글꼴에서도 할인 배지와 함께
+ * 여유 있게 들어가도록 네 언어 폭을 맞췄다(`UiStringWidthParityTest` · `PremiumSubscriptionCopyWidthTest`).
+ */
+private val PlanMonthlyLabels: Map<UiLanguage, String> = mapOf(
+    UiLanguage.Korean to "월간 구독",
+    UiLanguage.English to "Monthly",
+    UiLanguage.Japanese to "月額プラン",
+    UiLanguage.ChineseSimplified to "月度订阅",
+)
+
+private val PlanYearlyLabels: Map<UiLanguage, String> = mapOf(
+    UiLanguage.Korean to "연간 구독",
+    UiLanguage.English to "Yearly",
+    UiLanguage.Japanese to "年額プラン",
+    UiLanguage.ChineseSimplified to "年度订阅",
+)
+
 private val AutoRenewNotices: Map<UiLanguage, String> = mapOf(
     UiLanguage.Korean to "해지하기 전까지 자동 갱신됩니다.",
     UiLanguage.English to "Renews automatically until cancelled.",
@@ -253,6 +271,23 @@ internal fun premiumSubscriptionManageActionFor(language: UiLanguage): String =
 
 internal fun premiumSubscriptionSubscribeActionFor(language: UiLanguage): String =
     SubscribeActions.getValue(language)
+
+internal fun premiumSubscriptionPlanTitleFor(language: UiLanguage, period: BillingPeriod): String = when (period) {
+    BillingPeriod.Monthly -> PlanMonthlyLabels.getValue(language)
+    BillingPeriod.Yearly -> PlanYearlyLabels.getValue(language)
+    else -> InactiveLabels.getValue(language)
+}
+
+/**
+ * 연간 구독 절약률(%) 배지 문구 — [savingsPercent]는 스토어 실가격(`priceAmountMicros`)에서
+ * 런타임으로 계산된 반올림 정수다. 네 언어 폭 편차를 1칸 안쪽으로 맞췄다.
+ */
+internal fun premiumSubscriptionSavingsBadgeFor(language: UiLanguage, savingsPercent: Int): String = when (language) {
+    UiLanguage.Korean -> "$savingsPercent% 할인"
+    UiLanguage.English -> "Save $savingsPercent%"
+    UiLanguage.Japanese -> "$savingsPercent%お得"
+    UiLanguage.ChineseSimplified -> "立省$savingsPercent%"
+}
 
 internal fun premiumSubscriptionAutoRenewNoticeFor(language: UiLanguage): String =
     AutoRenewNotices.getValue(language)

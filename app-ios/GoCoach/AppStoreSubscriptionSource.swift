@@ -62,24 +62,24 @@ final class AppStoreSubscriptionSource: NSObject, IosStoreSource, @unchecked Sen
         }
     }
 
-    func currentEntitlement(productId: String, listener: IosStoreEntitlementListener) {
-        Task.detached { await Self.answerEntitlement(productId: productId, listener: listener) }
+    func currentEntitlement(productIds: [String], listener: IosStoreEntitlementListener) {
+        Task.detached { await Self.answerEntitlement(productIds: productIds, listener: listener) }
     }
 
-    func restore(productId: String, listener: IosStoreEntitlementListener) {
+    func restore(productIds: [String], listener: IosStoreEntitlementListener) {
         Task.detached {
             do {
                 try await AppStore.sync()
             } catch {
                 // 맞추지 못했다(취소 · 네트워크) — 기기의 거래로 「갖고 있다」만 믿고, 「없다」는 모른다로 답한다(강등하지 않게).
-                if await Self.ownsVerified(productId: productId) {
+                if await Self.ownsVerified(productIds: productIds) {
                     listener.onOwned()
                 } else {
                     listener.onUnknown(detail: String(describing: error))
                 }
                 return
             }
-            await Self.answerEntitlement(productId: productId, listener: listener)
+            await Self.answerEntitlement(productIds: productIds, listener: listener)
         }
     }
 
@@ -98,7 +98,16 @@ final class AppStoreSubscriptionSource: NSObject, IosStoreSource, @unchecked Sen
             case .year: unit = "year"
             @unknown default: unit = "unknown"
             }
-            listener.onProduct(displayPrice: product.displayPrice, periodUnit: unit, periodValue: Int32(period.value))
+            let priceMicros = NSDecimalNumber(decimal: product.price)
+                .multiplying(byPowerOf10: 6)
+                .rounding(accordingToBehavior: nil)
+                .int64Value
+            listener.onProduct(
+                displayPrice: product.displayPrice,
+                priceAmountMicros: priceMicros,
+                periodUnit: unit,
+                periodValue: Int32(period.value)
+            )
         }
     }
 
@@ -110,17 +119,18 @@ final class AppStoreSubscriptionSource: NSObject, IosStoreSource, @unchecked Sen
     }
 
     /// 오프라인이어도 답한다 — 기기에 남은 서명된 거래로. 그래서 「없다」는 권위 있는 미소유다(안드로이드 Play의 `NotFound`).
-    private static func answerEntitlement(productId: String, listener: IosStoreEntitlementListener) async {
-        if await ownsVerified(productId: productId) {
+    private static func answerEntitlement(productIds: [String], listener: IosStoreEntitlementListener) async {
+        if await ownsVerified(productIds: productIds) {
             listener.onOwned()
         } else {
             listener.onNotOwned()
         }
     }
 
-    private static func ownsVerified(productId: String) async -> Bool {
+    private static func ownsVerified(productIds: [String]) async -> Bool {
+        let targetIds = Set(productIds)
         for await result in Transaction.currentEntitlements {
-            if case .verified(let transaction) = result, transaction.productID == productId, transaction.revocationDate == nil {
+            if case .verified(let transaction) = result, targetIds.contains(transaction.productID), transaction.revocationDate == nil {
                 return true
             }
         }

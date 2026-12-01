@@ -39,6 +39,8 @@ import com.worksoc.goaicoach.application.premium.app.runPremiumFeatureClaim
 import com.worksoc.goaicoach.application.premium.app.saveMergingClaimedFeatures
 import com.worksoc.goaicoach.application.premium.port.AdRewardFailureReason
 import com.worksoc.goaicoach.application.premium.port.AdRewardOutcome
+import com.worksoc.goaicoach.application.premium.port.PremiumPlanSelection
+import com.worksoc.goaicoach.application.premium.port.PremiumProductInfo
 import com.worksoc.goaicoach.application.premium.port.PremiumStateStorePort
 import com.worksoc.goaicoach.application.premium.port.PurchaseFailureReason
 import com.worksoc.goaicoach.application.premium.port.PurchaseOutcome
@@ -117,7 +119,7 @@ internal data class PremiumUiState(
     val activateAdGrant: suspend () -> AdRewardOutcome = {
         AdRewardOutcome.NotRewarded(AdRewardFailureReason.Unavailable)
     },
-    val purchasePremium: suspend () -> PurchaseOutcome = {
+    val purchasePremium: suspend (PremiumPlanSelection?) -> PurchaseOutcome = {
         PurchaseOutcome.NotPurchased(PurchaseFailureReason.Unavailable)
     },
     /** 사용자가 누른 「구매 복원」(App Store 결제 화면만 — #296). 시작 때의 조용한 복원은 [PremiumPurchaseRestoreEffect]가 따로 한다. */
@@ -196,8 +198,8 @@ internal fun buildPremiumUiState(
             onStateChanged(store.saveMergingClaimedFeatures(next))
         }
     },
-    purchasePremium = {
-        val (outcome, nextState) = monetization.performPremiumPurchase(diagnosticEventLog)
+    purchasePremium = { plan ->
+        val (outcome, nextState) = monetization.performPremiumPurchase(diagnosticEventLog, plan)
         nextState?.let { onStateChanged(store.saveMergingClaimedFeatures(it)) }
         outcome
     },
@@ -239,9 +241,10 @@ internal fun PremiumUpsellDialog(
     // 프리미엄을 켠다(킥오프 플랜 4.5절). 보유량이 0이면 null이라 버튼 자체가 뜨지 않는다.
     adSkipTicketCount: Int = 0,
     onSelectAdSkipTicket: (() -> Unit)? = null,
-    // 구독 고지(가격·주기·자동갱신·해지 경로)를 그릴 재료(#159). 결제 버튼이 숨겨져 있으면
+    // 구독 고지(가격·주기·자동갱신·해지 경로)를 그릴 재료(#159 · 연간 구독 패스). 결제 버튼이 숨겨져 있으면
     // 그리지 않으므로 기본값으로 둬도 된다.
     productInfo: PremiumProductInfoState = PremiumProductInfoState.Loading,
+    onSelectPlan: (PremiumProductInfo) -> Unit = {},
     // App Store 「구매 복원」이 구독을 찾았을 때(iOS만 — 결제가 끝났을 때와 같게 닫고 다음으로 간다).
     onRestored: () -> Unit = {},
 ) {
@@ -310,13 +313,19 @@ internal fun PremiumUpsellDialog(
                     }
                 }
                 if (FeatureFlags.isPurchaseEnabled) {
+                    PremiumPlanSelector(
+                        productInfo = productInfo,
+                        enabled = !isAnyInProgress,
+                        onSelectPlan = onSelectPlan,
+                        modifier = Modifier.padding(top = AppSpacing.Space16),
+                    )
                     // ⚠️ **구글 정책이 요구하는 고지는 결제 버튼과 같은 자리에 있어야 한다.**
                     // 마이페이지 카드가 1.5줄이라 상세를 못 담는 대신, 결제가 실제로 시작되는
                     // 두 지점(여기와 `PremiumSubscribeDialog`)은 **같은 블록**을 그린다 —
                     // 두 곳에 각각 문장을 쓰면 언젠가 한쪽만 고쳐져 어긋난다.
                     PremiumSubscriptionNoticeBlock(
                         productInfo = productInfo,
-                        modifier = Modifier.padding(top = AppSpacing.Space16, bottom = AppSpacing.Space8),
+                        modifier = Modifier.padding(top = AppSpacing.Space12, bottom = AppSpacing.Space8),
                         restoreEnabled = !isAdGrantInProgress && !isPurchaseInProgress,
                         onRestoreBusyChange = { isRestoring = it },
                         onRestored = onRestored,
@@ -375,14 +384,15 @@ internal fun PremiumUpsellDialogHost(
     // ⚠️ 결제 버튼이 숨겨져 있으면 **조회하지 않는다** — 고지를 그릴 일이 없는데 billing
     // 연결을 맺을 이유가 없다. `isPurchaseEnabled`는 빌드 상수라 이 분기로 컴포지션 구조가
     // 흔들리지 않는다.
-    val productInfo = if (FeatureFlags.isPurchaseEnabled) {
-        rememberPremiumProductInfo()
+    val planPicker = if (FeatureFlags.isPurchaseEnabled) {
+        rememberPremiumPlanPickerState()
     } else {
-        PremiumProductInfoState.Loading
+        null
     }
 
     PremiumUpsellDialog(
-        productInfo = productInfo,
+        productInfo = planPicker?.productInfo ?: PremiumProductInfoState.Loading,
+        onSelectPlan = { plan -> planPicker?.onSelectPlan?.invoke(plan) },
         onRestored = {
             onDismiss()
             onAnyChoice()
@@ -410,7 +420,7 @@ internal fun PremiumUpsellDialogHost(
             errorMessage = null
             isPurchaseInProgress = true
             scope.launch {
-                val outcome = premium.purchasePremium()
+                val outcome = premium.purchasePremium(planPicker?.selectedPlan?.toPlanSelection())
                 isPurchaseInProgress = false
                 when (outcome) {
                     PurchaseOutcome.Purchased -> {
