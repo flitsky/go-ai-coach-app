@@ -19,10 +19,12 @@ import platform.Foundation.stringWithContentsOfFile
 actual val isDebugBuild: Boolean = Platform.isDebugBinary
 
 /**
- * iOS가 처음 나가는 판의 versionCode(1.8.5 — 사용자 2026-11-10: 애플 첫 릴리스는 1.8.5로). 한 번 출시하면 바꾸지 않는다.
- * 첫 제출 전에 안드로이드가 판을 더 올리면 이 값도 그 판으로 — 안 그러면 iOS 사용자가 겪지 않은 판의 「새로워진 점」이 보인다.
+ * iOS가 처음 나간 판의 versionCode — **1.8.9**(App Store Connect에서 1.8.9가 첫 판매 판, 2026-12-10 확인). 이 값 **이하**의
+ * 「새로워진 점」은 iOS에 보이지 않는다(`WhatsNewCatalog.platformReleases`) — iOS 사용자는 첫 판부터 그 내용을 갖고 시작했다.
+ * ⚠️ 1.8.9 · 1.8.10은 이 값이 10805인 채로 나갔다 — 그 두 판의 설정 › 「새로워진 점」에는 1.8.7(아이폰에 없는 「바둑판 촬영 분석」
+ * 줄 포함) · 1.8.8 · 1.8.9 묶음이 보인다. 다음 iOS 판부터 사라진다. 첫 판이 정해졌으니 이제 이 값은 바꾸지 않는다.
  */
-private const val IosFirstReleaseVersionCode = 10805
+private const val IosFirstReleaseVersionCode = 10809
 
 /** Google 공식 시험 광고의 게시자 번호 — `app-ios/Config/Ads.xcconfig`의 시험 ID가 모두 이것으로 시작한다. */
 private const val GoogleTestAdsPublisher = "ca-app-pub-3940256099942544"
