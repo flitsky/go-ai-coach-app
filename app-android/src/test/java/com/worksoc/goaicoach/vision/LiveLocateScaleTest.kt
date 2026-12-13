@@ -2,6 +2,7 @@ package com.worksoc.goaicoach.vision
 
 import com.worksoc.goaicoach.shared.vision.BoardCornerPoints
 import com.worksoc.goaicoach.shared.vision.PointF2D
+import com.worksoc.goaicoach.ui.vision.LiveBoardAnalyzer
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -10,18 +11,18 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * 라이브 카메라는 프레임을 긴 변 360px로 줄여 판을 찾는다(백로그 #263 — `LiveBoardAnalyzer`). 그 크기에서도 판을 찾는가 —
- * 모서리가 0.75칸 안이면 미리보기 위 테두리로 충분하다(안내용이다 — 정밀 인식은 찍은 사진으로 다시 한다. 02가 0.55칸).
+ * 라이브 카메라는 프레임을 긴 변 [LiveBoardAnalyzer.LiveMaxDim]px로 줄여 판을 찾고 품질 게이트([BoardSteadiness.isAcceptable])를 통과시킨다
+ * (백로그 #263 · 고도화). 그 크기에서 기준 이미지 5종을 정확히 찾고 품질 게이트까지 통과하는가 확인한다.
  *
  * 라이브에서는 사용자가 판으로 화면을 채운다 — 그래서 기준 이미지를 **판 둘레로 잘라**(판이 폭·높이의 약 75%) 줄인다.
- * 사진 전체를 그대로 줄이면 01(판이 폭의 절반)·02(옆에 중계 패널)·05(도면 둘)는 한 칸이 10px 아래로 떨어져 못 찾는다(2026-10-13).
  */
 class LiveLocateScaleTest {
 
     @Test
-    fun boardsAreFoundAt360px() {
+    fun boardsAreFoundAtLiveResolutionAndPassQualityGate() {
         val failures = mutableListOf<String>()
         var anyImage = false
+        val targetDim = LiveBoardAnalyzer.LiveMaxDim.toFloat()
         BoardPhotoFixture.all().forEach { f ->
             val img = f.image ?: return@forEach
             anyImage = true
@@ -33,7 +34,7 @@ class LiveLocateScaleTest {
             val top = ys.min() - margin
             val cropW = xs.max() - xs.min() + 2 * margin
             val cropH = ys.max() - ys.min() + 2 * margin
-            val factor = 360f / max(cropW, cropH)
+            val factor = targetDim / max(cropW, cropH)
             val w = (cropW * factor).roundToInt()
             val h = (cropH * factor).roundToInt()
             val small = ArrayPixelSource(w, h, IntArray(w * h) { i ->
@@ -46,8 +47,27 @@ class LiveLocateScaleTest {
             val answer = BoardCornerPoints(moved(f.corners.topLeft), moved(f.corners.topRight), moved(f.corners.bottomRight), moved(f.corners.bottomLeft))
             val cell = hypot(answer.topRight.x - answer.topLeft.x, answer.topRight.y - answer.topLeft.y) / (f.boardSize.value - 1)
             val error = located?.corners?.toList()?.zip(answer.toList())?.maxOf { (p, q) -> hypot(p.x - q.x, p.y - q.y) }?.div(cell)
-            println("${f.key} ${w}x$h: ${if (located == null) "못 찾음" else "모서리 오차 ${"%.2f".format(error)}칸 · ${located.boardSize.value}줄"}")
-            if (located == null || located.boardSize != f.boardSize || error!! > 0.75f) failures += "${f.key} 360px에서 판을 제대로 못 찾았다"
+            val candidate = located?.let { board ->
+                BoardSteadiness.Candidate(
+                    corners = board.corners.toList().map { PointF2D(it.x / small.width, it.y / small.height) },
+                    boardSize = board.boardSize.value,
+                    confidence = board.confidence,
+                    continuation = BoardLocator.continuation(small, board.corners, board.boardSize),
+                    hasMargin = ScanStability.showsMarginAllAround(board.corners, board.boardSize, small.width, small.height),
+                )
+            }
+            println(
+                "${f.key} ${w}x$h: " + if (located == null || candidate == null) {
+                    "못 찾음"
+                } else {
+                    "모서리 오차 ${"%.2f".format(error)}칸 · ${located.boardSize.value}줄 · " +
+                        "conf=${"%.2f".format(candidate.confidence)} cont=${"%.2f".format(candidate.continuation)} " +
+                        "margin=${candidate.hasMargin} ok=${BoardSteadiness.isAcceptable(candidate)} hq=${BoardSteadiness.isHighQuality(candidate)}"
+                },
+            )
+            if (located == null || candidate == null || located.boardSize != f.boardSize || error!! > 0.75f || !BoardSteadiness.isAcceptable(candidate)) {
+                failures += "${f.key} ${LiveBoardAnalyzer.LiveMaxDim}px에서 판 인식 또는 품질 게이트 실패"
+            }
         }
         assumeTrue("기준 이미지가 없다 — scripts/fetch-board-photo-fixtures.sh", anyImage)
         assertTrue(failures.joinToString("\n"), failures.isEmpty())

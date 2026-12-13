@@ -1,7 +1,6 @@
 package com.worksoc.goaicoach.ui.vision
 
 import android.Manifest
-import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
@@ -23,14 +22,12 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,8 +40,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -60,9 +55,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +78,7 @@ import com.worksoc.goaicoach.ui.quickactions.AppQuickActions
 import com.worksoc.goaicoach.vision.BoardPhotoDecoder
 import com.worksoc.goaicoach.vision.BoardSteadiness
 import java.util.concurrent.Executors
+import kotlin.math.hypot
 
 @Composable
 internal fun CameraCaptureView(
@@ -86,6 +87,7 @@ internal fun CameraCaptureView(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val text = boardScanStringsFor(LocalUiStrings.current.language)
     // 촬영·불러오기 실패를 조용히 삼키지 않는다 — 옛 화면은 셔터를 눌러도 아무 일이 없는 것처럼 보였다.
@@ -123,9 +125,9 @@ internal fun CameraCaptureView(
     var isCapturing by remember { mutableStateOf(false) }
     val currentOnPhotoCaptured by rememberUpdatedState(onPhotoCaptured)
 
-    // ── 라이브 카메라(#263 단계 4): 미리보기에서 판을 찾아 테두리를 그리고, 멈추면 자동으로 찍는다 ──
-    var liveSighting by remember { mutableStateOf<LiveSighting?>(null) }
-    var liveState by remember { mutableStateOf(BoardSteadiness.State.Searching) }
+    // ── 라이브 카메라(#263 단계 4 · 고도화): 품질 게이트·스무딩을 거쳐 안정되면 즉시 자동 촬영한다 ──
+    var liveSnapshot by remember { mutableStateOf(BoardSteadiness.Snapshot.Empty) }
+    var liveFrameSize by remember { mutableStateOf<AndroidSize?>(null) }
     val steadiness = remember { BoardSteadiness() }
     // ⚠️ 사진 변환(toBitmap·회전·축소)을 메인 스레드에서 하지 않는다 — 1200만 화소를 돌리는 동안 화면이 멎었다.
     val captureExecutor = remember { Executors.newSingleThreadExecutor() }
@@ -136,8 +138,8 @@ internal fun CameraCaptureView(
     fun pickPhoto() {
         camera.analyzer?.enabled = false
         steadiness.reset()
-        liveSighting = null
-        liveState = BoardSteadiness.State.Searching
+        liveSnapshot = BoardSteadiness.Snapshot.Empty
+        liveFrameSize = null
         galleryLauncher.launch("image/*")
     }
 
@@ -169,6 +171,7 @@ internal fun CameraCaptureView(
                         isCapturing = false
                         camera.analyzer?.enabled = true
                         steadiness.reset()
+                        liveSnapshot = BoardSteadiness.Snapshot.Empty
                         failure = text.captureFailed
                     }
                 }
@@ -218,11 +221,15 @@ internal fun CameraCaptureView(
                             main.execute {
                                 // 끈 뒤에 도착한 프레임(분석 중이던 것)도 버린다 — 사진첩을 고르는 중이거나 찍는 중이다.
                                 if (camera.disposed || isCapturing || camera.analyzer?.enabled == false) return@execute
-                                // 화면의 작은 일부(타일·체크무늬·키보드)는 판으로 치지 않는다 — 사용자는 판을 비춘다.
-                                val sighting = found?.takeIf { BoardSteadiness.isLargeEnough(it.corners) }
-                                liveSighting = sighting
-                                liveState = steadiness.feed(sighting?.corners, SystemClock.uptimeMillis())
-                                if (liveState == BoardSteadiness.State.Steady) capture()
+                                if (found != null) {
+                                    liveFrameSize = AndroidSize(found.frameWidth, found.frameHeight)
+                                }
+                                val snapshot = steadiness.feed(found?.candidate, SystemClock.uptimeMillis())
+                                liveSnapshot = snapshot
+                                if (snapshot.state == BoardSteadiness.State.Steady) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    capture()
+                                }
                             }
                         }
                         camera.analyzer = analyzer
@@ -255,23 +262,39 @@ internal fun CameraCaptureView(
                 },
             )
 
-            // 라이브로 찾은 판이 있으면 그 테두리를, 없으면 정사각형 안내선을 그린다.
+            // 라이브로 찾은 판이 있으면 스무딩된 테두리와 락온 진행 게이지를, 없으면 정사각형 안내선을 그린다.
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val sighting = liveSighting
-                if (sighting != null) {
+                val corners = liveSnapshot.displayCorners
+                val frame = liveFrameSize
+                if (corners != null && frame != null) {
                     // 미리보기는 FILL_CENTER — 4:3 프레임을 화면에 꽉 채우고 넘치는 쪽을 가운데로 자른다.
-                    val scale = maxOf(size.width / sighting.frameWidth, size.height / sighting.frameHeight)
-                    val ox = (size.width - sighting.frameWidth * scale) / 2f
-                    val oy = (size.height - sighting.frameHeight * scale) / 2f
-                    val pts = sighting.corners.map { Offset(it.x * sighting.frameWidth * scale + ox, it.y * sighting.frameHeight * scale + oy) }
+                    val scale = maxOf(size.width / frame.width, size.height / frame.height)
+                    val ox = (size.width - frame.width * scale) / 2f
+                    val oy = (size.height - frame.height * scale) / 2f
+                    val pts = corners.map { Offset(it.x * frame.width * scale + ox, it.y * frame.height * scale + oy) }
                     val outline = Path().apply {
                         moveTo(pts[0].x, pts[0].y)
                         pts.drop(1).forEach { lineTo(it.x, it.y) }
                         close()
                     }
-                    val color = if (liveState == BoardSteadiness.State.Steady) VisionPalette.GuideHighlight else VisionPalette.Guide
-                    drawPath(outline, color = color.copy(alpha = 0.18f))
-                    drawPath(outline, color = color, style = Stroke(width = 3.dp.toPx()))
+                    val progress = liveSnapshot.lockProgress
+                    val lockedAccent = liveSnapshot.state == BoardSteadiness.State.Steady ||
+                        liveSnapshot.highQuality ||
+                        progress >= 0.7f
+                    val baseColor = if (lockedAccent) VisionPalette.GuideHighlight else VisionPalette.Guide
+                    drawPath(outline, color = baseColor.copy(alpha = 0.12f + 0.10f * progress))
+                    drawPath(outline, color = baseColor.copy(alpha = 0.65f), style = Stroke(width = 2.5.dp.toPx()))
+                    drawQuadProgressPerimeter(
+                        pts = pts,
+                        progress = progress,
+                        color = VisionPalette.GuideHighlight,
+                        strokeWidth = 4.dp.toPx(),
+                    )
+                    drawQuadCornerBrackets(
+                        pts = pts,
+                        color = VisionPalette.GuideHighlight,
+                        strokeWidth = 4.dp.toPx(),
+                    )
                     return@Canvas
                 }
                 val boxWidth = size.width * 0.85f
@@ -361,7 +384,7 @@ internal fun CameraCaptureView(
                 text = when {
                     !hasCameraPermission -> text.captureHint
                     isCapturing -> text.liveCapturing
-                    liveState == BoardSteadiness.State.Searching -> text.liveSearching
+                    liveSnapshot.state == BoardSteadiness.State.Searching -> text.liveSearching
                     else -> text.liveFound
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -409,24 +432,44 @@ internal fun CameraCaptureView(
                 Text(text.gallery)
             }
 
-            // 셔터 촬영 버튼
+            // 셔터 촬영 버튼 (+ 라이브 락온 원형 진행 링)
             Box(
                 modifier = Modifier
                     .size(76.dp)
                     .clip(CircleShape)
                     .background(VisionPalette.OnBackdrop.copy(alpha = 0.3f))
-                    .padding(AppSpacing.Space6)
-                    .clip(CircleShape)
-                    .background(if (isCapturing) VisionPalette.ShutterBusy else VisionPalette.OnBackdrop)
                     .clickable(enabled = hasCameraPermission && !isCapturing) { capture() },
                 contentAlignment = Alignment.Center,
             ) {
-                if (isCapturing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(28.dp),
-                        color = VisionPalette.ShutterProgress,
-                        strokeWidth = 3.dp,
-                    )
+                if (liveSnapshot.state != BoardSteadiness.State.Searching && !isCapturing) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val stroke = 3.5.dp.toPx()
+                        drawArc(
+                            color = VisionPalette.GuideHighlight,
+                            startAngle = -90f,
+                            sweepAngle = 360f * liveSnapshot.lockProgress.coerceIn(0f, 1f),
+                            useCenter = false,
+                            topLeft = Offset(stroke / 2f, stroke / 2f),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            style = Stroke(width = stroke, cap = StrokeCap.Round),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(AppSpacing.Space6)
+                        .clip(CircleShape)
+                        .background(if (isCapturing) VisionPalette.ShutterBusy else VisionPalette.OnBackdrop),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isCapturing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            color = VisionPalette.ShutterProgress,
+                            strokeWidth = 3.dp,
+                        )
+                    }
                 }
             }
 
@@ -441,6 +484,62 @@ private class BoundCamera {
     var provider: ProcessCameraProvider? = null
     var analyzer: LiveBoardAnalyzer? = null
     var disposed: Boolean = false
+}
+
+/** 검출된 사각형 테두리를 따라 자동 촬영 락온 진행도([progress] 0~1)를 그린다. */
+private fun DrawScope.drawQuadProgressPerimeter(
+    pts: List<Offset>,
+    progress: Float,
+    color: Color,
+    strokeWidth: Float,
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    if (pts.size != 4 || clamped <= 0f) return
+    val edgeLengths = FloatArray(4) { i ->
+        val a = pts[i]
+        val b = pts[(i + 1) % 4]
+        hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble()).toFloat()
+    }
+    var remaining = edgeLengths.sum() * clamped
+    val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    val path = Path().apply {
+        moveTo(pts[0].x, pts[0].y)
+        for (i in 0 until 4) {
+            if (remaining <= 0f) break
+            val len = edgeLengths[i]
+            val a = pts[i]
+            val b = pts[(i + 1) % 4]
+            if (len <= 1e-3f) continue
+            if (remaining >= len) {
+                lineTo(b.x, b.y)
+                remaining -= len
+            } else {
+                val t = remaining / len
+                lineTo(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+                remaining = 0f
+            }
+        }
+    }
+    drawPath(path, color = color, style = stroke)
+}
+
+/** 검출된 사각형 네 모서리에 인접 변 방향의 강조 브래킷을 그린다. */
+private fun DrawScope.drawQuadCornerBrackets(
+    pts: List<Offset>,
+    color: Color,
+    strokeWidth: Float,
+) {
+    if (pts.size != 4) return
+    val frac = 0.12f
+    for (i in 0 until 4) {
+        val curr = pts[i]
+        val prev = pts[(i + 3) % 4]
+        val next = pts[(i + 1) % 4]
+        val p1 = Offset(curr.x + (prev.x - curr.x) * frac, curr.y + (prev.y - curr.y) * frac)
+        val p2 = Offset(curr.x + (next.x - curr.x) * frac, curr.y + (next.y - curr.y) * frac)
+        drawLine(color = color, start = curr, end = p1, strokeWidth = strokeWidth, cap = StrokeCap.Round)
+        drawLine(color = color, start = curr, end = p2, strokeWidth = strokeWidth, cap = StrokeCap.Round)
+    }
 }
 
 internal fun Bitmap.rotate(degrees: Int): Bitmap {
