@@ -20,6 +20,8 @@ data class AppBuildInfo(
      * 안드로이드는 0(모든 묶음). iOS는 첫 판(1.8.5 = 10805 — 사용자 2026-11-10)까지의 안드로이드 이력이 iOS 사용자에게 새것이 아니고, iOS에 없는 기능(사진 분석)도 있다.
      */
     val firstReleaseVersionCode: Int = 0,
+    /** 이 빌드가 배포되는 스토어 — 플랫폼 전용 「새로워진 점」 항목 필터링에 쓴다. */
+    val storeKind: AppStoreKind = AppStoreKind.GooglePlay,
 )
 
 expect val appBuildInfo: AppBuildInfo

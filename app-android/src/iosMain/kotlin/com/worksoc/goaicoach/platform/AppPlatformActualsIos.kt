@@ -44,6 +44,7 @@ actual val appBuildInfo: AppBuildInfo = run {
         useTestAds = (info?.get("GADApplicationIdentifier") as? String)?.startsWith(GoogleTestAdsPublisher) ?: true,
         // iOS 첫 판(판 번호는 안드로이드와 같다 — 사용자 2026-10-27) — 「새로워진 점」은 이보다 뒤의 묶음부터.
         firstReleaseVersionCode = IosFirstReleaseVersionCode,
+        storeKind = AppStoreKind.AppleAppStore,
     )
 }
 

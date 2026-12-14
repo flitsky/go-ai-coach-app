@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.ui.l10n
 
+import com.worksoc.goaicoach.platform.AppStoreKind
 import com.worksoc.goaicoach.platform.appBuildInfo
 
 /**
@@ -14,6 +15,7 @@ import com.worksoc.goaicoach.platform.appBuildInfo
 internal class WhatsNewRelease(
     val versionCode: Int,
     val versionName: String,
+    val androidOnly: Boolean = false,
     private val lines: (UiLanguage) -> List<String>,
 ) {
     fun linesFor(language: UiLanguage): List<String> = lines(language)
@@ -21,6 +23,27 @@ internal class WhatsNewRelease(
 
 internal object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> = listOf(
+        // 1.8.11 — 바둑판 촬영 화면 3:4 뷰포트·정사각형 가이드선 바깥 자동 크롭·탭 초점 개편(Android 전용, 사용자 2026-12-14).
+        WhatsNewRelease(versionCode = 10811, versionName = "1.8.11", androidOnly = true) { language ->
+            when (language) {
+                UiLanguage.Korean -> listOf(
+                    "바둑판 촬영 화면을 3:4 비율과 사각형 가이드선으로 다듬고, 촬영 즉시 가이드 바깥 배경을 자동으로 잘라 인식 정확도를 높였어요.",
+                    "카메라 화면을 탭해 원하는 곳에 바로 초점을 맞출 수 있어요.",
+                )
+                UiLanguage.English -> listOf(
+                    "Refined the board capture screen with a 3:4 viewfinder and square alignment guide, automatically cropping away background clutter for higher recognition accuracy.",
+                    "You can now tap anywhere on the camera preview to focus before shooting.",
+                )
+                UiLanguage.Japanese -> listOf(
+                    "碁盤撮影画面を3:4ビューと正方形ガイドに整え、撮影直後にガイド外の背景を自動で切り抜いて認識精度を高めました。",
+                    "カメラ画面をタップして狙った位置にすぐピントを合わせられるようになりました。",
+                )
+                UiLanguage.ChineseSimplified -> listOf(
+                    "优化了棋盘拍摄界面的3:4取景框与方形参考框，拍摄后自动裁剪框外背景，显著提升识别准确率。",
+                    "现在轻点相机画面即可对指定位置快速对焦。",
+                )
+            }
+        },
         // 1.8.9 — 프리미엄 연간 구독 패스 선택기 + 스토어 실가격 기반 동적 할인율 배지 추가(사용자 2026-12-02).
         WhatsNewRelease(versionCode = 10809, versionName = "1.8.9") { language ->
             when (language) {
@@ -394,9 +417,12 @@ internal object WhatsNewCatalog {
         },
     )
 
-    /** 이 플랫폼이 보이는 묶음 — 그 플랫폼의 첫 출시보다 뒤의 것만(`AppBuildInfo.firstReleaseVersionCode`, #294). 홈 한 줄과 설정 목록이 함께 쓴다. */
+    /** 이 플랫폼이 보이는 묶음 — 그 플랫폼의 첫 출시보다 뒤의 것만(`AppBuildInfo.firstReleaseVersionCode`, #294) + Android 전용 항목은 iOS에서 숨김. */
     val platformReleases: List<WhatsNewRelease>
-        get() = releases.filter { it.versionCode > appBuildInfo.firstReleaseVersionCode }
+        get() = releases.filter {
+            it.versionCode > appBuildInfo.firstReleaseVersionCode &&
+                (!it.androidOnly || appBuildInfo.storeKind == AppStoreKind.GooglePlay)
+        }
 
     fun release(versionCode: Int): WhatsNewRelease? = platformReleases.firstOrNull { it.versionCode == versionCode }
 
