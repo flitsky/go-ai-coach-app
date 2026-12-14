@@ -45,12 +45,12 @@ class WhatsNewCatalogTest {
         assertTrue(WhatsNewCatalog.releasesUpTo(10306).isEmpty())
         assertEquals(listOf(10400), WhatsNewCatalog.releasesUpTo(10400).map { it.versionCode })
         assertTrue(
-            "Android 1.8.11 새로워진 점이 포함되어야 한다",
-            WhatsNewCatalog.releasesUpTo(10811).any { it.versionCode == 10811 },
+            "Android 1.8.12 새로워진 점이 포함되어야 한다",
+            WhatsNewCatalog.releasesUpTo(10812).any { it.versionCode == 10812 },
         )
         assertTrue(
-            "1.8.11 바둑판 촬영 개선 항목은 iOS에 노출되지 않도록 androidOnly여야 한다",
-            WhatsNewCatalog.releases.first { it.versionCode == 10811 }.androidOnly,
+            "1.8.12 바둑판 촬영 개선 항목은 iOS에 노출되지 않도록 androidOnly여야 한다",
+            WhatsNewCatalog.releases.first { it.versionCode == 10812 }.androidOnly,
         )
     }
 }

@@ -23,8 +23,8 @@ internal class WhatsNewRelease(
 
 internal object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> = listOf(
-        // 1.8.11 — 바둑판 촬영 화면 3:4 뷰포트·정사각형 가이드선 바깥 자동 크롭·탭 초점 개편(Android 전용, 사용자 2026-12-14).
-        WhatsNewRelease(versionCode = 10811, versionName = "1.8.11", androidOnly = true) { language ->
+        // 1.8.12 — 바둑판 촬영 화면 3:4 뷰포트·정사각형 가이드선 바깥 자동 크롭·탭 초점 개편(Android 전용, 1.8.11 미출시로 1.8.12에 실림, 사용자 2026-12-14).
+        WhatsNewRelease(versionCode = 10812, versionName = "1.8.12", androidOnly = true) { language ->
             when (language) {
                 UiLanguage.Korean -> listOf(
                     "바둑판 촬영 화면을 3:4 비율과 사각형 가이드선으로 다듬고, 촬영 즉시 가이드 바깥 배경을 자동으로 잘라 인식 정확도를 높였어요.",
