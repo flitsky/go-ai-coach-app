@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- debug 빌드 전용 흑백 런처 배경 — 스토어 릴리즈(따뜻한 나무색)와 한눈에 구분하기 위한 모노톤 바둑판. -->
+    <color name="ic_launcher_wood_light">#CFCFCF</color>
+    <color name="ic_launcher_wood_dark">#A8A8A8</color>
+    <color name="ic_launcher_wood_grain">#30606060</color>
+    <color name="ic_launcher_grid">#883C3C3C</color>
+</resources>

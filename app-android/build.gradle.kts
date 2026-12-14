@@ -25,6 +25,19 @@ plugins {
 // make test/make dev가 계속 동작하도록 조건부로 켠다.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    // debug 빌드타입은 스토어 릴리즈 앱과 병렬 설치하기 위해 `.debug` 접미사를 붙인다.
+    // google-services.json에 `.debug` 클라이언트가 아직 등록되지 않은 환경에서도
+    // debug 빌드가 막히지 않도록 processDebugGoogleServices만 건너뛴다
+    // (playInternal/release는 접미사가 없어 그대로 google-services를 사용한다).
+    val debugGoogleServicesReady = file("src/debug/google-services.json").exists() ||
+        file("google-services.json").readText().contains("com.zenit9hub.ai.baduk.debug")
+    if (!debugGoogleServicesReady) {
+        tasks.configureEach {
+            if (name == "processDebugGoogleServices") {
+                enabled = false
+            }
+        }
+    }
 }
 
 // Google 공식 테스트 값(https://developers.google.com/admob/android/test-ads) — 항상 공개/커밋
@@ -168,6 +181,9 @@ android {
 
     buildTypes {
         getByName("debug") {
+            // 스토어 출시 앱(com.zenit9hub.ai.baduk)과 같은 폰에 충돌 없이 병렬 설치할 수 있도록
+            // debug 전용 패키지 접미사를 붙인다(src/debug/res의 (Test) 이름·흑백 아이콘과 짝).
+            applicationIdSuffix = ".debug"
             // ⚠️ **동의 폼 디버그 지오그래피는 여기서만 켜진다**(백로그 #89).
             // 상속 사슬이 debug → playInternal이라 **거기서 다시 false로 못박는다** —
             // playInternal은 `USE_TEST_ADS=true`이면서도 **실제 테스터에게 배포되는** 빌드다.
@@ -253,6 +269,9 @@ android {
             // 있었기 때문이다(아래 참고). 그것은 우연이 아니라, 이 파일이 *"initWith 복사를
             // 믿지 않는다"* 는 방침을 택한 결과다.
             initWith(getByName("debug"))
+            // ⚠️ debug에서 initWith하면 applicationIdSuffix = ".debug"도 물려받는다 — Play Console은
+            // 정확히 com.zenit9hub.ai.baduk만 받으므로 여기서 반드시 비운다.
+            applicationIdSuffix = null
             matchingFallbacks += listOf("debug")
             signingConfig = signingConfigs.getByName("release")
             // debug에서 initWith하면 isDebuggable=true를 그대로 물려받는다. Play Console은

@@ -27,7 +27,9 @@ endif
 # (예: Firebase 패키지명 정정) adb 타겟이 옛 패키지를 계속 가리키는 채로 조용히 어긋난다.
 # MainActivity 컴포넌트명은 namespace 기준이다 — applicationId(설치 패키지)와
 # namespace(Kotlin 패키지/R·BuildConfig 생성 위치)가 서로 다를 수 있기 때문에 둘 다 필요하다.
-APP_PACKAGE := $(shell grep -m1 'applicationId = ' app-android/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+APP_BASE_PACKAGE := $(shell grep -m1 'applicationId = ' app-android/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+# debug 빌드타입은 스토어 릴리즈 앱과 병렬 설치하려고 `.debug` 접미사를 붙인다(doctor · seed-engine · launch 대상).
+APP_PACKAGE := $(APP_BASE_PACKAGE).debug
 APP_NAMESPACE := $(shell grep -m1 'namespace = ' app-android/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
 
 ENGINE_ABI ?= arm64-v8a
