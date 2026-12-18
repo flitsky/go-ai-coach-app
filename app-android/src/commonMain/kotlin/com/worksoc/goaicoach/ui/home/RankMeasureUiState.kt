@@ -65,6 +65,7 @@ import com.worksoc.goaicoach.ui.foundation.LocalAppPlatform
 import com.worksoc.goaicoach.ui.guide.GuideBlockingOverlays
 import com.worksoc.goaicoach.ui.l10n.LocalUiStrings
 import com.worksoc.goaicoach.ui.l10n.UiLanguage
+import com.worksoc.goaicoach.ui.l10n.boardSizeNotation
 import com.worksoc.goaicoach.ui.l10n.rankMeasureBoardChangedFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureBoardLimitNoteFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureBoardSizeLabelFor
@@ -474,7 +475,7 @@ internal fun RankMeasureSetupDialog(
                     label = rankMeasureBoardSizeLabelFor(language),
                     options = BoardSize.supported(),
                     selected = boardSize,
-                    optionLabel = { size -> "${size.value}x${size.value}" },
+                    optionLabel = { size -> boardSizeNotation(size) },
                     isEnabled = { size -> size in allowedBoardSizes },
                     onSelected = { preferredBoardSize = it },
                 )
@@ -550,7 +551,7 @@ private fun <T> ChoiceRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.Space8),
         ) {
-            // ⚠️ 버튼 안쪽 여백을 기본(좌우 24dp)으로 두면 세 칸짜리 줄에서 `13x13`이 `13x1 / 3`으로 꺾인다(2026-10-06 에뮬레이터).
+            // ⚠️ 버튼 안쪽 여백을 기본(좌우 24dp)으로 두면 세 칸짜리 줄에서 `13x13`(지금은 `13×13`)이 `13x1 / 3`으로 꺾인다(2026-10-06 에뮬레이터).
             // 여백을 줄이고 한 줄로 못 박는다 — 글자가 넘치면 꺾이지 않고 잘린다.
             options.forEach { option ->
                 val modifier = Modifier.weight(1f)

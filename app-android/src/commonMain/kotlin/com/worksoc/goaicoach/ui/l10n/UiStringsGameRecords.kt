@@ -62,7 +62,7 @@ private val OpenFailureMessages: Map<GameRecordOpenFailure, Map<UiLanguage, Stri
         UiLanguage.ChineseSimplified to "这不是围棋棋谱。",
     ),
     GameRecordOpenFailure.UnsupportedBoardSize to mapOf(
-        UiLanguage.Korean to "9·13·19줄 판의 기보만 열 수 있어요.",
+        UiLanguage.Korean to "9×9, 13×13, 19×19 판의 기보만 열 수 있어요.",
         UiLanguage.English to "Only 9×9, 13×13 and 19×19 games can be opened.",
         UiLanguage.Japanese to "9路・13路・19路の棋譜だけ開けます。",
         UiLanguage.ChineseSimplified to "只能打开9路、13路、19路的棋谱。",

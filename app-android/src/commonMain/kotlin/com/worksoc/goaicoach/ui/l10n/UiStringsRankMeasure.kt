@@ -189,14 +189,14 @@ internal fun rankMeasureBoardSizeLabelFor(language: UiLanguage): String =
 internal fun rankMeasureBoardLimitNoteFor(language: UiLanguage, rank: KgsRank): String =
     if (rank.isDan) {
         when (language) {
-            UiLanguage.Korean -> "단 구간은 19줄에서만 잽니다."
+            UiLanguage.Korean -> "1단부터는 19×19 대국만 가능합니다."
             UiLanguage.English -> "Dan ranks are measured on 19×19 only."
             UiLanguage.Japanese -> "段の区間は19路盤だけで測ります。"
             UiLanguage.ChineseSimplified -> "段位区间只在19路棋盘上测定。"
         }
     } else {
         when (language) {
-            UiLanguage.Korean -> "10급부터는 13줄·19줄에서 잽니다."
+            UiLanguage.Korean -> "10급부터는 13×13 또는 19×19 대국만 가능합니다."
             UiLanguage.English -> "From 10 kyu up, ranks are measured on 13×13 and 19×19."
             UiLanguage.Japanese -> "10級からは13路盤・19路盤で測ります。"
             UiLanguage.ChineseSimplified -> "10级起在13路和19路棋盘上测定。"
@@ -344,8 +344,8 @@ internal fun rankMeasureBoardChangedFor(language: UiLanguage, rank: KgsRank, boa
     val rankLabel = kgsRankLabelFor(language, rank)
     val size = boardSize.value
     return when (language) {
-        UiLanguage.Korean -> "${rankLabel}은 ${size}줄부터 잽니다 — ${size}줄로 시작합니다."
-        UiLanguage.English -> "$rankLabel is measured on $size×$size and up — starting on $size×$size."
+        UiLanguage.Korean -> "${rankLabel}이라 ${boardSizeNotation(size)} 판으로 시작합니다."
+        UiLanguage.English -> "$rankLabel is measured on ${boardSizeNotation(size)} and up — starting on ${boardSizeNotation(size)}."
         UiLanguage.Japanese -> "${rankLabel}は${size}路盤から測ります — ${size}路盤で始めます。"
         UiLanguage.ChineseSimplified -> "${rankLabel}从${size}路棋盘起测定 — 以${size}路开始。"
     }

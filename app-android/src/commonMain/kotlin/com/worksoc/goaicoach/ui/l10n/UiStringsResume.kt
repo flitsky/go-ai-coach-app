@@ -84,8 +84,8 @@ private fun resumeAiVsAiFor(language: UiLanguage): String =
 
 private fun resumeBoardAndMovesFor(language: UiLanguage, size: Int, moves: Int): String =
     when (language) {
-        UiLanguage.Korean -> "${size}줄 ${moves}수"
-        UiLanguage.English -> "$size×$size, $moves moves"
+        UiLanguage.Korean -> "${boardSizeNotation(size)} ${moves}수"
+        UiLanguage.English -> "${boardSizeNotation(size)}, $moves moves"
         UiLanguage.Japanese -> "${size}路 ${moves}手"
         UiLanguage.ChineseSimplified -> "${size}路 ${moves}手"
     }

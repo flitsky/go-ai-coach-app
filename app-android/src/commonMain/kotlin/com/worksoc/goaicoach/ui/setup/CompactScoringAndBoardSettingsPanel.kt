@@ -32,6 +32,7 @@ import com.worksoc.goaicoach.ui.designsystem.AppRadius
 import com.worksoc.goaicoach.ui.designsystem.AppSpacing
 import com.worksoc.goaicoach.ui.designsystem.AppTextSize
 import com.worksoc.goaicoach.ui.l10n.LocalUiStrings
+import com.worksoc.goaicoach.ui.l10n.boardSizeNotation
 
 /**
  * 대국 설정 화면의 "콤팩트" 레이아웃 — 계가/덤/바둑판 크기/접바둑을 2x2 드롭다운 그리드로
@@ -94,7 +95,7 @@ internal fun CompactScoringAndBoardSettingsPanel(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 valueText = strings.compactBoardSizeLabel(boardSize),
                 options = listOf(BoardSize.Nine, BoardSize.Thirteen, BoardSize.Nineteen),
-                optionLabel = { size -> "${size.value}x${size.value}" },
+                optionLabel = { size -> boardSizeNotation(size) },
                 onSelected = onBoardSizeChange,
                 enabled = canChangeMatchSetup,
             )

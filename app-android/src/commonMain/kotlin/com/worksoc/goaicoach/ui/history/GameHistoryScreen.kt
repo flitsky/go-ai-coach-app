@@ -65,6 +65,7 @@ import com.worksoc.goaicoach.ui.l10n.LocalUiStrings
 import com.worksoc.goaicoach.ui.l10n.UiLanguage
 import com.worksoc.goaicoach.ui.l10n.UiStrings
 import com.worksoc.goaicoach.ui.l10n.backNavigationLabelFor
+import com.worksoc.goaicoach.ui.l10n.boardSizeNotation
 import com.worksoc.goaicoach.ui.l10n.gameHistoryHideShortGamesLabelFor
 import com.worksoc.goaicoach.ui.l10n.gameHistoryNoteDialogTitleFor
 import com.worksoc.goaicoach.ui.l10n.gameHistoryNotePlaceholderFor
@@ -497,7 +498,7 @@ private fun handicapPhrase(strings: UiStrings, handicapCount: Int): String =
 @Composable
 internal fun gameHistorySummaryLine(entry: GameHistoryEntry, strings: UiStrings): String {
     // [날짜] [보드판 크기] [흑백 세팅] [호선/접바둑] [승리한 진영]
-    // 예: "9.18 · 13x13 · 사람:AI · 접바둑(3) · 백 불계승"
+    // 예: "9.18 · 13×13 · 사람:AI · 접바둑(3) · 백 불계승"
     //
     // ⚠️ **2026-09-18에 사용자가 다시 정한 배열이다**(백로그 #151). 바뀐 것은 셋이다 —
     // 시각을 뺐고, "플레이한 진영(흑)"을 **실제 대국 세팅(사람:AI)** 으로 바꿨고, 결과를
@@ -517,7 +518,7 @@ internal fun gameHistorySummaryLine(entry: GameHistoryEntry, strings: UiStrings)
     }
     val summary = listOf(
         dateOrReferenceLabel,
-        "${entry.boardSize}x${entry.boardSize}",
+        boardSizeNotation(entry.boardSize),
         // 급수를 직접 정한 상대와 둔 판(승급 대국, 백로그 #219)은 그 급수를 남긴다 — `사람:AI 5급`.
         seatMatchupLabelWithRanksFor(strings, entry.playerSetup),
         handicapPhrase(strings, entry.handicapCount),

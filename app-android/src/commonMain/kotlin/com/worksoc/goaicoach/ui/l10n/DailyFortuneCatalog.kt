@@ -2242,7 +2242,7 @@ internal object DailyFortuneCatalog {
         ),
         FortuneText(
             "b-78",
-            "9줄 판에서 빠르게 한 판 두기 좋은 날이에요. 짧은 대국이 감각을 날카롭게 해 줘요.",
+            "9×9 판에서 빠르게 한 판 두기 좋은 날이에요. 짧은 대국이 감각을 날카롭게 해 줘요.",
             "A good day for a quick game on a 9×9 board. A short game sharpens your instincts.",
             "9路盤でさっと一局打つのに良い日です。短い対局が感覚を研ぎ澄ませてくれます。",
             "今天适合在九路棋盘上快下一盘。短局会让棋感更敏锐。",
@@ -2466,14 +2466,14 @@ internal object DailyFortuneCatalog {
         ),
         FortuneText(
             "b-110",
-            "13줄 판으로 알맞은 크기의 재미를 느껴 보는 날이에요. 짧지도 길지도 않은 한 판이 딱 좋아요.",
+            "13×13 판으로 알맞은 크기의 재미를 느껴 보는 날이에요. 짧지도 길지도 않은 한 판이 딱 좋아요.",
             "A day to enjoy a mid-sized game on a 13×13 board. Not too short, not too long — just right.",
             "13路盤でほどよい大きさの楽しさを味わう日です。短すぎず長すぎない一局がちょうどいいです。",
             "今天在十三路棋盘上感受恰到好处的乐趣吧。不长不短的一盘刚刚好。",
         ),
         FortuneText(
             "b-111",
-            "19줄 큰 판에서 넓게 그림을 그리는 날이에요. 판 전체를 쓰는 즐거움을 느껴 보세요.",
+            "19×19 큰 판에서 넓게 그림을 그리는 날이에요. 판 전체를 쓰는 즐거움을 느껴 보세요.",
             "A day to paint a big picture on the full 19×19 board. Enjoy using the whole board.",
             "19路盤で大きな絵を描く日です。盤全体を使う楽しさを味わってみましょう。",
             "今天在十九路大棋盘上描绘宏大的蓝图吧。享受用满整个棋盘的乐趣。",

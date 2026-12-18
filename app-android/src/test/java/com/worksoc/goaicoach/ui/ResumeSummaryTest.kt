@@ -29,7 +29,7 @@ class ResumeSummaryTest {
     fun rankMatchNamesTheModeAndTheRank() {
         val setup = rankMeasurePlayerSetup(StoneColor.Black, KgsRank.kyu(8))
 
-        assertEquals("승급 대국 · 8급 AI · 흑 · 19줄 47수", summaryOf(setup, BoardSize.Nineteen, moves = 47))
+        assertEquals("승급 대국 · 8급 AI · 흑 · 19×19 47수", summaryOf(setup, BoardSize.Nineteen, moves = 47))
     }
 
     @Test
@@ -40,7 +40,7 @@ class ResumeSummaryTest {
             white = SidePlayerSetup(controller = SeatController.Human),
         )
 
-        assertEquals("${korean.botCharacterName(banSang)}(1급) · 백 · 13줄 47수", summaryOf(setup, BoardSize.Thirteen, moves = 47))
+        assertEquals("${korean.botCharacterName(banSang)}(1급) · 백 · 13×13 47수", summaryOf(setup, BoardSize.Thirteen, moves = 47))
     }
 
     /** 접바둑은 늘 흑이 놓는다 — 내가 흑이면 내 돌 자리에 「흑 3점」으로 합치고, 내가 백이면 따로 적는다. */
@@ -53,15 +53,15 @@ class ResumeSummaryTest {
         )
         val userWhite = PlayerSetup(black = userBlack.white, white = userBlack.black)
 
-        assertEquals("${korean.botCharacterName(panda)}(15급) · 흑 3점 · 9줄 21수", summaryOf(userBlack, BoardSize.Nine, moves = 21, handicap = 3))
-        assertEquals("${korean.botCharacterName(panda)}(15급) · 백 · 흑 3점 · 9줄 21수", summaryOf(userWhite, BoardSize.Nine, moves = 21, handicap = 3))
+        assertEquals("${korean.botCharacterName(panda)}(15급) · 흑 3점 · 9×9 21수", summaryOf(userBlack, BoardSize.Nine, moves = 21, handicap = 3))
+        assertEquals("${korean.botCharacterName(panda)}(15급) · 백 · 흑 3점 · 9×9 21수", summaryOf(userWhite, BoardSize.Nine, moves = 21, handicap = 3))
     }
 
     @Test
     fun twoPlayersHaveNoSideOfTheirOwn() {
         val setup = PlayerSetup(black = SidePlayerSetup(controller = SeatController.Human), white = SidePlayerSetup(controller = SeatController.Human))
 
-        assertEquals("둘이서 · 19줄 112수", summaryOf(setup, BoardSize.Nineteen, moves = 112))
+        assertEquals("둘이서 · 19×19 112수", summaryOf(setup, BoardSize.Nineteen, moves = 112))
     }
 
     /** 이어하기 창의 「마지막 수」는 화면 언어로 — 옛 글은 어느 언어에서나 「Black D4」였다(QA-12, 2026-11-23). */

@@ -1278,12 +1278,12 @@ internal data class UiStrings(
     fun compactKomiLabel(komiValue: Double): String = "$komi (${komiValueLabel(komiValue)})"
 
     fun compactBoardSizeLabel(size: BoardSize): String =
-        "$boardSizeShortLabel (${size.value}x${size.value})"
+        "$boardSizeShortLabel (${boardSizeNotation(size)})"
 
     fun compactHandicapLabel(count: Int): String = "$handicap (${compactHandicapValueLabel(count)})"
 
     /**
-     * 대국 설정 콤팩트 화면의 **계가 칸** — 옆의 칸들(「바둑판 (9x9)」·「덤 (6.5집)」)처럼 "라벨 (값)"으로 적는다: **「계가 (집 계산)」**
+     * 대국 설정 콤팩트 화면의 **계가 칸** — 옆의 칸들(「바둑판 (9×9)」·「덤 (6.5집)」)처럼 "라벨 (값)"으로 적는다: **「계가 (집 계산)」**
      * (백로그 #225, 사용자 피드백 2026-10-08: *"집계가 → 계가 (계가: 집 계산)"*). 예전에는 값만 「집계가」로 적혀 무엇을 정하는 칸인지
      * 이름이 없었다.
      */

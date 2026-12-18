@@ -126,7 +126,6 @@ internal val UiStringWidthParityBaseline: Set<String> = setOf(
     "UiStringsGameRecords.GroupTitles[NewFuseki]", // 한 18 · 허용 24 · 영 26 · 일 19 · 중 17
     "UiStringsGameRecords.OpenFailureMessages[BadPoint]", // 한 32 · 허용 39 · 영 41 · 일 28 · 중 24
     "UiStringsGameRecords.OpenFailureMessages[CannotOpen]", // 한 20 · 허용 26 · 영 23 · 일 28 · 중 14
-    "UiStringsGameRecords.OpenFailureMessages[UnsupportedBoardSize]", // 한 35 · 허용 42 · 영 46 · 일 35 · 중 31
     "UiStringsGameRecords.PauseLabels", // 한 7 · 허용 9 · 영 8 · 일 11 · 중 7
     "UiStringsGameRecords.PlayerNames[Chang Hao]", // 한 6 · 허용 8 · 영 9 · 일 4 · 중 4
     "UiStringsGameRecords.PlayerNames[Cho Hunhyun]", // 한 6 · 허용 8 · 영 11 · 일 6 · 중 6
