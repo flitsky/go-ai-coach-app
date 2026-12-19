@@ -85,7 +85,7 @@ data class AttendanceRewardTier(
     val rewards: List<AttendanceReward>,
     /**
      * 이미 가진 캐릭터라 [rewards]에서 **7일 단위 보상으로 바꿔 넣은** 캐릭터들(백로그 #289) — 팝업이
-     * 「이미 '반상' 캐릭터를 보유중이시군요」를 알리는 근거다. [AttendanceRewardPolicy.resolve]만 채운다.
+     * 「이미 '반상' 캐릭터를 보유 중이시군요」를 알리는 근거다. [AttendanceRewardPolicy.resolve]만 채운다.
      */
     val substitutedCharacters: List<BotCharacter> = emptyList(),
 )

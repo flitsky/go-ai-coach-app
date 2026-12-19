@@ -81,7 +81,7 @@ internal fun dailyDrawSubstituteFootnoteFor(language: UiLanguage): String =
 
 internal fun dailyDrawTicketsLabelFor(language: UiLanguage, each: Int): String =
     when (language) {
-        UiLanguage.Korean -> "형세 · 추천 수 ${each}장씩"
+        UiLanguage.Korean -> "형세 · 추천 수 ${each}개씩"
         UiLanguage.English -> "$each eval + $each top-move tickets"
         UiLanguage.Japanese -> "形勢・推奨手 各${each}枚"
         UiLanguage.ChineseSimplified -> "形势·推荐 各${each}张"

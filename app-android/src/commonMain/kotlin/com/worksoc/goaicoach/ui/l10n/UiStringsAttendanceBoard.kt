@@ -78,7 +78,7 @@ internal fun attendanceStampedNoticeFor(language: UiLanguage): String =
 internal fun ownedCharacterSubstituteNoticeFor(language: UiLanguage, characterName: String?): String =
     if (characterName != null) {
         when (language) {
-            UiLanguage.Korean -> "이미 '$characterName' 캐릭터를 보유중이시군요. 7일 단위 보상으로 대체 지급해드립니다."
+            UiLanguage.Korean -> "이미 '$characterName' 캐릭터를 보유 중이시군요. 7일 단위 보상으로 대체 지급해드립니다."
             UiLanguage.English -> "You already have '$characterName', so you get the weekly reward instead."
             UiLanguage.Japanese -> "「$characterName」はすでにお持ちですね。7日ごとの報酬に代えてお渡しします。"
             UiLanguage.ChineseSimplified -> "您已拥有「$characterName」，将改为发放7日奖励。"
