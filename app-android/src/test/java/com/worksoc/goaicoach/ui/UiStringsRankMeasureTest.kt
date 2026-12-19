@@ -45,7 +45,7 @@ import com.worksoc.goaicoach.ui.l10n.rankPromotionStayFor
 import com.worksoc.goaicoach.ui.l10n.rankPromotionUpFor
 import com.worksoc.goaicoach.ui.l10n.rankedOpponentLabelFor
 import com.worksoc.goaicoach.ui.l10n.rankedOpponentLineFor
-import com.worksoc.goaicoach.ui.l10n.seatMatchupLabelWithRanksFor
+import com.worksoc.goaicoach.ui.l10n.seatLabelsWithRanksFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -223,9 +223,9 @@ class UiStringsRankMeasureTest {
 
         assertEquals("18급 AI", korean.sideSummary(ranked(KgsRank.kyu(18)), engineName = "KataGo"))
         assertEquals("상대: 18급 AI", rankedOpponentLineFor(UiLanguage.Korean, KgsRank.kyu(18)))
-        assertEquals("사람:AI 5급", seatMatchupLabelWithRanksFor(korean, rankMeasurePlayerSetup(StoneColor.Black, KgsRank.kyu(5))))
-        assertEquals("AI 1단:사람", seatMatchupLabelWithRanksFor(korean, rankMeasurePlayerSetup(StoneColor.White, KgsRank.dan(1))))
+        assertEquals("사람" to "AI 5급", seatLabelsWithRanksFor(korean, rankMeasurePlayerSetup(StoneColor.Black, KgsRank.kyu(5))))
+        assertEquals("AI 1단" to "사람", seatLabelsWithRanksFor(korean, rankMeasurePlayerSetup(StoneColor.White, KgsRank.dan(1))))
         val againstACharacter = PlayerSetup()
-        assertEquals(korean.seatMatchupLabel(againstACharacter), seatMatchupLabelWithRanksFor(korean, againstACharacter))
+        assertEquals("사람" to "AI", seatLabelsWithRanksFor(korean, againstACharacter))
     }
 }

@@ -36,6 +36,7 @@ import com.worksoc.goaicoach.ui.foundation.PlatformBackHandler
 import com.worksoc.goaicoach.ui.history.ReplayAnalysisEngine
 import com.worksoc.goaicoach.ui.history.ReplayControls
 import com.worksoc.goaicoach.ui.history.ReplayHeader
+import com.worksoc.goaicoach.ui.history.ReplayHeaderSubtitle
 import com.worksoc.goaicoach.ui.history.ReplayScoreSection
 import com.worksoc.goaicoach.ui.history.ReplayScoreSwingSection
 import com.worksoc.goaicoach.ui.history.ReplaySectionGap
@@ -134,7 +135,7 @@ internal fun GameRecordViewer(
             .navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(ReplaySectionGap),
     ) {
-        ReplayHeader(title = opened.title, subtitle = subtitle, onBackClick = onBackClick)
+        ReplayHeader(title = opened.title, subtitle = { ReplayHeaderSubtitle(subtitle) }, onBackClick = onBackClick)
 
         if (timeline.isTruncated) {
             Text(

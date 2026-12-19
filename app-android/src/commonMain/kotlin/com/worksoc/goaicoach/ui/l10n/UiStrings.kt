@@ -1338,13 +1338,6 @@ internal data class UiStrings(
         "${colorLabel(color)} (${controllerLabel(setup.controller)})"
 
     /**
-     * 대국 기록 한 줄의 **흑백 실제 세팅**(백로그 #151, 2026-09-18 사용자). 예: `사람:AI`.
-     *
-     * ⚠️ **차례는 언제나 흑:백이다** — 바둑에서 흑이 먼저 두므로, 뒤집으면 같은 판이 다른 판처럼 읽힌다.
-     * ⚠️ 여기서는 [controllerLabel]("유저")이 아니라 **"사람"** 을 쓴다. 좌석 한 칸을 가리킬 때는
-     * "유저"가 자연스럽지만, `유저:AI`처럼 **대진으로 이을 때**는 "사람"이 읽힌다(사용자 표기).
-     */
-    /**
      * 캐릭터 픽커에서 **구독 덕에 열려 있는** 카드에 붙는 줄(백로그 #157).
      *
      * ⚠️ *"보유"* 가 아니라 *"이용 중"* 이다 — 구독은 **살아 있는 상태**이지 획득이 아니고,
@@ -1358,22 +1351,26 @@ internal data class UiStrings(
             UiLanguage.ChineseSimplified -> "高级订阅期间可用"
         }
 
-    fun seatMatchupLabel(playerSetup: PlayerSetup): String {
-        fun side(controller: SeatController): String =
-            when (controller) {
-                SeatController.Ai -> "AI"
-                SeatController.Human -> when (language) {
-                    UiLanguage.Korean -> "사람"
-                    UiLanguage.English -> "Human"
-                    UiLanguage.Japanese -> "人"
-                    UiLanguage.ChineseSimplified -> "人"
-                }
+    /**
+     * 대국 기록의 **대진 한 자리**(백로그 #151, 2026-09-18 사용자) — `사람` · `AI`. 기록 요약 둘째 줄이
+     * 흑 자리 · 흑돌 : 백돌 · 백 자리로 잇는다(`GameHistorySummary`, 2026-12-19 사용자 ②ⓐ).
+     *
+     * ⚠️ 여기서는 [controllerLabel]("유저")이 아니라 **"사람"** 을 쓴다. 좌석 한 칸을 가리킬 때는
+     * "유저"가 자연스럽지만, `유저:AI`처럼 **대진으로 이을 때**는 "사람"이 읽힌다(사용자 표기).
+     */
+    fun matchupSideLabel(controller: SeatController): String =
+        when (controller) {
+            SeatController.Ai -> "AI"
+            SeatController.Human -> when (language) {
+                UiLanguage.Korean -> "사람"
+                UiLanguage.English -> "Human"
+                UiLanguage.Japanese -> "人"
+                UiLanguage.ChineseSimplified -> "人"
             }
-        return "${side(playerSetup.black.controller)}:${side(playerSetup.white.controller)}"
-    }
+        }
 
     /**
-     * 대국 기록 한 줄의 **승리한 진영**(백로그 #151). 예: `백 불계승` · `흑 3.5집승` · `무승부`.
+     * 대국 기록 요약의 결과 칸 — **승리한 진영**(백로그 #151). 예: `백 불계승` · `흑 3.5집승` · `무승부`.
      *
      * ⚠️ [winner]가 `null`이면서 [isResign]이 참인 경우는 **2026-09-18 이전 기록뿐**이다 —
      * 그때는 *"어느 쪽이 기권했는지 구분하지 않는다"* 는 결정 때문에 승자가 저장되지 않았다.

@@ -31,8 +31,8 @@ private val RowBadges: Map<UiLanguage, String> = mapOf(
 
 /**
  * 번들 참고 기보 행(2026-09-20 사용자 요청) — 대국 기록 목록 맨 위에 항상 고정 노출되는
- * 예시 판의 요약 줄에서, 날짜가 들어갈 자리에 대신 쓰는 라벨. `ReferenceGameHistoryId` 판별은
- * `GameHistoryScreen.kt`의 `gameHistorySummaryLine`이 한다.
+ * 예시 판의 요약 첫 칸(날짜 칸)에 날짜 대신 쓰는 라벨. `ReferenceGameHistoryId` 판별과 진하게 + 강조색은
+ * `GameHistorySummary.kt`의 `GameHistorySummary`가 한다.
  */
 private val ReferenceGameLabels: Map<UiLanguage, String> = mapOf(
     UiLanguage.Korean to "참고 기보",
@@ -42,7 +42,7 @@ private val ReferenceGameLabels: Map<UiLanguage, String> = mapOf(
 )
 
 /**
- * 대국 기록 행의 둘째 줄(2026-09-20 사용자 요청) — 한 줄 평이 아직 없는 기록에서, 그 자리가
+ * 대국 기록 행의 한 줄 평 자리(요약 두 줄 아래, 2026-09-20 사용자 요청) — 한 줄 평이 아직 없는 기록에서, 그 자리가
  * 눌러서 입력할 수 있는 자리임을 알리는 안내문. 참고 기보(고정값이라 늘 채워져 있다)에는
  * 쓰이지 않는다.
  */

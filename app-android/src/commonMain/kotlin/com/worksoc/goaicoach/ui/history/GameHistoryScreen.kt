@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -65,15 +66,12 @@ import com.worksoc.goaicoach.ui.l10n.LocalUiStrings
 import com.worksoc.goaicoach.ui.l10n.UiLanguage
 import com.worksoc.goaicoach.ui.l10n.UiStrings
 import com.worksoc.goaicoach.ui.l10n.backNavigationLabelFor
-import com.worksoc.goaicoach.ui.l10n.boardSizeNotation
 import com.worksoc.goaicoach.ui.l10n.gameHistoryHideShortGamesLabelFor
 import com.worksoc.goaicoach.ui.l10n.gameHistoryNoteDialogTitleFor
 import com.worksoc.goaicoach.ui.l10n.gameHistoryNotePlaceholderFor
-import com.worksoc.goaicoach.ui.l10n.gameHistoryReferenceLabelFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayBranchOverwriteMessageFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayRowBadgeFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureTitleFor
-import com.worksoc.goaicoach.ui.l10n.seatMatchupLabelWithRanksFor
 import com.worksoc.goaicoach.ui.l10n.winRateNoGamesFor
 import com.worksoc.goaicoach.ui.l10n.winRatePeriodLabelFor
 import com.worksoc.goaicoach.ui.l10n.winRateSummaryFor
@@ -481,62 +479,15 @@ private fun branchedSnapshotOf(
  */
 internal expect fun formatHistoryMonthDay(epochMillis: Long, language: UiLanguage): String
 
-/** "접바둑(5)"/"호선"처럼 대국 설정 요약에 쓰는 접바둑 값 — [UiStrings.gameModeLabel]과 달리 "대국 방식:" 접두어 없이 목록 행에 바로 쓸 짧은 조각. */
-private fun handicapPhrase(strings: UiStrings, handicapCount: Int): String =
-    if (handicapCount == 0) {
-        strings.handicapEvenGameLabel
-    } else {
-        "${strings.handicap}($handicapCount)"
-    }
-
 /**
- * 한 줄 요약 — **목록 행과 다시보기 헤더가 같은 문구를 쓴다**(백로그 #156).
+ * 행(2026-09-20 사용자 요청) — 위는 요약([GameHistorySummary] — 2026-12-19부터 칸 줄 + 대진 줄의 두 줄), 아래는
+ * 한 줄 평이다. 둘은 **서로 다른 것을 누른다** — 요약은 다시보기, 한 줄 평은 입력이라 한 행 안에 클릭 영역을 둘로 가른다.
  *
- * ⚠️ 두 벌로 적으면 한쪽만 고쳐지는 사고가 난다 — 이 저장소가 판 렌더에서 같은 이유로 호출을
- * 하나로 묶어 둔 것과 같은 판단이다(`GamePlaySection.kt`의 `board` 람다).
- */
-@Composable
-internal fun gameHistorySummaryLine(entry: GameHistoryEntry, strings: UiStrings): String {
-    // [날짜] [보드판 크기] [흑백 세팅] [호선/접바둑] [승리한 진영]
-    // 예: "9.18 · 13×13 · 사람:AI · 접바둑(3) · 백 불계승"
-    //
-    // ⚠️ **2026-09-18에 사용자가 다시 정한 배열이다**(백로그 #151). 바뀐 것은 셋이다 —
-    // 시각을 뺐고, "플레이한 진영(흑)"을 **실제 대국 세팅(사람:AI)** 으로 바꿨고, 결과를
-    // **사람 기준(승/패/기권)에서 진영 기준(백 불계승)** 으로 옮겼다.
-    // ⚠️ 사람 기준을 되살리지 말 것 — 이제 **사람:사람·AI:AI 대국도 기록되므로** "승/패"가
-    // 누구의 승패인지 말할 수 없는 줄이 생긴다.
-    //
-    // ⚠️ **구분자는 공백이 아니라 ` · `다**(백로그 #108, 사용자 결정 2026-09-06 — "명확하게").
-    // 공백으로만 이으면 영어가 한 문장처럼 읽힌다. 다섯 항목이 서로 다른 축이라는 것이
-    // 눈에 보여야 한다. 폭이 문제가 되면 구분자가 아니라 **문구를 줄일 것.**
-    // ⚠️ **참고 기보는 날짜 자리에 날짜를 안 적는다**(2026-09-20 사용자 요청) — 그 판이 언제
-    // 두어졌는지는 의미가 없고, "이건 실기록이 아니라 예시"라는 게 한눈에 보여야 한다.
-    val dateOrReferenceLabel = if (entry.id == ReferenceGameHistoryId) {
-        gameHistoryReferenceLabelFor(strings.language)
-    } else {
-        formatHistoryMonthDay(entry.playedAtMillis, strings.language)
-    }
-    val summary = listOf(
-        dateOrReferenceLabel,
-        boardSizeNotation(entry.boardSize),
-        // 급수를 직접 정한 상대와 둔 판(승급 대국, 백로그 #219)은 그 급수를 남긴다 — `사람:AI 5급`.
-        seatMatchupLabelWithRanksFor(strings, entry.playerSetup),
-        handicapPhrase(strings, entry.handicapCount),
-        strings.gameHistoryOutcomeLabel(entry.winner, entry.isResign, entry.margin),
-    ).joinToString(" \u00B7 ")
-    return summary
-}
-
-/**
- * 2줄 행(2026-09-20 사용자 요청) — 첫 줄은 기존 요약(날짜·판 크기·세팅·접바둑·결과), 둘째
- * 줄은 한 줄 평이다. 둘은 **서로 다른 것을 누른다** — 첫 줄은 다시보기, 둘째 줄은 한 줄 평
- * 입력이라 한 행 안에 클릭 영역을 둘로 가른다.
- *
- * ⚠️ **[onClick]이 `null`이면 첫 줄은 안 눌린다** — 2026-09-18 이전 기록에는 수순이 저장된
+ * ⚠️ **[onClick]이 `null`이면 요약은 안 눌린다** — 2026-09-18 이전 기록에는 수순이 저장된
  * 적이 없어(#151) 다시보기가 영영 열리지 않는다. 눌러도 아무 일이 없는 행보다, 아예 눌리지
  * 않고 꼬리표도 없는 편이 *"이 줄은 다르다"* 를 말한다.
  *
- * ⚠️ **[onNoteClick]이 `null`이면 둘째 줄도 안 눌린다** — 번들 참고 기보의 한 줄 평은 고정값이라
+ * ⚠️ **[onNoteClick]이 `null`이면 한 줄 평도 안 눌린다** — 번들 참고 기보의 한 줄 평은 고정값이라
  * 수정할 수 없다(사용자 지시 — "수정 불가 처리 필수").
  */
 @Composable
@@ -546,37 +497,18 @@ private fun GameHistoryRow(
     onClick: (() -> Unit)?,
     onNoteClick: (() -> Unit)?,
 ) {
-    val summary = gameHistorySummaryLine(entry, strings)
-    // ⚠️ **"참고 기보" 부분만 진하게+강조색**(2026-09-20 사용자 요청) — 나머지 조각(판 크기·
-    // 세팅·접바둑·결과)은 실기록 행과 같은 평범한 글자여야 한다. 그 라벨은 항상 요약 줄의
-    // **맨 앞 접두어**이므로(`gameHistorySummaryLine`), 통째로 지어 넣지 않고 그 자리만 잘라
-    // AnnotatedString으로 다시 잇는다 — 라벨 문구가 언어별로 달라도 그대로 맞는다.
-    val summaryText = if (entry.id == ReferenceGameHistoryId) {
-        val label = gameHistoryReferenceLabelFor(strings.language)
-        buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) {
-                append(label)
-            }
-            append(summary.removePrefix(label))
-        }
-    } else {
-        AnnotatedString(summary)
-    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                // 누르는 행은 clickable이 요약 두 줄을 낭독 한 자리로 묶는다 — 누를 수 없는 행(옛 기록)도 한 자리로 묶는다.
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier.semantics(mergeDescendants = true) {})
                 .padding(horizontal = AppSpacing.Space16, vertical = AppSpacing.Space12)
                 .padding(bottom = AppSpacing.Space4),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.Space8),
         ) {
-            Text(
-                text = summaryText,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
+            GameHistorySummary(entry = entry, strings = strings, compact = false, modifier = Modifier.weight(1f))
             if (onClick != null) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
@@ -608,7 +540,7 @@ private fun GameHistoryRow(
 
 /**
  * 참고 기보 한 줄 평에서 강조할 부분 문자열들(2026-09-20 사용자 요청) — AI 캐릭터 이름 둘("사범 꼬북",
- * "관장")과 "2점 접바둑", "0.5집 석패". **진하게는 쓰지 않는다** — 위 요약 줄의 "참고 기보" 라벨이
+ * "관장")과 "2점 접바둑", "0.5집 석패". **진하게는 쓰지 않는다** — 위 요약 첫 칸의 "참고 기보" 라벨이
  * 이미 진하게+강조색이라, 여기까지 진하게 쓰면 위계가 뭉개진다. 굵기만 빼고 **색은 그 라벨과
  * 같은 강조색을 그대로 쓴다**(2026-09-20 사용자 재요청 — "같은 디자인 아이덴티티로") — 이 조각들이
  * "무엇을 참고해야 하는지"를 가리키는 같은 성격의 강조이기 때문이다.
@@ -621,7 +553,7 @@ private val ReferenceGameNoteHighlights = listOf("사범 꼬북", "관장", "2�
 
 @Composable
 private fun referenceGameNoteAnnotated(note: String): AnnotatedString {
-    // ⚠️ **"참고 기보" 라벨과 같은 색**이어야 한다(`GameHistoryRow`의 `SpanStyle(color = primary)`) —
+    // ⚠️ **"참고 기보" 라벨과 같은 색**이어야 한다(`GameHistorySummary`의 첫 칸 — `colorScheme.primary`) —
     // 색이 다르면 라벨과 이 강조가 서로 다른 두 개념처럼 읽힌다.
     val highlightColor = MaterialTheme.colorScheme.primary
     return buildAnnotatedString {

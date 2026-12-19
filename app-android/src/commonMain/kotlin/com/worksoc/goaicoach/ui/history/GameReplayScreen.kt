@@ -202,7 +202,7 @@ internal fun GameReplayScreen(
     ) {
         ReplayHeader(
             title = gameReplayTitleFor(strings.language),
-            subtitle = gameHistorySummaryLine(entry, strings),
+            subtitle = { GameHistorySummary(entry = entry, strings = strings, compact = true) },
             onBackClick = onBackClick,
         )
 
@@ -359,7 +359,7 @@ internal val ReplaySectionGap = 8.dp
 @Composable
 internal fun ReplayHeader(
     title: String,
-    subtitle: String,
+    subtitle: @Composable () -> Unit,
     onBackClick: () -> Unit,
 ) {
     Row(
@@ -395,11 +395,8 @@ internal fun ReplayHeader(
                     maxFontSize = AppTextSize.Text20,
                 ),
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.secondary,
-            )
+            // 다시보기는 기록 요약 두 줄(`GameHistorySummary`), 기보 보기는 글 한 줄([ReplayHeaderSubtitle]).
+            subtitle()
         }
         // 빠른 버튼 묶음(#270) — 다시보기와 기보 보기의 판이 이 머리말을 함께 쓴다.
         AppQuickActions()
@@ -730,3 +727,14 @@ private val ScoreSwingChipMinHeight: Dp = ActionButtonMinHeight * 0.8f
 
 /** 낮아진 칩에 맞춘 안쪽 여백 — 높이만 줄이고 패딩을 그대로 두면 글자가 상자에 낌다. */
 private val ScoreSwingChipContentPadding = PaddingValues(horizontal = AppSpacing.Space10, vertical = AppSpacing.Space4)
+
+
+/** 머리말 둘째 줄의 글 한 줄 — 기보 보기(`GameRecordViewer`)의 대국자 · 결과 · 날짜 줄. */
+@Composable
+internal fun ReplayHeaderSubtitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.secondary,
+    )
+}

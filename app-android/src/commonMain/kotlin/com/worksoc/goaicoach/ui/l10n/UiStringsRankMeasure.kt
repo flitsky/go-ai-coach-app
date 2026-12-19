@@ -363,16 +363,16 @@ internal fun rankedOpponentLineFor(language: UiLanguage, rank: KgsRank): String 
 }
 
 /**
- * 대국 기록 한 줄의 흑백 세팅 — 급수를 직접 정한 AI에는 그 급수를 붙인다. `사람:AI 5급` · `AI 3급:AI 1단`.
- * 캐릭터와 둔 판은 [UiStrings.seatMatchupLabel] 그대로다(`사람:AI`).
+ * 대국 기록의 대진 두 자리(흑 to 백) — 급수를 직접 정한 AI에는 그 급수를 붙인다. `사람` to `AI 5급` · `AI 3급` to `AI 1단`.
+ * 캐릭터와 둔 판은 [UiStrings.matchupSideLabel] 그대로다(`사람` to `AI`).
+ * ⚠️ **차례는 언제나 흑:백이다** — 바둑에서 흑이 먼저 두므로, 뒤집으면 같은 판이 다른 판처럼 읽힌다.
  */
-internal fun seatMatchupLabelWithRanksFor(strings: UiStrings, playerSetup: PlayerSetup): String {
-    val plain = strings.seatMatchupLabel(playerSetup)
-    if (playerSetup.black.customRankOrNull() == null && playerSetup.white.customRankOrNull() == null) return plain
-    val (black, white) = plain.split(":", limit = 2).let { parts -> parts.first() to parts.getOrElse(1) { "" } }
-    fun withRank(label: String, side: SidePlayerSetup): String =
-        side.customRankOrNull()?.let { rank -> "$label ${kgsRankLabelFor(strings.language, rank)}" } ?: label
-    return "${withRank(black, playerSetup.black)}:${withRank(white, playerSetup.white)}"
+internal fun seatLabelsWithRanksFor(strings: UiStrings, playerSetup: PlayerSetup): Pair<String, String> {
+    fun label(side: SidePlayerSetup): String {
+        val plain = strings.matchupSideLabel(side.controller)
+        return side.customRankOrNull()?.let { rank -> "$plain ${kgsRankLabelFor(strings.language, rank)}" } ?: plain
+    }
+    return label(playerSetup.black) to label(playerSetup.white)
 }
 
 private fun SidePlayerSetup.customRankOrNull(): KgsRank? =
