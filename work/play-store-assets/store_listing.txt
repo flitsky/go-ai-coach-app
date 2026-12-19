@@ -148,7 +148,32 @@ Go, Baduk, Weiqi, igo, Go AI, Go game, Go review, learn Go, Go lessons, Go coach
    · **앱 안 「새로워진 점」도 같은 범위로**(백로그 #257) — `app-android/src/main/java/com/worksoc/goaicoach/ui/l10n/UiStringsWhatsNew.kt`에 그 versionCode로 묶음을 더한다(4개 언어, 더 짧게).
      묶음이 없는 버전에는 앱에서 아무것도 안 뜬다. 1.4.0 묶음은 2026-10-13에 미리 적어 두었다.
 
-──────── 지금 붙여넣을 것 — 1.8.9 (versionCode 10809, 2026-12-02) ────────
+──────── 지금 붙여넣을 것 — 1.8.13 (versionCode 10813, 2026-12-19) ────────
+
+✅ 이 본문은 **1.8.12 뒤**에 달라진 것만이다(대국 기록 두 줄 칸 · 판 크기 19×19 · 한국어 문구 감사 — 감사는 한국어만이라 영·일은 기록·표기만).
+   1.8.12(바둑판 촬영 3:4 · 가이드 자동 자르기 · 탭 초점)가 아직 프로덕션에 안 나갔다면 그 줄을 더할 것.
+
+<ko-KR>
+대국 기록과 앱 안내 문구를 더 보기 쉽게 다듬었습니다.
+
+· 대국 기록: 날짜·판 크기·접바둑·결과는 윗줄 칸에, 두 대국자는 아랫줄에 나눠 한눈에 보여요
+· 승급 대국: 급 구간·단 구간 규칙을 굵은 이름표와 함께 세 줄로 정리했어요
+· 앱 전체의 안내 문구를 더 짧고 분명하게 고치고, 판 크기는 19×19로 통일했어요
+</ko-KR>
+<en-US>
+Game records are easier to read.
+
+· Game records: date, board size, handicap and result sit in boxes on the top line, with both players on the line below
+· Board sizes now read 19×19 throughout the app
+</en-US>
+<ja-JP>
+対局記録を見やすくしました。
+
+・対局記録：日付・碁盤サイズ・置き石・結果を上の行に、対局者を下の行に分けて表示します
+・ボタンや記録の碁盤サイズ表記を19×19に統一しました
+</ja-JP>
+
+──────── 지난 버전 — 1.8.9 (versionCode 10809, 2026-12-02) ────────
 
 <ko-KR>
 프리미엄 연간 구독 패스가 추가되었습니다.

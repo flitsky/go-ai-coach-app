@@ -23,6 +23,23 @@ internal class WhatsNewRelease(
 
 internal object WhatsNewCatalog {
     val releases: List<WhatsNewRelease> = listOf(
+        // 1.8.13 — 대국 기록 두 줄 칸 요약 · 승급 대국 규칙 세 줄 · 한국어 문구 감사 적용(사용자 2026-12-19). 문구 감사는 한국어만이라 영·일·중은 기록 요약만 말한다(줄 수는 같게 한 줄).
+        WhatsNewRelease(versionCode = 10813, versionName = "1.8.13") { language ->
+            when (language) {
+                UiLanguage.Korean -> listOf(
+                    "대국 기록을 두 줄 칸으로 나눠 한눈에 보이게 하고, 승급 대국 규칙과 앱 전체 문구를 더 짧고 분명하게 다듬었어요.",
+                )
+                UiLanguage.English -> listOf(
+                    "Game records now show a two-line summary: board size, handicap and result, then both players.",
+                )
+                UiLanguage.Japanese -> listOf(
+                    "対局記録の要約を2行に分け、碁盤サイズ・置き石・結果と対局者がひと目で分かります。",
+                )
+                UiLanguage.ChineseSimplified -> listOf(
+                    "对局记录摘要改为两行：棋盘大小、让子与结果，以及双方对局者，一目了然。",
+                )
+            }
+        },
         // 1.8.12 — 바둑판 촬영 화면 3:4 뷰포트·정사각형 가이드선 바깥 자동 크롭·탭 초점 개편(Android 전용, 1.8.11 미출시로 1.8.12에 실림, 사용자 2026-12-14).
         WhatsNewRelease(versionCode = 10812, versionName = "1.8.12", androidOnly = true) { language ->
             when (language) {
