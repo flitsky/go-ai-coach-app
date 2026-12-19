@@ -94,7 +94,7 @@ internal fun rankMeasurePeakRankFor(language: UiLanguage, peak: KgsRank?): Strin
 /** 최초 1회의 기력 선택 안내 — 지금만 고를 수 있고, 첫 판을 시작하면 잠긴다는 것까지 말한다. */
 internal fun rankMeasureChooseStartingRankFor(language: UiLanguage): String =
     when (language) {
-        UiLanguage.Korean -> "처음 한 번만 시작 기력을 고를 수 있어요(20급~1급). 첫 대국을 시작하면 그 뒤로는 승패로만 바뀝니다."
+        UiLanguage.Korean -> "처음 한 번만 시작 기력을 20급~1급에서 고를 수 있습니다. 첫 대국을 시작한 뒤로는 기력이 승패로만 바뀝니다."
         UiLanguage.English -> "You can pick your starting rank once (20 kyu to 1 kyu). After your first game, only wins and losses move it."
         UiLanguage.Japanese -> "開始時の棋力は最初の一度だけ選べます（20級〜1級）。最初の対局を始めると、その後は勝敗だけで変わります。"
         UiLanguage.ChineseSimplified -> "起始棋力只能选择一次（20级至1级）。开始第一局后，只会随胜负变化。"
@@ -116,27 +116,53 @@ internal fun rankMeasureStrongerFor(language: UiLanguage): String =
         UiLanguage.ChineseSimplified -> "提高"
     }
 
+/** 규칙 문구의 한 줄 — 앞의 [label](설정 창이 굵게 그린다)과 [body]. 이름표가 없는 줄은 [label]이 `null`이다. */
+internal data class RankMeasureRuleLine(val label: String?, val body: String)
+
 /**
  * 오르내리는 규칙(사용자 2026-10-07 → 2026-10-15 최종, 백로그 #268) — 이긴 집 수 차이 15집마다 한 단계를 **고른다**(급은 한 판에 최대 3급·1단까지,
  * 단은 한 단 · 15집 미만이면 그대로), 어느 구간이든 3연패하면 한 단계 내림. ⚠️ 규칙(`adjustRankAfterResult`)과 한 글자도 어긋나면 안 된다 —
  * 사용자가 화면에서 읽는 것이 규칙이다. 숫자는 규칙의 상수에서 읽는다.
+ *
+ * 한국어는 **한 줄에 한 규칙**, 이름표를 앞세운 세 줄이다 — 「급 구간:」「단 구간:」「급 구간, 단 구간 모두:」(사용자 2026-12-19,
+ * `work/qa/261218_KO_WORDING_AUDIT.md` 1장). 이름표를 굵게 하는 것은 스레드가 더했다. 다른 언어는 아직 이름표 없는 한 문단이다.
+ * 한국어에서 괄호(「15집 미만이면 그대로, 1단까지」)는 뺐다(피드백 「오히려 헷갈림」) — 빼도 규칙과 어긋나지 않는다: 15집 미만이면
+ * 고를 것이 없어 고르는 창이 뜨지 않고, 1단 상한은 고르는 창이 따로 말한다([rankMeasureKyuCapNoteFor] · 버튼의 「(1단)」).
  */
-internal fun rankMeasureRulesFor(language: UiLanguage): String {
+internal fun rankMeasureRuleLinesFor(language: UiLanguage): List<RankMeasureRuleLine> {
     val per = RankMeasureMarginPerStep.toInt()
     val max = RankMeasureMaxPromotionSteps
     val losses = RankMeasureDemotionLosses
     return when (language) {
-        UiLanguage.Korean -> "급 구간은 이긴 집 수 차이 ${per}집마다 한 급씩, 한 판에 최대 ${max}급까지 오를 수 있고 몇 급 오를지 직접 고릅니다(${per}집 미만이면 그대로, 1단까지). 단 구간은 ${per}집 이상 차이로 이기면 한 단 오를지 고릅니다. 어느 구간이든 ${losses}연패하면 한 단계 내려갑니다."
-        UiLanguage.English -> "In the kyu ranks, every $per points you win by lets you move up one rank, at most $max per game, and you choose how far (a win by less than $per keeps your rank; up to 1 dan). In the dan ranks, a win by $per points or more lets you choose to move up one dan. Anywhere, $losses losses in a row lower you one step."
-        UiLanguage.Japanese -> "級では勝った目数差${per}目ごとに1級、1局で最大${max}級まで上がれ、何級上がるかは自分で選びます（${per}目未満ならそのまま、1段まで）。段では${per}目以上の差で勝つと1段上がるかを選びます。どの区間でも${losses}連敗で1段階下がります。"
-        UiLanguage.ChineseSimplified -> "级位区间每多赢${per}目可升一级，每局最多${max}级，升几级由你选择（不足${per}目则保持不变，最高到1段）。段位区间赢${per}目以上可选择是否升一段。无论哪个区间，${losses}连败降一档。"
+        UiLanguage.Korean -> listOf(
+            RankMeasureRuleLine("급 구간:", "이긴 경우, ${per}집 차이마다 한 급씩, 한 판에 최대 ${max}급까지 오를 수 있습니다. 몇 급 오를지는 직접 고릅니다."),
+            RankMeasureRuleLine("단 구간:", "${per}집 이상 차이로 이기면 한 단 오를지 고릅니다."),
+            RankMeasureRuleLine("급 구간, 단 구간 모두:", "${losses}연패하면 한 단계 내려갑니다."),
+        )
+        UiLanguage.English -> listOf(
+            RankMeasureRuleLine(null, "In the kyu ranks, every $per points you win by lets you move up one rank, at most $max per game, and you choose how far (a win by less than $per keeps your rank; up to 1 dan). In the dan ranks, a win by $per points or more lets you choose to move up one dan. Anywhere, $losses losses in a row lower you one step."),
+        )
+        UiLanguage.Japanese -> listOf(
+            RankMeasureRuleLine(null, "級では勝った目数差${per}目ごとに1級、1局で最大${max}級まで上がれ、何級上がるかは自分で選びます（${per}目未満ならそのまま、1段まで）。段では${per}目以上の差で勝つと1段上がるかを選びます。どの区間でも${losses}連敗で1段階下がります。"),
+        )
+        UiLanguage.ChineseSimplified -> listOf(
+            RankMeasureRuleLine(null, "级位区间每多赢${per}目可升一级，每局最多${max}级，升几级由你选择（不足${per}目则保持不变，最高到1段）。段位区间赢${per}目以上可选择是否升一段。无论哪个区间，${losses}连败降一档。"),
+        )
     }
 }
+
+/**
+ * [rankMeasureRuleLinesFor]를 글 한 덩이로 — 줄은 줄바꿈으로 잇고, 이름표와 본문은 한 칸 띄운다. 화면은 이름표를 굵게 그리려고
+ * 줄 목록을 쓰고, 문구 테스트는 이 글에서 규칙의 숫자를 찾는다. 내용은 같은 줄에서 오지만 잇는 법(줄바꿈 · 한 칸)은
+ * 설정 창(`RankMeasureSetupDialog`)이 따로 쓴다 — 한쪽을 바꾸면 다른 쪽도 바꾼다.
+ */
+internal fun rankMeasureRulesFor(language: UiLanguage): String =
+    rankMeasureRuleLinesFor(language).joinToString("\n") { line -> listOfNotNull(line.label, line.body).joinToString(" ") }
 
 /** 대국 중 도움이 꺼진다는 안내 — 형세 보기·추천 수·무르기(사용자 2026-10-06). */
 internal fun rankMeasureNoAssistNoteFor(language: UiLanguage): String =
     when (language) {
-        UiLanguage.Korean -> "대국 중에는 형세 보기·추천 수·무르기를 쓸 수 없어요. 끝난 뒤 다시보기에서 볼 수 있습니다."
+        UiLanguage.Korean -> "대국 중에는 형세 보기·추천 수·무르기를 쓸 수 없습니다. 형세와 추천 수는 다시보기에서 볼 수 있습니다."
         UiLanguage.English -> "Score view, suggested moves and undo are off during the game. You can use them in the replay afterwards."
         UiLanguage.Japanese -> "対局中は形勢表示・おすすめの手・待ったは使えません。終局後のリプレイで見られます。"
         UiLanguage.ChineseSimplified -> "对局中无法使用形势判断、推荐着法和悔棋。结束后可在复盘中查看。"
@@ -161,7 +187,7 @@ internal fun rankMeasureOfficialNoteFor(language: UiLanguage): String =
  */
 internal fun rankMeasureOverwriteWarningFor(language: UiLanguage): String =
     when (language) {
-        UiLanguage.Korean -> "저장된 이전 대국이 존재합니다. 새 대국을 시작하면 이전 대국을 이어받을 수 없게 됩니다. 승급 대국을 시작하시겠습니까?"
+        UiLanguage.Korean -> "저장된 대국이 있습니다. 새 대국을 시작하면 그 대국은 이어서 둘 수 없습니다. 승급 대국을 시작하시겠습니까?"
         UiLanguage.English -> "A saved match exists. Starting a new match may overwrite your previous progress. Start a rank match?"
         UiLanguage.Japanese -> "保存された前回の対局が存在します。新しい対局を開始すると前回の対局データが上書きされる可能性があります。昇級対局を始めますか？"
         UiLanguage.ChineseSimplified -> "存在已保存的前局。开始新对局可能会覆盖之前的进度。是否开始升级对局？"
@@ -326,7 +352,7 @@ internal fun rankMeasureKyuCapNoteFor(language: UiLanguage): String {
 internal fun rankMeasureStepCapNoteFor(language: UiLanguage): String {
     val max = RankMeasureMaxPromotionSteps
     return when (language) {
-        UiLanguage.Korean -> "한 판에 오를 수 있는 폭은 최대 ${max}급입니다."
+        UiLanguage.Korean -> "한 판에 최대 ${max}급까지 오를 수 있습니다."
         UiLanguage.English -> "A single game can move you up at most $max ranks."
         UiLanguage.Japanese -> "1局で上がれるのは最大${max}級です。"
         UiLanguage.ChineseSimplified -> "每局最多升${max}级。"
@@ -339,7 +365,7 @@ private fun marginText(margin: Double): String {
     return if (magnitude == kotlin.math.floor(magnitude)) magnitude.toInt().toString() else magnitude.toString()
 }
 
-/** 다음 판의 판 크기가 기력 때문에 바뀌었을 때의 한 줄 — 「재 대국」이 말없이 다른 판으로 시작하지 않게. */
+/** 다음 판의 판 크기가 기력 때문에 바뀌었을 때의 한 줄 — 「재대국」이 말없이 다른 판으로 시작하지 않게. */
 internal fun rankMeasureBoardChangedFor(language: UiLanguage, rank: KgsRank, boardSize: BoardSize): String {
     val rankLabel = kgsRankLabelFor(language, rank)
     val size = boardSize.value
@@ -394,7 +420,7 @@ internal fun rankResetConfirmTitleFor(language: UiLanguage): String = when (lang
 }
 
 internal fun rankResetConfirmBodyFor(language: UiLanguage): String = when (language) {
-    UiLanguage.Korean -> "지금 기력과 최고 기력이 지워지고 처음처럼 시작 급수를 다시 고를 수 있어요. 이어 두던 승급 대국도 지워져요. 대국 기록은 그대로예요."
+    UiLanguage.Korean -> "현재 기력과 최고 기력이 지워지고 시작 기력을 다시 고를 수 있어요. 이어 두던 승급 대국도 지워져요. 대국 기록은 그대로예요."
     UiLanguage.English -> "Your current and best rank are cleared, and you can pick a starting rank again. An unfinished rank game is removed too. Your game records stay."
     UiLanguage.Japanese -> "現在の棋力と最高棋力が消え、最初のように開始級位を選び直せます。続きの昇級対局も消えます。対局記録はそのままです。"
     UiLanguage.ChineseSimplified -> "当前棋力和最高棋力将被清除，可以像第一次一样重新选择起始级位。未下完的升级对局也会删除。对局记录保持不变。"

@@ -31,6 +31,7 @@ import com.worksoc.goaicoach.ui.l10n.rankMeasureNoAssistNoteFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureOfficialNoteFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureOverwriteWarningFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasurePeakRankFor
+import com.worksoc.goaicoach.ui.l10n.rankMeasureRuleLinesFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureRulesFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureSideLabelFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureStartFor
@@ -188,15 +189,27 @@ class UiStringsRankMeasureTest {
     }
 
     /**
-     * 설정 창의 규칙 문구는 규칙과 **같은 숫자**를 말한다 — 15집마다 한 급 · 한 판에 최대 3급 · 고른다 · 15집 미만이면 그대로 · 1단까지 · 단은 15집 이상 ·
+     * 설정 창의 규칙 문구는 규칙과 **같은 숫자**를 말한다 — 15집 차이마다 한 급 · 한 판에 최대 3급 · 고른다 · 단은 15집 이상 ·
      * 3연패(사용자 2026-10-15, #268). 화면에서 읽은 것과 실제 동작이 다르면 그것이 가장 나쁜 결함이다(2026-10-07: 창에 없는 폭으로 올라 사용자가 물었다).
+     *
+     * 한국어는 **한 줄에 한 규칙**, 이름표 셋(「급 구간:」「단 구간:」「급 구간, 단 구간 모두:」)을 앞세운다(사용자 2026-12-19, 문구 감사 R1).
+     * 그때 괄호(「15집 미만이면 그대로, 1단까지」)는 뺐다 — 1단 상한은 고르는 창의 안내([rankMeasureKyuCapNoteFor])가 말한다.
      */
     @Test
     fun theRulesTextStatesTheSameNumbersAsTheRule() {
-        val rules = rankMeasureRulesFor(UiLanguage.Korean)
-        listOf("15집마다 한 급씩", "최대 3급까지", "직접 고릅니다", "15집 미만이면 그대로", "1단까지", "15집 이상 차이로 이기면 한 단 오를지 고릅니다", "3연패하면 한 단계").forEach { phrase ->
-            assertTrue("규칙 문구에 없다: $phrase", rules.contains(phrase))
+        val lines = rankMeasureRuleLinesFor(UiLanguage.Korean)
+        assertEquals("한 줄에 한 규칙 — 이름표 셋", listOf("급 구간:", "단 구간:", "급 구간, 단 구간 모두:"), lines.map { it.label })
+        val (kyuLine, danLine, bothLine) = lines.map { it.body }
+        listOf("15집 차이마다 한 급씩", "최대 3급까지", "직접 고릅니다").forEach { phrase ->
+            assertTrue("급 구간 줄에 없다: $phrase — $kyuLine", kyuLine.contains(phrase))
         }
+        assertEquals("15집 이상 차이로 이기면 한 단 오를지 고릅니다.", danLine)
+        assertEquals("3연패하면 한 단계 내려갑니다.", bothLine)
+        assertTrue("1단 상한은 고르는 창의 안내가 말한다", rankMeasureKyuCapNoteFor(UiLanguage.Korean).contains("1단까지"))
+
+        val rules = rankMeasureRulesFor(UiLanguage.Korean)
+        assertEquals("글 한 덩이도 같은 세 줄이다", 3, rules.lines().size)
+        assertTrue("이름표와 본문은 한 칸 띄워 잇는다 — $rules", rules.startsWith("급 구간: 이긴 경우, 15집 차이마다 한 급씩"))
         assertFalse("옛 규칙(최근 5판 중 3판)이 문구에 남았다", rules.contains("5판"))
         assertFalse("옛 규칙(2연패)이 문구에 남았다", rules.contains("2연패"))
         assertEquals(15.0, RankMeasureMarginPerStep, 0.0)

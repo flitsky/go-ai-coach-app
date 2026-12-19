@@ -27,7 +27,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.window.DialogProperties
 import com.worksoc.goaicoach.application.engine.runEngineIo
 import com.worksoc.goaicoach.application.gamehistory.findRecordedGame
@@ -78,7 +81,7 @@ import com.worksoc.goaicoach.ui.l10n.rankMeasureKyuCapNoteFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureNoAssistNoteFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureOfficialNoteFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasurePeakRankFor
-import com.worksoc.goaicoach.ui.l10n.rankMeasureRulesFor
+import com.worksoc.goaicoach.ui.l10n.rankMeasureRuleLinesFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureSideLabelFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureStartFor
 import com.worksoc.goaicoach.ui.l10n.rankMeasureStepCapNoteFor
@@ -226,7 +229,7 @@ internal fun beginRankMeasureGame(
 }
 
 /**
- * 「재 대국」 직전 — 승급 대국이면 상대를 **지금의 내 기력**으로 맞추고, 그 기력에서 못 두는 판 크기면 둘 수 있는 가장 작은
+ * 「재대국」 직전 — 승급 대국이면 상대를 **지금의 내 기력**으로 맞추고, 그 기력에서 못 두는 판 크기면 둘 수 있는 가장 작은
  * 판으로 옮긴다(옮겼으면 한 줄로 알린다 — 말없이 다른 판으로 시작하지 않는다). 승급 대국이 아니면 아무 일도 하지 않는다.
  *
  * ⚠️ 새 대국을 여는 **모든** 길이 여기를 지난다(설정 창의 「대국 시작」도). 그래서 좌석·판 크기·기력은 **부르는 순간의 값**을 받아야
@@ -486,7 +489,19 @@ internal fun RankMeasureSetupDialog(
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 }
-                listOf(rankMeasureRulesFor(language), rankMeasureNoAssistNoteFor(language), rankMeasureOfficialNoteFor(language)).forEach { note ->
+                // 규칙은 한 줄에 한 규칙, 이름표(「급 구간:」…)만 굵게 — 이름표가 없는 언어는 한 문단 그대로다([rankMeasureRuleLinesFor]).
+                val rules = buildAnnotatedString {
+                    rankMeasureRuleLinesFor(language).forEachIndexed { index, line ->
+                        if (index > 0) append("\n")
+                        line.label?.let { label ->
+                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(label) }
+                            append(" ")
+                        }
+                        append(line.body)
+                    }
+                }
+                Text(text = rules, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                listOf(rankMeasureNoAssistNoteFor(language), rankMeasureOfficialNoteFor(language)).forEach { note ->
                     Text(text = note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
