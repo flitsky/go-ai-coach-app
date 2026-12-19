@@ -97,7 +97,7 @@ import kotlinx.coroutines.launch
  * - **쿨타임**: 뽑은 때부터 24시간 — 지나간 만큼 차오르는 고리와 남은 시간(시:분:초, 1초마다). 눌리지 않는다.
  * - 차례(#289, 사용자 2026-10-24): 위에 **상품 그림 30% · 확률 70%**, 그 **아래에 뽑기 단추** · 쿨타임.
  * - **지금의 확률**을 상품마다 한 줄씩 늘 적는다(「(30%) 광고 스킵권」, 사용자 2026-10-23) — 90% 묶음은 줄 수 없는 상품이 빠지면 나머지의 비율이 바뀌므로
- *   지금 판정(`dailyDrawOdds`, 합 100)을 그대로 적는다. 조각 · 캐릭터에는 대상의 이름을 달고, 줄 아래 한 줄로 「*이미 보유중일 경우 7일 단위 보상으로 대체 지급합니다.」(#289).
+ *   지금 판정(`dailyDrawOdds`, 합 100)을 그대로 적는다. 조각 · 캐릭터에는 대상의 이름을 달고, 줄 아래 한 줄로 「*이미 보유 중일 경우 7일 단위 보상으로 대체 지급합니다.」(#289).
  *   확률을 감추지 않는 것은 스레드가 정했다(무작위 보상의 확률 공개 관행).
  * - 결과: 캐릭터를 얻었으면 기존 획득 축하 창(`BotCharacterUiState.enqueueAcquired`), 아니면 「뽑기 결과」 창 — 대체 지급이면 그 안내가 맨 위에 선다.
  *
@@ -377,7 +377,7 @@ private val OddsDisplayRows: List<List<DailyDrawPrizeKind>> = listOf(
 
 /** 결과 창의 본문. 캐릭터를 얻은 경우는 이 창이 아니라 획득 축하 창이 뜬다. */
 private fun resultLine(strings: UiStrings, result: DailyDrawResult): String {
-    // 대체 지급(#289) — 실제로 들어간 수를 적고, 상한에 걸려 0장이면 출석 팝업처럼 「보유 상한」을 밝힌다.
+    // 대체 지급(#289) — 실제로 들어간 수를 적고, 상한에 걸려 0장이면 출석 팝업처럼 「보유 상한이라 못 받음」을 밝힌다.
     if (result.substituted) {
         return result.substituteGrants.joinToString("\n") { grant ->
             strings.consumableRewardName(grant.item) + " " +

@@ -24,13 +24,13 @@ class EngineWaitOverlayContractTest {
 
     /**
      * ⚠️ 이 조건을 지우면 **새 대국을 준비하는 동안 "계가 중"이라고 말한다.**
-     * 위의 `Preparing` 오버레이("새 대국을 위해 준비 중입니다")와 둘이 동시에 떠서 이쪽이 덮는다.
+     * 위의 `Preparing` 오버레이("새 대국을 준비하고 있습니다")와 둘이 동시에 떠서 이쪽이 덮는다.
      */
     @Test
     fun theScoringOverlayNeverShowsAfterTheGameHasAlreadyEnded() {
         assertTrue(
             "계가 대기 오버레이가 `!isGameEnded`를 보지 않는다 — `hasConsecutivePasses()`는 종료 뒤에도 " +
-                "참이라, 종료 화면에서 `대국 시작`을 누르면 \"계가를 위해 준비 중입니다\"가 뜬다(#176).",
+                "참이라, 종료 화면에서 `대국 시작`을 누르면 \"계가를 준비하고 있습니다\"가 뜬다(#176).",
             board.contains("gameState.hasConsecutivePasses() && isEngineBusy && !isGameEnded"),
         )
     }

@@ -69,7 +69,7 @@ import com.worksoc.goaicoach.ui.setup.SearchTimeSettingsPanel
  * ```
  * [빌드시각]        수순 12수            [♪][☰]      ← 진행 중
  * [← 홈]            수순 12수            [♪][☰]      ← 끝난 판(QA-01, 2026-11-23 — [FinishedGameHomeButton])
- * 흑: 유저 / 백: KataGo 초고수
+ * 흑: 사람 / 백: KataGo 초고수
  * ```
  *
  * **왜 수순이 위로 올라왔는가**: 원래 `수순 N수`는 `GameStatusPanel`의 가운데 칸에서 `착수`
@@ -190,7 +190,7 @@ internal fun GameHeaderSection(
 /**
  * 끝난 판에서만 윗줄 왼쪽에 서는 「← 홈」(QA-01, 사용자 2026-11-23 — 두 안의 화면을 보고 ⓐ를 골랐다).
  *
- * - 판이 끝나면 아래 단추가 「재 대국 · 복기하기 · 대국 설정」으로 바뀌는데 **홈으로 가는 길이 화면에 없었다** — 뒤로 키(iOS엔 없다)나
+ * - 판이 끝나면 아래 단추가 「재대국 · 복기하기 · 대국 설정」으로 바뀌는데 **홈으로 가는 길이 화면에 없었다** — 뒤로 키(iOS엔 없다)나
  *   ☰ 세 화면 아래의 「대국 나가기」뿐이었다.
  * - **진행 중에는 그리지 않는다** — #175(2026-09-18)가 「대국 화면 왼쪽 위 나가기」를 오터치 = 대국 이탈이라 물렸다. 끝난 판에는 잃을 것이 없다.
  * - 모양은 오른쪽 끝 ☰([KaTrainUxMenuButton] — 기본 `OutlinedButton`)과 마주 보는 같은 테두리 알약. 안쪽 여백만 줄였다.
@@ -255,7 +255,7 @@ internal fun ExpandedGameMenuSection(
 
         PlayerSetupPanel(
             state = screenState.playerSetupUi,
-            // ⚠️ **엔진이 바빠도 잠그지 않는다**(2026-09-30) — AI 대 AI에서는 늘 바빠 「유저」로 되돌릴 수 없었다.
+            // ⚠️ **엔진이 바빠도 잠그지 않는다**(2026-09-30) — AI 대 AI에서는 늘 바빠 「사람」으로 되돌릴 수 없었다.
             //   바꾼 좌석은 다음 수부터 적용된다(`buildPlayerSetupChangePlan`).
             // ⚠️ 승급 대국의 좌석은 잠근다(백로그 #219) — 상대를 캐릭터로 바꾸거나 AI에게 넘기면 그 판은 더는 기력을 재는 판이 아니다.
             enabled = !screenState.playerSetup.isRankMeasure(),

@@ -96,7 +96,7 @@ class GameSettingsController(
      * top-moves analysis cache, and updates runtime play-level selection.
      */
     /**
-     * 최대 탐색 시간 제한을 바꾼다. **엔진이 바쁠 때도 받는다**(2026-08-30).
+     * 「AI 생각 시간 제한」(최대 탐색 시간)을 바꾼다. **엔진이 바쁠 때도 받는다**(2026-08-30).
      *
      * 예전에는 `evaluateSearchTimeChangeGate`가 엔진이 바쁘면 막았는데, 그 게이트가 **AI 대 AI
      * 대국에서 이 설정을 영영 못 만지게 했다** — 그 모드에서는 엔진이 사실상 항상 바쁘다.

@@ -30,7 +30,7 @@ data class UserPreferencesSnapshot(
     // 과했고, 그것이 이 항목의 출발점이었다.
     //
     // ⚠️ **#140(2026-09-11)이 랜딩을 없앴다 — 이제 이 값이 곧 신규 사용자의 첫 판이다.**
-    // 첫 실행은 묻지 않고(`completeFirstRun`), 첫 판은 이 기본값 그대로 **첫돌이와 호선·집 계가**다.
+    // 첫 실행은 묻지 않고(`completeFirstRun`), 첫 판은 이 기본값 그대로 **첫돌이와 호선·집 계산**이다.
     // 바꾸면 신규 사용자의 첫 판이 함께 바뀐다 — `FirstRunSetupApplicationTest`가 사용자 결정을 못박는다.
     //
     // ⚠️ **저장소 디코드 폴백과 값이 어긋나 있었다.** `UserPreferencesStore`는 키가 없으면

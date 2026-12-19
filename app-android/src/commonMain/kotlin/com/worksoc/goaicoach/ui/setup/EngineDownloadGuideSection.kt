@@ -132,7 +132,7 @@ internal fun EngineDownloadGuideSection(
 
                     Spacer(modifier = Modifier.height(AppSpacing.Space4))
 
-                    // U-74: 다운로드 안내 (바둑 AI 엔진 다운로드 중 (197MB/99MB) · Wi-Fi 권장)
+                    // U-74: 다운로드 안내(「바둑 AI 엔진을 받는 중이에요. Wi-Fi 연결을 권해요.」)
                     Text(
                         text = UiStringsDownloadGuide.downloadingNotice(strings.language),
                         fontSize = AppTextSize.Text12,

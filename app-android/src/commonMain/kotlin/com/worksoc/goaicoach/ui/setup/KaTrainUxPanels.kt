@@ -266,7 +266,7 @@ internal fun KaTrainUxMenuPanel(
                 Spacer(modifier = Modifier.weight(1f))
             }
             }
-            // 설정에서만 — AI 코치 절 끝에 붙는 것(최대 탐색 시간, #261). 메뉴는 그것을 패널 밖에서 따로 그린다.
+            // 설정에서만 — AI 코치 절 끝에 붙는 것(「AI 생각 시간 제한」, #261). 메뉴는 그것을 패널 밖에서 따로 그린다.
             if (splitIntoSections) afterAiCoach()
     }
 }

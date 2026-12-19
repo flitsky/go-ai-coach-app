@@ -27,7 +27,7 @@ internal object WhatsNewCatalog {
         WhatsNewRelease(versionCode = 10812, versionName = "1.8.12", androidOnly = true) { language ->
             when (language) {
                 UiLanguage.Korean -> listOf(
-                    "바둑판 촬영 화면을 3:4 비율과 사각형 가이드선으로 다듬고, 촬영 즉시 가이드 바깥 배경을 자동으로 잘라 인식 정확도를 높였어요.",
+                    "바둑판 촬영 화면을 3:4 비율과 정사각형 가이드선으로 바꿨어요. 찍으면 가이드선 바깥을 자동으로 잘라 더 정확히 인식해요.",
                     "카메라 화면을 탭해 원하는 곳에 바로 초점을 맞출 수 있어요.",
                 )
                 UiLanguage.English -> listOf(

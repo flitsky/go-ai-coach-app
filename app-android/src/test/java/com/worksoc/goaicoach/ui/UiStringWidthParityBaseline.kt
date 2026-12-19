@@ -40,7 +40,7 @@ internal val UiStringWidthParityBaseline: Set<String> = setOf(
     "UiStrings.languageLabel", // 한 4 · 허용 6 · 영 8 · 일 4 · 중 4
     "UiStrings.legendInaccuracy", // 한 6 · 허용 8 · 영 10 · 일 6 · 중 4
     "UiStrings.legendMistake", // 한 4 · 허용 6 · 영 7 · 일 4 · 중 4
-    "UiStrings.localOnlyDataNoticePaidRestoreLine", // 한 137 · 허용 165 · 영 174 · 일 137 · 중 105
+    "UiStrings.localOnlyDataNoticePaidRestoreLine", // 한 135 · 허용 162 · 영 174 · 일 137 · 중 105
     "UiStrings.localSource", // 한 4 · 허용 6 · 영 5 · 일 8 · 중 4
     "UiStrings.notImplementedMessage", // 한 26 · 허용 32 · 영 44 · 일 26 · 중 22
     "UiStrings.overwriteWarningTitle", // 한 12 · 허용 14 · 영 15 · 일 16 · 중 10
@@ -92,10 +92,9 @@ internal val UiStringWidthParityBaseline: Set<String> = setOf(
     "UiStringsAttendanceBoard.BoardSectionTitles", // 한 9 · 허용 11 · 영 17 · 일 8 · 중 8
     "UiStringsBoardControls.LargeHeldStoneLabels", // 한 12 · 허용 14 · 영 15 · 일 16 · 중 10
     "UiStringsBoardControls.MenuSectionTitles[Placing]", // 한 4 · 허용 6 · 영 14 · 일 4 · 중 4
-    "UiStringsBoardControlsGuide.Confirm1", // 한 40 · 허용 48 · 영 58 · 일 50 · 중 42
+    "UiStringsBoardControlsGuide.Confirm1", // 한 39 · 허용 47 · 영 58 · 일 50 · 중 42
     "UiStringsBoardControlsGuide.Drag1", // 한 45 · 허용 54 · 영 69 · 일 48 · 중 34
     "UiStringsBoardControlsGuide.Drag2", // 한 34 · 허용 41 · 영 39 · 일 44 · 중 28
-    "UiStringsBoardControlsGuide.PracticeHint", // 한 36 · 허용 44 · 영 45 · 일 34 · 중 18
     "UiStringsBoardControlsGuide.Size1", // 한 44 · 허용 53 · 영 56 · 일 56 · 중 40
     "UiStringsBoardControlsGuide.StepDrag", // 한 7 · 허용 9 · 영 12 · 일 12 · 중 8
     "UiStringsBoardControlsGuide.TryDrag", // 한 45 · 허용 54 · 영 52 · 일 60 · 중 32
@@ -116,7 +115,7 @@ internal val UiStringWidthParityBaseline: Set<String> = setOf(
     "UiStringsBotCharacters.BotCharacterNames[fast_beginner_9]", // 한 11 · 허용 13 · 영 17 · 일 11 · 중 9
     "UiStringsDownloadGuide.AiReady", // 한 14 · 허용 20 · 영 13 · 일 24 · 중 13
     "UiStringsDownloadGuide.BoardControlsGuide", // 한 13 · 허용 19 · 영 20 · 일 16 · 중 12
-    "UiStringsDownloadGuide.EngineUnavailableStoreFailure", // 한 160 · 허용 192 · 영 204 · 일 149 · 중 99
+    "UiStringsDownloadGuide.EngineUnavailableStoreFailure", // 한 142 · 허용 171 · 영 204 · 일 149 · 중 99
     "UiStringsDownloadGuide.OpenConfirmation", // 한 12 · 허용 14 · 영 17 · 일 14 · 중 12
     "UiStringsGameFlow.WhiteHandicapBonusTerms", // 한 11 · 허용 13 · 영 14 · 일 10 · 중 8
     "UiStringsGameRecords.BlackLabels", // 한 2 · 허용 4 · 영 5 · 일 2 · 중 2
@@ -155,7 +154,7 @@ internal val UiStringWidthParityBaseline: Set<String> = setOf(
     "UiStringsPremiumSubscription.NothingToRestoreMessages", // 한 39 · 허용 47 · 영 45 · 일 55 · 중 29
     "UiStringsPremiumSubscription.RestoreActions", // 한 9 · 허용 11 · 영 17 · 일 10 · 중 8
     "UiStringsPremiumSubscription.RestoreUnavailableMessages", // 한 59 · 허용 71 · 영 67 · 일 72 · 중 30
-    "UiStringsPremiumSubscription.RestoredMessages", // 한 21 · 허용 27 · 영 30 · 일 34 · 중 16
+    "UiStringsPremiumSubscription.RestoredMessages", // 한 18 · 허용 24 · 영 30 · 일 34 · 중 16
     "UiStringsReleaseReset.ReleaseResetBodies", // 한 121 · 허용 146 · 영 169 · 일 130 · 중 93
     "UiStringsSound.BackgroundMusicLabels", // 한 11 · 허용 13 · 영 20 · 일 11 · 중 12
     "UiStringsSound.SoundSectionTitles", // 한 4 · 허용 6 · 영 5 · 일 8 · 중 4
@@ -170,15 +169,14 @@ internal val UiStringWidthParityBaseline: Set<String> = setOf(
     "UiStringsStudyCategories.StudyComingSoonBadge", // 한 7 · 허용 9 · 영 11 · 일 6 · 중 6
     "UiStringsStudyLessons.StudyLessonPrevious", // 한 4 · 허용 6 · 영 8 · 일 4 · 중 6
     "UiStringsStudyLessons.StudyLessonStepBodies[rule.basics.goal]", // 한 116 · 허용 140 · 영 174 · 일 121 · 중 88
-    "UiStringsStudyLessons.StudyLessonStepBodies[rule.basics.white]", // 한 97 · 허용 117 · 영 121 · 일 98 · 중 70
+    "UiStringsStudyLessons.StudyLessonStepBodies[rule.basics.white]", // 한 91 · 허용 110 · 영 121 · 일 98 · 중 70
     "UiStringsStudyLessons.StudyLessonStepBodies[rule.forbidden.capture]", // 한 144 · 허용 173 · 영 194 · 일 125 · 중 94
-    "UiStringsStudyLessons.StudyLessonStepBodies[rule.forbidden.exception]", // 한 127 · 허용 153 · 영 156 · 일 114 · 중 90
     "UiStringsStudyLessons.StudyLessonStepBodies[rule.ko.forbidden]", // 한 131 · 허용 158 · 영 164 · 일 133 · 중 108
     "UiStringsStudyLessons.StudyLessonStepBodies[rule.ko.retake]", // 한 131 · 허용 158 · 영 167 · 일 129 · 중 96
     "UiStringsStudyLessons.StudyLessonStepBodies[rule.liberties.connect]", // 한 116 · 허용 140 · 영 150 · 일 117 · 중 78
     "UiStringsStudyLessons.StudyLessonStepBodies[rule.liberties.corner]", // 한 107 · 허용 129 · 영 139 · 일 92 · 중 72
     "UiStringsStudyLessons.StudyLessonStepBodies[rule.territory.fence]", // 한 172 · 허용 207 · 영 212 · 일 148 · 중 112
-    "UiStringsStudyLessons.StudyLessonStepBodies[rule.territory.pass]", // 한 57 · 허용 69 · 영 78 · 일 66 · 중 48
+    "UiStringsStudyLessons.StudyLessonStepBodies[rule.territory.pass]", // 한 53 · 허용 64 · 영 78 · 일 66 · 중 48
     "UiStringsStudyLessons.StudyLessonStepBodies[shape.extend.chase]", // 한 110 · 허용 132 · 영 143 · 일 120 · 중 84
     "UiStringsStudyLessons.StudyLessonStepBodies[shape.jump.atari]", // 한 157 · 허용 189 · 영 201 · 일 164 · 중 120
     "UiStringsStudyLessons.StudyLessonStepBodies[shape.jump.jump]", // 한 130 · 허용 156 · 영 160 · 일 110 · 중 78
@@ -210,7 +208,7 @@ internal val UiStringWidthParityBaseline: Set<String> = setOf(
     "UiStringsStudyLifeAndDeath.LifeAndDeathExplanations[ld.adv.8]", // 한 72 · 허용 87 · 영 95 · 일 66 · 중 48
     "UiStringsStudyLifeAndDeath.LifeAndDeathExplanations[ld.adv.9]", // 한 86 · 허용 104 · 영 116 · 일 82 · 중 58
     "UiStringsStudyLifeAndDeath.LifeAndDeathExplanations[ld.corner.2]", // 한 54 · 허용 65 · 영 72 · 일 46 · 중 38
-    "UiStringsStudyLifeAndDeath.LifeAndDeathExplanations[ld.corner.3]", // 한 88 · 허용 106 · 영 107 · 일 68 · 중 56
+    "UiStringsStudyLifeAndDeath.LifeAndDeathExplanations[ld.corner.3]", // 한 83 · 허용 100 · 영 107 · 일 68 · 중 56
     "UiStringsStudyLifeAndDeath.LifeAndDeathExplanations[ld.corner.4]", // 한 78 · 허용 94 · 영 99 · 일 80 · 중 50
     "UiStringsStudyLifeAndDeath.LifeAndDeathExplanations[ld.false.1]", // 한 103 · 허용 124 · 영 130 · 일 108 · 중 72
     "UiStringsStudyLifeAndDeath.LifeAndDeathExplanations[ld.false.3]", // 한 74 · 허용 89 · 영 99 · 일 72 · 중 44
@@ -255,15 +253,14 @@ internal val UiStringWidthParityBaseline: Set<String> = setOf(
     "UiStringsStudyRules.StudyRuleLessonTitles[RuleLiberties]", // 한 4 · 허용 6 · 영 9 · 일 14 · 중 2
     "UiStringsStudyRules.StudyRuleLessonTitles[RuleTerritory]", // 한 9 · 허용 11 · 영 21 · 일 8 · 중 10
     "UiStringsStudyRules.StudyRuleStepBodies[rule.basics.goal]", // 한 116 · 허용 140 · 영 174 · 일 121 · 중 88
-    "UiStringsStudyRules.StudyRuleStepBodies[rule.basics.white]", // 한 97 · 허용 117 · 영 121 · 일 98 · 중 70
+    "UiStringsStudyRules.StudyRuleStepBodies[rule.basics.white]", // 한 91 · 허용 110 · 영 121 · 일 98 · 중 70
     "UiStringsStudyRules.StudyRuleStepBodies[rule.forbidden.capture]", // 한 144 · 허용 173 · 영 194 · 일 125 · 중 94
-    "UiStringsStudyRules.StudyRuleStepBodies[rule.forbidden.exception]", // 한 127 · 허용 153 · 영 156 · 일 114 · 중 90
     "UiStringsStudyRules.StudyRuleStepBodies[rule.ko.forbidden]", // 한 131 · 허용 158 · 영 164 · 일 133 · 중 108
     "UiStringsStudyRules.StudyRuleStepBodies[rule.ko.retake]", // 한 131 · 허용 158 · 영 167 · 일 129 · 중 96
     "UiStringsStudyRules.StudyRuleStepBodies[rule.liberties.connect]", // 한 116 · 허용 140 · 영 150 · 일 117 · 중 78
     "UiStringsStudyRules.StudyRuleStepBodies[rule.liberties.corner]", // 한 107 · 허용 129 · 영 139 · 일 92 · 중 72
     "UiStringsStudyRules.StudyRuleStepBodies[rule.territory.fence]", // 한 172 · 허용 207 · 영 212 · 일 148 · 중 112
-    "UiStringsStudyRules.StudyRuleStepBodies[rule.territory.pass]", // 한 57 · 허용 69 · 영 78 · 일 66 · 중 48
+    "UiStringsStudyRules.StudyRuleStepBodies[rule.territory.pass]", // 한 53 · 허용 64 · 영 78 · 일 66 · 중 48
     "UiStringsStudyShapes.StudyShapeLessonSummaries[ShapeTigerMouth]", // 한 39 · 허용 47 · 영 63 · 일 40 · 중 32
     "UiStringsStudyShapes.StudyShapeLessonTitles[ShapeCut]", // 한 11 · 허용 13 · 영 15 · 일 12 · 중 6
     "UiStringsStudyShapes.StudyShapeLessonTitles[ShapeJump]", // 한 8 · 허용 10 · 영 18 · 일 8 · 중 6

@@ -98,7 +98,7 @@ class SavedSessionPromptSmokeTest {
             .assertIsDisplayed()
     }
 
-    /** QA-02(2026-11-22) — 이어하기 창을 닫는 것(「아니오」 · 뒤로 · 바깥)은 저장된 판을 지우지 않는다. 예전엔 셋 다 `sessionStore.clear()`였다. */
+    /** QA-02(2026-11-22) — 이어하기 창을 닫는 것(「아니요」 · 뒤로 · 바깥)은 저장된 판을 지우지 않는다. 예전엔 셋 다 `sessionStore.clear()`였다. */
     @Test
     fun closingResumeDialogKeepsSavedGame() {
         setApp()

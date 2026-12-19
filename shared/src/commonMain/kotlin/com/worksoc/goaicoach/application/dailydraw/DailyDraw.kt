@@ -84,7 +84,7 @@ data class DailyDrawResult(
     val shards: Int = 0,
     /** 캐릭터 상품을 줄 수 없어 **7일 단위 보상으로 바꿔 줬다**(#289). */
     val substituted: Boolean = false,
-    /** 대체로 **실제로 들어간** 소모품과 수 — 상한에 걸려 버려진 만큼은 뺐다(출석 팝업의 「보유 상한」과 같은 이유). */
+    /** 대체로 **실제로 들어간** 소모품과 수 — 상한에 걸려 버려진 만큼은 뺐다(출석 팝업의 「보유 상한이라 못 받음」과 같은 이유). */
     val substituteGrants: List<AttendanceReward.Consumable> = emptyList(),
 )
 

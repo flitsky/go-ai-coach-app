@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 class GameSessionApplicationTest {
     @Test
     fun buildPlayerSetupChangePlanIsAcceptedEvenWhileTheEngineIsBusy() {
-        // 2026-09-30: 바쁨 게이트를 걷었다 — AI 대 AI에서 좌석을 「유저」로 되돌릴 수 있어야 한다(다음 수부터 적용).
+        // 2026-09-30: 바쁨 게이트를 걷었다 — AI 대 AI에서 좌석을 「사람」으로 되돌릴 수 있어야 한다(다음 수부터 적용).
         val plan = buildPlayerSetupChangePlan(
             nextSetup = PlayerSetup(),
             currentState = GameState.empty(),

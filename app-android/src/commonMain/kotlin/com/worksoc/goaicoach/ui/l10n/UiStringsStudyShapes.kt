@@ -49,7 +49,7 @@ internal val StudyShapeLessonTitles: Map<StudyLessonId, Map<UiLanguage, String>>
 
 internal val StudyShapeLessonSummaries: Map<StudyLessonId, Map<UiLanguage, String>> = mapOf(
     StudyLessonId.ShapeCut to mapOf(
-        UiLanguage.Korean to "대각으로 놓인 두 점은 아직 이어져 있지 않습니다.",
+        UiLanguage.Korean to "대각으로 놓인 두 점은 아직 이어지지 않았다.",
         UiLanguage.English to "Two stones set diagonally are not connected yet.",
         UiLanguage.Japanese to "斜めに置いた二子は、まだつながっていません。",
         UiLanguage.ChineseSimplified to "斜着放的两颗子还没有连上。",
@@ -67,7 +67,7 @@ internal val StudyShapeLessonSummaries: Map<StudyLessonId, Map<UiLanguage, Strin
         UiLanguage.ChineseSimplified to "断不开的连接 —— 冲进来就会被提。",
     ),
     StudyLessonId.ShapeJump to mapOf(
-        UiLanguage.Korean to "한 칸을 비우고 놓아 두 배로 빠르게 넓힙니다.",
+        UiLanguage.Korean to "한 칸을 비우고 놓아서 두 배로 빠르게 넓힌다.",
         UiLanguage.English to "Leave one point empty and cover ground twice as fast.",
         UiLanguage.Japanese to "一路あけて打ち、二倍の速さで広げます。",
         UiLanguage.ChineseSimplified to "空一路落子，扩张速度加倍。",
@@ -123,7 +123,7 @@ internal val StudyShapeStepBodies: Map<String, Map<UiLanguage, String>> = mapOf(
         UiLanguage.ChineseSimplified to "可白棋又挡住了前面，黑棋的气又回到两口。一味地长，只会让对方变厚，自己一直被追着跑。",
     ),
     "shape.extend.judge" to mapOf(
-        UiLanguage.Korean to "그래서 달아나기 전에 한 번 생각합니다. 내 편 돌이 있는 쪽으로 뻗고 있는가, 달아나 봤자 결국 잡히지는 않는가. 두 점을 버리고 더 큰 곳을 차지하는 것도 훌륭한 선택입니다. 달아남은 목적이 아니라 수단입니다.",
+        UiLanguage.Korean to "그래서 달아나기 전에 한 번 생각합니다. 내 편 돌이 있는 쪽으로 뻗고 있는가, 달아나서 정말 살 수 있는가. 두 점을 버리고 더 큰 곳을 차지하는 것도 훌륭한 선택입니다. 달아남은 목적이 아니라 수단입니다.",
         UiLanguage.English to "So think before you run. Are you heading toward your own stones? Will running actually save you? Giving up two stones to take a bigger point elsewhere is often the better choice. Escaping is a means, not the goal.",
         UiLanguage.Japanese to "だから逃げる前に一度考えます。自分の石のあるほうへ伸びているか、逃げても結局取られはしないか。二子を捨てて大きな場所を占めるのも立派な選択です。逃げることは目的ではなく手段です。",
         UiLanguage.ChineseSimplified to "所以逃之前先想一想：是不是朝着自己的棋子在长？逃了之后真的能活吗？舍掉这两颗子去占更大的地方，往往才是好选择。逃跑是手段，不是目的。",

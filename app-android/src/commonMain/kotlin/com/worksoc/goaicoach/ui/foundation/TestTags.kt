@@ -13,7 +13,7 @@ internal object TestTags {
 
     /**
      * Black/White each render both a Human and an AI pill with the same label
-     * ("유저"/"AI" etc.), and they end up as flat semantics siblings (Row/Column
+     * ("사람"/"AI" etc.), and they end up as flat semantics siblings (Row/Column
      * without their own semantics don't nest in the tree) -- so text alone can't
      * tell the two colors' pills apart. This tag can.
      */

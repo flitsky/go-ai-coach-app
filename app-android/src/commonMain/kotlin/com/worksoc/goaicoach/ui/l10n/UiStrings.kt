@@ -426,7 +426,7 @@ internal data class UiStrings(
      * 규칙으로 빼서 백업 크기가 **약 2MB**가 됐다(실측: `bmgr backupnow` → `Success`, 재설치 후
      * 닉네임·소모품·기보가 모두 복원). 그래서 본문은 **소실 고지가 아니라 복원 안내**다.
      * ⚠️ **「안전합니다」라고 쓰지 말 것** — 자동 백업은 24시간 주기이고 Wi-Fi·충전·유휴 조건이
-     * 있으며 사용자가 끌 수 있다. 쓸 수 있는 말은 *"대부분"* 과 *"마지막 백업 시점"* 이다.
+     * 있으며 사용자가 끌 수 있다. 쓸 수 있는 말은 *"대부분"* 과 *"마지막 백업까지"* 다(2026-12-19 문구 감사 P8 — 「마지막 백업 시점 기준」 괄호를 본문으로).
      * (2026-09-08 실측 `bmgr backupnow` → `Size quota exceeded`, 백로그 #93·#100과 함정 37번),
      * 그것은 **설계가 아니라 우연**이다. 모델을 `noBackupFilesDir`로 옮기는 순간 백업이 되살아난다.
      * 주어를 앱으로 좁혀 두면 그 리팩터가 이 문구를 거짓으로 만들지 않는다.
@@ -837,7 +837,7 @@ internal data class UiStrings(
      * 조각 광고가 실패했을 때의 안내. **사유별로 문구가 다르다** — "광고를 못 불러왔다"는 구글
      * 쪽 사정이라 나중에 다시 시도하면 되지만, "끝까지 안 봤다"는 사용자가 지금 바꿀 수 있는
      * 일이다. 프리미엄용 문구(`premiumAdGrantFailedMessage`)를 재사용하면 캐릭터 조각을 모으던
-     * 사용자에게 "프리미엄이 활성화되지 않았습니다"라는 엉뚱한 안내가 나간다(2026-08-29 정정).
+     * 사용자에게 "프리미엄이 켜지지 않았습니다"라는 엉뚱한 안내가 나간다(2026-08-29 정정).
      */
     fun botShardAdFailedMessage(reason: AdRewardFailureReason): String =
         when (reason) {
@@ -852,7 +852,7 @@ internal data class UiStrings(
             AdRewardFailureReason.ShowFailed,
             AdRewardFailureReason.Unavailable,
             -> when (language) {
-                UiLanguage.Korean -> "광고를 불러오지 못했어요, 잠시 후 다시 시도해 주세요."
+                UiLanguage.Korean -> "광고를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
                 UiLanguage.English -> "Couldn't load an ad. Please try again in a moment."
                 UiLanguage.Japanese -> "広告を読み込めませんでした。しばらくしてからもう一度お試しください。"
                 UiLanguage.ChineseSimplified -> "广告加载失败，请稍后再试。"
@@ -885,17 +885,17 @@ internal data class UiStrings(
     fun consumableSpentToast(item: ConsumableItem, remaining: Int): String {
         val name = consumableRewardName(item)
         return when (language) {
-            UiLanguage.Korean -> "$name 사용 (잔여: ${remaining}장)"
+            UiLanguage.Korean -> "$name 사용 · ${remaining}개 남음"
             UiLanguage.English -> "Used one $name ($remaining left)"
             UiLanguage.Japanese -> "${name} を使用（残り${remaining}枚）"
             UiLanguage.ChineseSimplified -> "已使用${name}（剩余 $remaining 张）"
         }
     }
 
-    /** 업셀 팝업의 '광고 스킵권 사용' 선택지 — 보유 장수를 함께 보여준다. */
+    /** 업셀 팝업의 '광고 스킵권 사용' 선택지 — 남은 개수를 함께 보여준다(쓴 직후 토스트 [consumableSpentToast]와 같은 꼴). */
     fun premiumUpsellUseTicketLabel(remaining: Int): String =
         when (language) {
-            UiLanguage.Korean -> "${premiumUpsellUseTicketAction} (${remaining}장 보유)"
+            UiLanguage.Korean -> "${premiumUpsellUseTicketAction} · ${remaining}개 남음"
             UiLanguage.English -> "$premiumUpsellUseTicketAction ($remaining left)"
             UiLanguage.Japanese -> "${premiumUpsellUseTicketAction}（残り${remaining}枚）"
             UiLanguage.ChineseSimplified -> "${premiumUpsellUseTicketAction}（剩余 $remaining 张）"
@@ -1326,7 +1326,7 @@ internal data class UiStrings(
     fun controllerLabel(controller: SeatController): String =
         when (controller) {
             SeatController.Human -> when (language) {
-                UiLanguage.Korean -> "유저"
+                UiLanguage.Korean -> "사람"
                 UiLanguage.English -> "Player"
                 UiLanguage.Japanese -> "プレイヤー"
                 UiLanguage.ChineseSimplified -> "玩家"
@@ -1355,8 +1355,10 @@ internal data class UiStrings(
      * 대국 기록의 **대진 한 자리**(백로그 #151, 2026-09-18 사용자) — `사람` · `AI`. 기록 요약 둘째 줄이
      * 흑 자리 · 흑돌 : 백돌 · 백 자리로 잇는다(`GameHistorySummary`, 2026-12-19 사용자 ②ⓐ).
      *
-     * ⚠️ 여기서는 [controllerLabel]("유저")이 아니라 **"사람"** 을 쓴다. 좌석 한 칸을 가리킬 때는
-     * "유저"가 자연스럽지만, `유저:AI`처럼 **대진으로 이을 때**는 "사람"이 읽힌다(사용자 표기).
+     * 한국어는 좌석 칸 [controllerLabel]과 같은 **"사람"** 이다. 처음에는 좌석 칸이 "유저"였고, `유저:AI`처럼
+     * 대진으로 이으면 어색해 여기서만 "사람"을 썼다(사용자 표기) — 2026-12-19 문구 감사(U20)에서 좌석 칸도 "사람"으로
+     * 맞춰 그 차이는 없어졌다. 함수를 따로 두는 것은 다른 세 언어가 아직 좌석 칸과 대진을 다르게 쓰기 때문이다
+     * (`Player`/`Human` · `プレイヤー`/`人` · `玩家`/`人`).
      */
     fun matchupSideLabel(controller: SeatController): String =
         when (controller) {
@@ -1543,13 +1545,13 @@ internal data class UiStrings(
     fun rulesetLabel(ruleset: Ruleset): String =
         when (ruleset) {
             Ruleset.Japanese -> when (language) {
-                UiLanguage.Korean -> "집 계가 (영역+사석 계가)"
+                UiLanguage.Korean -> "집 계산"
                 UiLanguage.English -> "Territory Scoring"
                 UiLanguage.Japanese -> "地合計算"
                 UiLanguage.ChineseSimplified -> "数目计分"
             }
             Ruleset.Chinese -> when (language) {
-                UiLanguage.Korean -> "면적 계가 (영역+돌 계가)"
+                UiLanguage.Korean -> "면적 계산"
                 UiLanguage.English -> "Area Scoring"
                 UiLanguage.Japanese -> "面積計算"
                 UiLanguage.ChineseSimplified -> "数子计分"

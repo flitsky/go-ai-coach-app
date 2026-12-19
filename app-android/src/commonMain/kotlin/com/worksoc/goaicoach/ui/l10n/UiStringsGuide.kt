@@ -87,7 +87,7 @@ private val MatchSetupBody: Map<UiLanguage, String> = mapOf(
 private fun inGameEvalBody(language: UiLanguage, label: String): String {
     val n = MatchFreeUses.PerMatch
     return when (language) {
-        UiLanguage.Korean -> "«$label»는 지금 누구 집인지 반상에 색으로 보여 줘요. 캐릭터와 두는 판마다 ${n}번은 무료고, 그 뒤엔 1회권이나 짧은 광고 한 번으로 여실 수 있어요."
+        UiLanguage.Korean -> "「$label」는 지금 누구 집인지 반상에 색으로 보여 줘요. 캐릭터와 두는 판마다 ${n}번은 무료고, 그 뒤엔 1회권이나 짧은 광고 한 번으로 여실 수 있어요."
         UiLanguage.English -> "«$label» shades the board to show whose territory is whose. Free $n times in each game against a character, then a ticket or one short ad opens it."
         UiLanguage.Japanese -> "「$label」は今どちらの地かを盤上に色で見せます。キャラクターとの対局では毎局${n}回まで無料、その後は1回券か短い広告1本で開けられます。"
         UiLanguage.ChineseSimplified -> "「$label」会在棋盘上用颜色显示当前双方的地。与角色对局时每局可免费使用${n}次，之后用单次券或看一段短广告即可开启。"
@@ -108,7 +108,7 @@ private fun inGameEvalBody(language: UiLanguage, label: String): String {
 private fun inGameTopMovesBody(language: UiLanguage, label: String): String {
     val n = MatchFreeUses.PerMatch
     return when (language) {
-        UiLanguage.Korean -> "«$label»는 제가 보기에 좋은 최적수 후보를 반상에 표시해요. 이것도 판마다 ${n}번은 무료예요."
+        UiLanguage.Korean -> "「$label」는 제가 꼽은 좋은 수 후보를 반상에 표시해요. 이것도 판마다 ${n}번은 무료예요."
         UiLanguage.English -> "«$label» marks the moves I'd consider best on the board. Also free $n times in each game."
         UiLanguage.Japanese -> "「$label」は私が良いと見る候補手を盤上に示します。こちらも毎局${n}回まで無料です。"
         UiLanguage.ChineseSimplified -> "「$label」会在棋盘上标出我认为不错的候选点。同样每局可免费使用${n}次。"
@@ -140,7 +140,7 @@ internal fun guideBodyFor(
     GuideStep.AttendanceClaim -> AttendanceClaimBody.getValue(language)
     GuideStep.HomeStartMatch -> HomeStartMatchBody.getValue(language)
     GuideStep.MatchSetup -> MatchSetupBody.getValue(language)
-    // ⑤ 둘은 각자 **자기 버튼의 라벨 하나만** 인용한다. 라벨이 없으면 *"«»를 켜 두면…"* 이라는
+    // ⑤ 둘은 각자 **자기 버튼의 라벨 하나만** 인용한다. 라벨이 없으면 *"「」는 …"* 이라는
     // 빈 인용부호가 화면에 나가므로 폴백을 두지 않는다 — 조용한 거짓말보다 시끄러운 실패가 낫다
     // (2026-09-09 감사: 한때 `?: ""`로 조용히 넘어갔다).
     GuideStep.InGameEval -> inGameEvalBody(language, requireLabels(toolLabels).eval)

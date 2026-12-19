@@ -1212,9 +1212,9 @@ private fun GameActionButtonHost(
         },
         resign = { modifier ->
             // 기권 / 새 게임 버튼
-            // ⚠️ 끝난 판의 세 칸(재 대국 · 복기하기 · 대국 설정)은 `showsFinishedGame`으로 가른다(QA-06, 2026-11-23) — 새 판 준비 중에는
+            // ⚠️ 끝난 판의 세 칸(재대국 · 복기하기 · 대국 설정)은 `showsFinishedGame`으로 가른다(QA-06, 2026-11-23) — 새 판 준비 중에는
             //   `isGameEnded`가 아직 참이라 앞 판의 복기가 열렸다. 그동안은 기권 · 통과 · 무르기로 돌아와 셋 다 꺼진다(차단 중 · 종국 가드).
-            // ⚠️ 「재 대국」은 로비 「대국 시작하기」와 같은 문(`canStartMatch`)을 쓴다(QA-21, 2026-11-23) — 콜드 스타트에 끝난 판을
+            // ⚠️ 「재대국」은 로비 「대국 시작하기」와 같은 문(`canStartMatch`)을 쓴다(QA-21, 2026-11-23) — 콜드 스타트에 끝난 판을
             //   되살린 뒤 엔진 기동 중에 누르면 AI 판이 엔진 없이 시작돼, 판은 둘 수 없는데 시계만 흘렀다. 흐린 이유는 판의 「준비 중」
             //   덮개가, 엔진이 끝내 못 뜨면 `EngineUnavailableNoticeDialog`가 말한다.
             val resignEnabled = if (screenState.showsFinishedGame) screenState.canStartMatch else (!screenState.engine.isBlockingBusy && screenState.matchSeats.current.canAcceptBoardInput)
@@ -1228,8 +1228,8 @@ private fun GameActionButtonHost(
                 },
                 enabled = resignEnabled,
                 modifier = modifier,
-                // ⚠️ **종국 후 문구가 「재 대국」이다**(U-52, 2026-09-22). 이 칸의 그 라벨은
-                // **종국 후에만** 보이고, 계가 팝업에 있던 「재 대국」과 **같은 이벤트**를 쏜다
+                // ⚠️ **종국 후 문구가 「재대국」이다**(U-52, 2026-09-22). 이 칸의 그 라벨은
+                // **종국 후에만** 보이고, 계가 팝업에 있던 「재대국」과 **같은 이벤트**를 쏜다
                 // (`StartConfiguredGame`). 문구만 달랐던 옛 사유는 끊어진 포인터였다 —
                 // `FinalJudgementDialog`의 주석이 가리키던 `UiStrings.rematchAction`의 KDoc은
                 // 이미 없다. 같은 일을 하는 버튼은 같은 이름으로 부른다.
@@ -1242,7 +1242,7 @@ private fun GameActionButtonHost(
         },
         pass = { modifier ->
             // ⚠️ **끝난 판에서는 이 칸이 「복기하기」가 된다**(백로그 #185). 종국 후 통과는 할
-            // 일이 없어 어차피 비활성이던 자리다 — 바로 옆 「기권 → 재 대국」이 이미 쓰던
+            // 일이 없어 어차피 비활성이던 자리다 — 바로 옆 「기권 → 재대국」이 이미 쓰던
             // 관용구를 한 번 더 쓴다.
             // ⚠️ **갈래를 여기(칸을 만드는 곳)에 둔다 — 배치에 두지 말 것.** 같은 다섯 칸을
             // 세 배치가 그리고(한 줄 다섯·좌우 기둥·두 줄) **좌우 기둥은 순서가 뒤집혀 있다** —

@@ -140,7 +140,7 @@ class StudyLessonsTest {
     }
 
     /**
-     * 6단원이 가르치는 것 — 연달아 거르면 대국이 끝나고, 그때 집이 27 대 36이다.
+     * 6단원이 가르치는 것 — 연달아 통과하면 대국이 끝나고, 그때 집이 27 대 36이다.
      * ⚠️ **숫자가 문구에 박혀 있다**(`UiStringsStudyRules.kt`의 `territory.count`) —
      * 도해를 고치면 여기서 먼저 깨지게 둔다.
      */
@@ -150,7 +150,7 @@ class StudyLessonsTest {
         val states = lesson.statesByStep()
         val finished = states.last()
 
-        assertTrue(finished.hasConsecutivePasses(), "두 번 거르고도 대국이 끝나지 않았다")
+        assertTrue(finished.hasConsecutivePasses(), "두 번 통과하고도 대국이 끝나지 않았다")
 
         val empties = BoardSize.Nine.allCoordinates().filter { finished.stoneAt(it) == null }
         assertEquals(27, empties.count { it.column < 3 }, "흑 집이 27이 아니다")
@@ -160,7 +160,7 @@ class StudyLessonsTest {
             empties.count { it.column == 3 || it.column == 4 },
             "두 벽 사이에 공배가 남아 있다 — 집만 세면 되는 도해가 아니게 된다",
         )
-        assertEquals(6.5, finished.komi, "덤이 6집반이 아니다 — 문구의 계산이 어긋난다")
+        assertEquals(6.5, finished.komi, "덤이 6.5집이 아니다 — 문구의 계산이 어긋난다")
     }
 
     /**

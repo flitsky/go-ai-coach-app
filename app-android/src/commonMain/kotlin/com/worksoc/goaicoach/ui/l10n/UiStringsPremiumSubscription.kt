@@ -109,13 +109,13 @@ private val BenefitFeaturesLabels: Map<UiLanguage, String> = mapOf(
 )
 
 /**
- * ⚠️ **[UiStrings.premiumModeFeatureList]와 같은 넷을 같은 순서로 나열한다** — 형세보기·추천수·
- * 착수평가·무르기(대국 설정 화면 프리미엄 카드 부제, 2026-09-20). 하나를 고치면 다른 쪽도 볼 것.
+ * ⚠️ **[UiStrings.premiumModeFeatureList]와 같은 넷을 같은 순서 · 같은 표기로 나열한다** — 「형세 보기·추천 수·
+ * 착수 평가·무르기」(대국 설정 화면 프리미엄 카드 부제, 2026-09-20 · 표기는 2026-12-19 문구 감사 U5). 하나를 고치면 다른 쪽도 볼 것.
  * "기능:" 접두어가 없는 것은 이 문구가 [BenefitFeaturesLabels] 아래 괄호로 들어가 이미 문맥이
  * "무엇을 무제한으로 쓰는가"이기 때문이다 — 접두어를 또 붙이면 같은 말이 중복된다.
  */
 private val BenefitFeatureNames: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "형세보기, 추천수, 착수 평가, 무르기",
+    UiLanguage.Korean to "형세 보기·추천 수·착수 평가·무르기",
     UiLanguage.English to "Eval, Top Moves, Move Review, Undo",
     UiLanguage.Japanese to "形勢判断、候補手、着手評価、待った",
     UiLanguage.ChineseSimplified to "形势判断、推荐手、着法评价、悔棋",
@@ -216,7 +216,7 @@ private val TermsOfUseLabels: Map<UiLanguage, String> = mapOf(
 )
 
 private val RestoredMessages: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "구독을 다시 찾았어요.",
+    UiLanguage.Korean to "구독을 복원했어요.",
     UiLanguage.English to "Your subscription is restored.",
     UiLanguage.Japanese to "サブスクリプションを復元しました。",
     UiLanguage.ChineseSimplified to "已恢复您的订阅。",
@@ -382,7 +382,7 @@ private val StaleSubscriptionTitles: Map<UiLanguage, String> = mapOf(
 private val StaleSubscriptionBodies: Map<UiLanguage, String> = mapOf(
     // ⚠️ **과거형이다** — 팝업과 강등이 같은 순간이라(사용자 확정) *"꺼집니다"* 는 거짓이 된다.
     //   나머지 세 언어도 같은 시제다(`is now off` · `オフにしました` · `已关闭`).
-    UiLanguage.Korean to "구글 결제 정보를 사흘 넘게 가져오지 못해 프리미엄 기능이 꺼졌습니다. " +
+    UiLanguage.Korean to "Google Play 구독 정보를 사흘 넘게 가져오지 못해 프리미엄 기능이 꺼졌습니다. " +
         "인터넷에 연결한 뒤 앱을 다시 열어 주세요.",
     UiLanguage.English to "We couldn't reach Google Play for over three days, so premium is now off. " +
         "Connect to the internet and open the app again.",

@@ -17,7 +17,7 @@ private val Titles: Map<UiLanguage, String> = mapOf(
 )
 
 private val Intros: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "명국을 한 수씩 놓아 봅니다. 가지고 있는 SGF 기보 파일도 열 수 있어요.",
+    UiLanguage.Korean to "명국을 한 수씩 놓아 보세요. 가지고 있는 SGF 기보 파일도 열 수 있어요.",
     UiLanguage.English to "Replay famous games move by move. You can also open an SGF file you have.",
     UiLanguage.Japanese to "名局を一手ずつ並べてみましょう。お持ちのSGF棋譜ファイルも開けます。",
     UiLanguage.ChineseSimplified to "一手一手地打谱名局。也可以打开你自己的SGF棋谱文件。",
@@ -68,7 +68,7 @@ private val OpenFailureMessages: Map<GameRecordOpenFailure, Map<UiLanguage, Stri
         UiLanguage.ChineseSimplified to "只能打开9路、13路、19路的棋谱。",
     ),
     GameRecordOpenFailure.SetupAfterStart to mapOf(
-        UiLanguage.Korean to "수순 중간에 돌을 놓는 기보는 아직 열 수 없어요.",
+        UiLanguage.Korean to "중간에 돌을 따로 배치한 기보는 아직 열 수 없어요.",
         UiLanguage.English to "Records that add stones mid-game can't be opened yet.",
         UiLanguage.Japanese to "途中で石を置く棋譜はまだ開けません。",
         UiLanguage.ChineseSimplified to "暂不支持中途摆子的棋谱。",
@@ -188,7 +188,7 @@ private val PlayerNames: Map<String, Map<UiLanguage, String>> = listOf(
     listOf("Yasui Santetsu II", "야스이 산테쓰", "安井算哲", "安井算哲"),
     listOf("Yasui Shunchi", "야스이 슌치", "安井春知", "安井春知"),
     listOf("Honinbo Jowa", "혼인보 조와", "本因坊丈和", "本因坊丈和"),
-    listOf("Akaboshi Intetsu", "아카보시 인테츠", "赤星因徹", "赤星因彻"),
+    listOf("Akaboshi Intetsu", "아카보시 인테쓰", "赤星因徹", "赤星因彻"),
     listOf("Yasuda Shusaku", "야스다 슈사쿠", "安田秀策", "安田秀策"),
     listOf("Honinbo Shusaku", "혼인보 슈사쿠", "本因坊秀策", "本因坊秀策"),
     listOf("Inoue Gennan Inseki", "이노우에 겐난 인세키", "井上幻庵因碩", "井上幻庵因硕"),
@@ -283,8 +283,8 @@ internal fun gameRecordPlayersFor(language: UiLanguage, black: String?, white: S
 }
 
 /**
- * SGF의 결과(`RE`)를 그 언어의 말로 — `B+R` 흑 불계승 · `W+2` 백 2집승 · `W+0.5` 백 반집승 · `B+7.5` 흑 7집 반 승 · `0`/`Draw` 무승부 ·
- * `+T` 시간승 · `+F` 기권승(부전승). 모르는 꼴은 null — 화면이 원문을 그대로 보인다.
+ * SGF의 결과(`RE`)를 그 언어의 말로 — `B+R` 흑 불계승 · `W+2` 백 2집승 · `W+0.5` 백 반집승 · `B+7.5` 흑 7.5집승 · `0`/`Draw` 무승부 ·
+ * `+T` 시간승 · `+F` 부전승. 모르는 꼴은 null — 화면이 원문을 그대로 보인다.
  */
 internal fun gameRecordResultFor(language: UiLanguage, result: String?): String? {
     val text = result?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -324,7 +324,7 @@ internal fun gameRecordResultFor(language: UiLanguage, result: String?): String?
             UiLanguage.ChineseSimplified -> "${winner}超时胜"
         }
         how.startsWith("F", ignoreCase = true) -> when (language) {
-            UiLanguage.Korean -> "$winner 기권승"
+            UiLanguage.Korean -> "$winner 부전승"
             UiLanguage.English -> "$winner wins by forfeit"
             UiLanguage.Japanese -> "${winner}不戦勝"
             UiLanguage.ChineseSimplified -> "${winner}不战胜"
@@ -340,7 +340,7 @@ private fun marginResultFor(language: UiLanguage, winner: String, margin: Double
     return when (language) {
         UiLanguage.Korean -> when {
             whole == 0 && hasHalf -> "$winner 반집승"
-            hasHalf -> "$winner ${whole}집 반 승"
+            hasHalf -> "$winner ${whole}.5집승"
             else -> "$winner ${whole}집승"
         }
         UiLanguage.English -> "$winner wins by ${if (hasHalf) "$whole.5" else "$whole"} points"

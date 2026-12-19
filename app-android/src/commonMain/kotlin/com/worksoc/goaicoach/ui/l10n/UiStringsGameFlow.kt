@@ -14,7 +14,7 @@ package com.worksoc.goaicoach.ui.l10n
  * `UiStringsGameFlowTest`가 그물이다.
  */
 private val RematchActions: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "재 대국",
+    UiLanguage.Korean to "재대국",
     UiLanguage.English to "Rematch",
     UiLanguage.Japanese to "再対局",
     UiLanguage.ChineseSimplified to "再来一局",
@@ -85,7 +85,7 @@ private val PassNoticeTitles: Map<UiLanguage, String> = mapOf(
 )
 
 private val ScoreNowPromptTitles: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "계가 하시겠습니까?",
+    UiLanguage.Korean to "계가하시겠습니까?",
     UiLanguage.English to "Score the game?",
     UiLanguage.Japanese to "計算に進みますか？",
     UiLanguage.ChineseSimplified to "进行点目吗？",
@@ -97,7 +97,7 @@ private val ScoreNowPromptTitles: Map<UiLanguage, String> = mapOf(
  * 자기 통과가 한 번 더 들어간다.
  */
 private val ScoreNowPromptBodies: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "상대가 통과했습니다. 예를 누르면 나도 통과해 대국을 마치고 계가합니다. 아니오를 누르면 계속 둡니다.",
+    UiLanguage.Korean to "상대가 통과했습니다.\n예: 나도 통과해 대국을 마치고 계가합니다.\n아니요: 계속 둡니다.",
     UiLanguage.English to "Your opponent passed. Yes passes too and ends the game for scoring. No keeps playing.",
     UiLanguage.Japanese to "相手がパスしました。はいで自分もパスし、対局を終えて計算します。いいえなら続行します。",
     UiLanguage.ChineseSimplified to "对手停一手。选择「是」则己方也停一手，结束对局并点目。选择「否」则继续对局。",

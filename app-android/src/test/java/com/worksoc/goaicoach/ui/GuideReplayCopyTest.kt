@@ -3,6 +3,7 @@ package com.worksoc.goaicoach.ui
 import com.worksoc.goaicoach.application.guide.GuideStep
 import com.worksoc.goaicoach.application.premium.state.MatchFreeUses
 import com.worksoc.goaicoach.application.rankmeasure.RankMeasureDemotionLosses
+import com.worksoc.goaicoach.application.rankmeasure.RankMeasureMarginPerStep
 import com.worksoc.goaicoach.ui.l10n.GuideToolLabels
 import com.worksoc.goaicoach.ui.l10n.UiLanguage
 import com.worksoc.goaicoach.ui.l10n.UiStringsGuideReplay
@@ -45,6 +46,9 @@ class GuideReplayCopyTest {
             val board = UiStringsGuideReplay.boardControls(language, "<HELP>", "<GUIDE>")
             assertTrue("$language: 조작법으로 가는 길에 절·줄 이름이 다 있어야 한다", board.contains("<HELP>") && board.contains("<GUIDE>"))
         }
+        // 한국어는 이기는 폭도 말한다(문구 감사 F14, 2026-12-19 — 「크게 이기면」에서) — 그 숫자도 규칙의 상수에서 읽는다.
+        val margin = "${RankMeasureMarginPerStep.toInt()}집 이상"
+        assertTrue("한국어 승급 대국 문구에 이기는 폭($margin)이 없다", UiStringsGuideReplay.rankMeasure(UiLanguage.Korean).contains(margin))
     }
 
     /** 형세 보기·추천 수의 코치마크(첫 대국)와 다시보기가 같은 문구다 — 매 판 무료 횟수를 말한다. */

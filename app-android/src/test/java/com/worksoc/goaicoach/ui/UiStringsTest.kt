@@ -29,7 +29,7 @@ class UiStringsTest {
      *
      * ⭐ **2026-09-18에 그 제약이 오히려 답이 됐다**(#175): 종료 **팝업**은 모달이라 설정을 바꿀
      * 틈이 없어 거기서는 `Rematch`가 참이다. 그래서 문구를 **둘로 갈랐다** — 팝업은
-     * `rematchActionFor`("재 대국"/`Rematch`), 설정을 바꿀 수 있는 이 하단 바는 중립적인
+     * `rematchActionFor`("재대국"/`Rematch`), 설정을 바꿀 수 있는 이 하단 바는 중립적인
      * "대국 시작"/`Start Game`. ⚠️ **다시 하나로 합치려면 이 차이부터 없앨 것.** 대신 영어는 배율 1.8배 이상에서 `New Ga…`로 말줄임되는데(#27의 Ellipsis),
      * 일본어가 **기본 배율에서** 잘리던 것에 비하면 훨씬 가벼운 손해다.
      */
@@ -71,7 +71,7 @@ class UiStringsTest {
 
             assertEquals(5, SearchTimeLimit.entries.map(strings::searchTimeLimitLabel).distinct().size)
         }
-        assertEquals("최대 탐색 시간 제한", UiStringsKorean.maximumSearchTimeLimit)
+        assertEquals("AI 생각 시간 제한", UiStringsKorean.maximumSearchTimeLimit)
         assertEquals("사용 안 함", UiStringsKorean.searchTimeLimitLabel(SearchTimeLimit.Off))
         assertEquals("10초 이내", UiStringsKorean.searchTimeLimitLabel(SearchTimeLimit.WithinTenSeconds))
     }
@@ -160,7 +160,7 @@ class UiStringsTest {
         assertEquals("确定", reviews[UiLanguage.ChineseSimplified])
 
         // 같은 팝업의 다른 버튼 — **하단 액션바와 다른 문구여야 한다**(아래 테스트의 사유 참고).
-        assertEquals("재 대국", rematchActionFor(UiLanguage.Korean))
+        assertEquals("재대국", rematchActionFor(UiLanguage.Korean))
         assertEquals("Rematch", rematchActionFor(UiLanguage.English))
     }
 
@@ -211,7 +211,7 @@ class UiStringsTest {
      *   ⚠️ **이 규칙은 구독으로 바뀐 뒤에도 그대로 유효하다**(2026-09-22 실제로 한 번 걸렸다).
      *   문구가 구독 이야기가 되면서 *"자동으로 복원된다"* 로 적었다가 이 단언에 잡혔다 —
      *   **구독은 만료·강등이 있어** 무조건적 복원을 약속하면 해지한 사용자에게 거짓이 된다.
-     *   지금 문구는 *"앱이 구독을 **확인**해 모든 기능을 다시 열어 드립니다"* 로, 조건(같은
+     *   지금 문구는 *"앱이 구독을 **확인**해 모든 기능을 다시 열어 드려요"* 로, 조건(같은
      *   Google Play 계정·구독 중)이 문장 안에 있다.
      * · 한국어에 **`앱스토어`가 없을 것** — Apple 스토어를 가리키게 읽힌다.
      */

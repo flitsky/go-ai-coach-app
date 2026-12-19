@@ -147,9 +147,10 @@ class GameRecordCatalogContractTest {
         assertEquals("백 불계승", gameRecordResultFor(UiLanguage.Korean, "W+Resign"))
         assertEquals("백 2집승", gameRecordResultFor(UiLanguage.Korean, "W+2"))
         assertEquals("백 반집승", gameRecordResultFor(UiLanguage.Korean, "W+0.5"))
-        assertEquals("흑 7집 반 승", gameRecordResultFor(UiLanguage.Korean, "B+7.5"))
+        assertEquals("흑 7.5집승", gameRecordResultFor(UiLanguage.Korean, "B+7.5")) // 문구 감사 F10(2026-12-19) — 「7집 반 승」에서
         assertEquals("무승부", gameRecordResultFor(UiLanguage.Korean, "0"))
         assertEquals("백 시간승", gameRecordResultFor(UiLanguage.Korean, "W+T"))
+        assertEquals("흑 부전승", gameRecordResultFor(UiLanguage.Korean, "B+F")) // 문구 감사 U21(2026-12-19) — SGF `+F`(forfeit)는 「기권승」에서 「부전승」으로
         assertEquals("White wins by 0.5 points", gameRecordResultFor(UiLanguage.English, "W+0.5"))
         assertEquals("黒中押し勝ち", gameRecordResultFor(UiLanguage.Japanese, "B+R"))
         assertEquals("黑胜7目半", gameRecordResultFor(UiLanguage.ChineseSimplified, "B+7.5"))

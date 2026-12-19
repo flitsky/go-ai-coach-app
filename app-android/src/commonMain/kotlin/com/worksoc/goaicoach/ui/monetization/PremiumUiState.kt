@@ -218,8 +218,8 @@ internal fun buildPremiumUiState(
 
 /**
  * "프리미엄 기능 활성화" 업셀 팝업. [FeatureFlags.isPurchaseEnabled]가 켜져 있으면 3지선다
- * (영구 활성화(결제)/광고 시청 1시간/아니오), 꺼져 있으면(2026-08-09 결정, 결제 없이 간결하게
- * 출시) 결제 버튼이 숨겨져 광고 시청 1시간/아니오 2지선다가 된다.
+ * (영구 활성화(결제)/광고 보고 1시간 켜기/아니요), 꺼져 있으면(2026-08-09 결정, 결제 없이 간결하게
+ * 출시) 결제 버튼이 숨겨져 광고 보고 1시간 켜기/아니요 2지선다가 된다.
  * 홈 화면 대국 시작 시와 인게임 중 잠긴 프리미엄 버튼 탭 시, 두 지점에서 공통으로 재사용한다.
  *
  * [isAdGrantInProgress]/[isPurchaseInProgress] 중 하나라도 true인 동안(광고 로드~노출~시청
@@ -361,7 +361,7 @@ internal fun PremiumUpsellDialog(
 /**
  * [PremiumUpsellDialog]의 3가지 선택지가 실제로 무엇을 하는지(결제는 실제 Google Play Billing
  * 구매 플로우를 띄우고 완료 시에만 활성화, 광고 시청은 실제 AdMob 리워드 광고를 로드/노출하고
- * 시청 완료 시에만 활성화, 아니오는 그냥 닫기)를 한 곳에 모아, 3개 호출부(`GameSetupLobby.kt`/
+ * 시청 완료 시에만 활성화, 아니요는 그냥 닫기)를 한 곳에 모아, 3개 호출부(`GameSetupLobby.kt`/
  * `GamePlaySection.kt`/`KaTrainUxPanels.kt`)가 각자 복붙하지 않게 한다. 각 호출부는 `visible`
  * 표시 여부만 로컬 상태로 들고, 닫힘 처리만 [onDismiss]로 넘기면 된다. [onAnyChoice]는 홈
  * 화면처럼 선택과 무관하게 항상 다음 화면으로 진행해야 하는 경우에만 쓴다.

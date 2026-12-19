@@ -643,8 +643,8 @@ internal fun GoBoard(
             //
             // `hasConsecutivePasses()`는 **양통과로 끝난 판에서 종료 뒤에도 계속 참**이다 — 수순이
             // 그대로 남아 있기 때문이다. 그래서 이 조건만 보면, 종료 화면에서 `대국 시작`을 눌러
-            // **새 대국용으로 엔진이 깨어나는 동안** *"계가를 위해 준비 중입니다"* 가 뜬다.
-            // 위의 `Preparing` 오버레이("새 대국을 위해 준비 중입니다")와 **둘이 동시에 떠서**
+            // **새 대국용으로 엔진이 깨어나는 동안** *"계가를 준비하고 있습니다"* 가 뜬다.
+            // 위의 `Preparing` 오버레이("새 대국을 준비하고 있습니다")와 **둘이 동시에 떠서**
             // 나중에 그려지는 이쪽이 덮었다.
             //
             // 실측으로 두 구간이 갈린다(2026-09-18, Pixel 8):
@@ -768,6 +768,18 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMoveNumbers(
     }
 }
 
+/**
+ * 이 후보 수가 판에 **실제로 그려지는가** — 착수(통과가 아님) · 손실값이 있음 · 판 안의 빈 자리. [drawCandidateMoves]와 사진 보정
+ * 화면의 「판 위에 추천 수 N개를 표시했어요」(2026-12-19 문구 감사 P20)가 이 한 규칙을 함께 쓴다 — 통과 후보가 섞이면 N이 그린
+ * 개수보다 커지지 않게.
+ */
+internal fun isDrawnOnBoard(candidate: CandidateMove, gameState: GameState): Boolean {
+    val play = candidate.move as? Move.Play ?: return false
+    return candidate.pointLoss != null &&
+        play.coordinate.isInside(gameState.boardSize) &&
+        gameState.stoneAt(play.coordinate) == null
+}
+
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCandidateMoves(
     geometry: BoardGeometry,
     gameState: GameState,
@@ -781,11 +793,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCandidateMoves(
     }?.takeIf { it.isFinite() }
 
     candidateMoves.forEachIndexed { index, candidate ->
-        val play = candidate.move as? Move.Play ?: return@forEachIndexed
-        val pointLoss = candidate.pointLoss ?: return@forEachIndexed
-        if (!play.coordinate.isInside(gameState.boardSize) || gameState.stoneAt(play.coordinate) != null) {
-            return@forEachIndexed
-        }
+        if (!isDrawnOnBoard(candidate, gameState)) return@forEachIndexed
+        val play = candidate.move as Move.Play
+        val pointLoss = checkNotNull(candidate.pointLoss)
 
         val center = geometry.pointFor(play.coordinate)
         val radius = geometry.spacing * if (index == 0) 0.24f else 0.18f

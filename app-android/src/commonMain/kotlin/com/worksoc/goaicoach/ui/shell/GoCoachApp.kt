@@ -634,7 +634,7 @@ private fun GoCoachScreen(
                 currentPlayer = { gameState.nextPlayer },
                 isTopMovesEnabled = { topMovesEnabled },
                 startConfiguredGame = {
-                    // 승급 대국의 「재 대국」은 상대를 지금의 내 기력으로, 판 크기를 그 기력이 둘 수 있는 것으로 맞추고 시작한다(#219).
+                    // 승급 대국의 「재대국」은 상대를 지금의 내 기력으로, 판 크기를 그 기력이 둘 수 있는 것으로 맞추고 시작한다(#219).
                     prepareNextRankMeasureGame(platform.notice, selectedLanguage, settingsState.playerSetup, settingsState.boardSize, rankMeasureUiState.latestState(), controllers.settingsController)
                     sessionStore.clear()
                     savedSessionUiState = savedSessionUiState.dismiss()
@@ -768,7 +768,7 @@ private fun GoCoachScreen(
                 showResumeDialog = false
                 dispatch(GameUiEvent.ResumeSavedSession(savedSessionToPrompt))
             },
-            // 창을 닫는 것(뒤로 · 바깥 · 「아니오」)은 **아무것도 지우지 않는다**(QA-02, 2026-11-23) — 판을 지우는 건 새 대국을 시작할 때뿐이다.
+            // 창을 닫는 것(뒤로 · 바깥 · 「아니요」)은 **아무것도 지우지 않는다**(QA-02, 2026-11-23) — 판을 지우는 건 새 대국을 시작할 때뿐이다.
             onDismiss = { showResumeDialog = false },
         )
     }

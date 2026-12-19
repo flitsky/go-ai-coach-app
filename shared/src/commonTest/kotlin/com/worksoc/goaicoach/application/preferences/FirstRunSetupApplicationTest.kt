@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** 백로그 #140 — 첫 실행은 묻지 않고, 첫 판은 첫돌이와 호선·집 계가로 시작한다. */
+/** 백로그 #140 — 첫 실행은 묻지 않고, 첫 판은 첫돌이와 호선·집 계산으로 시작한다. */
 class FirstRunSetupApplicationTest {
 
     /**
@@ -21,7 +21,7 @@ class FirstRunSetupApplicationTest {
         val fresh = completeFirstRun(UserPreferencesSnapshot())
 
         assertEquals(0, fresh.handicapCount, "호선이어야 한다")
-        assertEquals(Ruleset.Japanese, fresh.ruleset, "집 계가여야 한다")
+        assertEquals(Ruleset.Japanese, fresh.ruleset, "집 계산이어야 한다")
         assertEquals(SeatController.Human, fresh.playerSetup.black.controller, "사람이 흑")
         assertEquals(SeatController.Ai, fresh.playerSetup.white.controller, "첫돌이가 백")
         assertEquals(PlayLevelGroup.FastBeginner, fresh.playerSetup.white.playLevel.group, "첫돌이 = 빠른 초급")

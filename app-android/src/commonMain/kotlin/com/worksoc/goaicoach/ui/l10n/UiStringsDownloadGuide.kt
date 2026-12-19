@@ -9,8 +9,8 @@ package com.worksoc.goaicoach.ui.l10n
  */
 internal object UiStringsDownloadGuide {
     private val DownloadingNotice = mapOf(
-        UiLanguage.Korean to "바둑 AI 엔진 다운로드 중 (모바일 데이터 환경에서는 Wi-Fi 연결을 권장합니다)",
-        UiLanguage.English to "Downloading Go AI engine (Wi-Fi recommended over mobile data)",
+        UiLanguage.Korean to "바둑 AI 엔진을 받는 중이에요. Wi-Fi 연결을 권해요.",
+        UiLanguage.English to "Downloading Go AI engine (Wi-Fi recommended)",
         UiLanguage.Japanese to "囲碁AIエンジンをダウンロード中（Wi-Fi接続を推奨します）",
         UiLanguage.ChineseSimplified to "正在下载围棋 AI 引擎（推荐使用 Wi-Fi 连接）",
     )
@@ -65,7 +65,7 @@ internal object UiStringsDownloadGuide {
     )
 
     private val ConfirmationRequired = mapOf(
-        UiLanguage.Korean to "모바일 데이터 다운로드 승인이 필요합니다.",
+        UiLanguage.Korean to "모바일 데이터로 받으려면 승인이 필요해요.",
         UiLanguage.English to "Mobile data confirmation required.",
         UiLanguage.Japanese to "モバイル通信の承認が必要です。",
         UiLanguage.ChineseSimplified to "需要移动网络授权。",
@@ -79,7 +79,7 @@ internal object UiStringsDownloadGuide {
     )
 
     private val EngineUnavailableStoreFailure = mapOf(
-        UiLanguage.Korean to "AI가 제대로 동작하지 않습니다 — 대국도 분석 결과도 믿을 수 없습니다. Google Play 스토어에서 공식 버전을 설치해 주세요. 사람끼리 두는 대국은 그대로 쓸 수 있어요.",
+        UiLanguage.Korean to "AI가 제대로 동작하지 않아 대국도 분석 결과도 믿을 수 없어요. Google Play 스토어에서 공식 버전을 설치해 주세요. 사람끼리는 그대로 둘 수 있어요.",
         UiLanguage.English to "The AI is not working properly - neither its moves nor its analysis can be trusted. Please install the official version from the Google Play Store. You can still play two-player games with another person.",
         UiLanguage.Japanese to "AIが正しく動作していません — 対局も分析結果も信頼できません。Google Play ストアから公式版をインストールしてください。人同士の対局はそのまま使えます。",
         UiLanguage.ChineseSimplified to "AI 无法正常工作 — 对弈和分析结果均不可信。请从 Google Play 商店安装官方正版。双人对弈仍可照常使用。",

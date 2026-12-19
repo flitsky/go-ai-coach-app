@@ -102,7 +102,7 @@ internal fun GoCoachContent(
     // ⚠️ **일부러 화면 안(`remember`)에만 둔다** — 판정 결과의 "닫았음"(`FinishedGameFlow`)과 반대다. 복기·홈·설정으로
     //   나가면 이 조각이 컴포지션에서 빠지며 함께 사라지고, 돌아와도 판정 결과가 다시 뜨지 않으니(그쪽은 화면 밖에 적혀 있다)
     //   다시 설 일이 없다 — 그래서 *"나가면 사라진다"* 와 *"한 판에 한 번"* 이 따로 적지 않아도 성립한다.
-    //   새 대국·재 대국은 바로 아래 효과가 비우고, 열쇠(수순·결과)가 달라져도 뜨지 않는다.
+    //   새 대국·재대국은 바로 아래 효과가 비우고, 열쇠(수순·결과)가 달라져도 뜨지 않는다.
     var reviewRecommendationKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(screenState.isGameEnded) {
         if (!screenState.isGameEnded) {
@@ -130,7 +130,7 @@ internal fun GoCoachContent(
         reviewRecommendationKey = finalJudgementKey
         dismissFinalJudgement()
     }
-    // ⚠️ 새 판 준비 중이면 잠시 숨긴다(지우지는 않는다) — 재 대국을 누르면 새 판이 서기까지 끝난 판이 몇 초 더 보이는데
+    // ⚠️ 새 판 준비 중이면 잠시 숨긴다(지우지는 않는다) — 재대국을 누르면 새 판이 서기까지 끝난 판이 몇 초 더 보이는데
     //   (실기 약 20초), 그 위에 말풍선이 남으면 방금 떠난 판을 권하는 셈이다. 새 판이 서면 위 효과가 비운다.
     //   그 구간은 `showsFinishedGame` 한 곳에서 정한다(QA-06, 2026-11-23 — 결과 배지 · 끝난 판 버튼 · 「← 홈」과 같은 규칙).
     val showReviewRecommendation = screenState.showsFinishedGame &&
@@ -365,7 +365,7 @@ internal fun GoCoachContent(
 
     // 판정 결과를 닫은 뒤의 「복기하기」 추천(백로그 #200) — **본문 뒤에** 둔다: 형제는 나중이 위에 그려진다(함정 38).
     //   자리는 판 안 아래 끝(폰 — 결과 배지를 가리지 않게, QA-07) → 판 오른쪽 → 화면 오른쪽 아래 끝(폴드) 순이다(`reviewRecommendationPlacement`).
-    //   오버레이는 말풍선 밖을 누르는 것을 가로채지 않는다 — 새 대국·재 대국 버튼은 그대로 눌린다. 예외는 말풍선이 판에
+    //   오버레이는 말풍선 밖을 누르는 것을 가로채지 않는다 — 새 대국·재대국 버튼은 그대로 눌린다. 예외는 말풍선이 판에
     //   겹칠 때의 판 위이고, 그때 판을 누르면 말풍선이 닫힌다(끝난 판이라 판에 둘 수는 없다).
     if (showReviewRecommendation) {
         ReviewRecommendationOverlay(

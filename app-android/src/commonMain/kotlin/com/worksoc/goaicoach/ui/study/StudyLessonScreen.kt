@@ -185,7 +185,7 @@ private fun StudyLessonScreen(
                 // `StudyLessonsTest.everyMarkerPointsAtALegalMove`가 그물이다.
                 tentativeMove = step.marker,
                 onCoordinateTap = {},
-                // 마지막 단원은 두 번 거르며 실제로 끝난다 — 끝난 판의 톤을 그대로 받는다.
+                // 마지막 단원은 두 번 통과하며 실제로 끝난다 — 끝난 판의 톤을 그대로 받는다.
                 isGameEnded = state.hasConsecutivePasses(),
             )
         }

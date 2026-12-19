@@ -71,7 +71,7 @@ private const val PassNoticeMillis = 1_600L
  * ## ⚠️ 계가 여부를 묻는 것은 **규칙을 바꾸지 않는다**
  * 바둑의 종국은 **연속 두 번 통과**다(`GameState.hasConsecutivePasses`). 그래서 이 팝업의 **예**는
  * *"대국을 지금 끝낸다"* 가 아니라 ***"나도 통과한다"*** 이고, 그 결과로 두 번이 연속돼 규칙대로
- * 종국·계가로 간다. **아니오**는 아무것도 하지 않고 계속 둔다.
+ * 종국·계가로 간다. **아니요**는 아무것도 하지 않고 계속 둔다.
  * ⚠️ **여기서 곧바로 계가를 띄우고 싶어지더라도 하지 말 것** — 한쪽만 통과한 판을 끝내는 것은
  * 규칙 위반이고, 종국 판정은 `MatchReferee` 하나가 갖는다.
  *
@@ -301,7 +301,7 @@ private fun PassNoticeStone(isBlack: Boolean) {
     )
 }
 
-/** *"계가 하시겠습니까?"* — **예**는 «나도 통과»다(위 KDoc). */
+/** *"계가하시겠습니까?"* — **예**는 «나도 통과»다(위 KDoc). */
 @Composable
 private fun ScoreNowPromptDialog(onYes: () -> Unit, onNo: () -> Unit) {
     val strings = LocalUiStrings.current

@@ -294,7 +294,7 @@ internal fun BoardScanScreen(
                                                     )
                                                 },
                                             )
-                                            // 「AI 추천수」 — 후보 수 탐색.
+                                            // 「AI 추천 수」 — 후보 수 탐색.
                                             ScanAnalysisView.TopMoves -> topMoves = AnalyzedPosition(
                                                 stateToAnalyze,
                                                 withContext(Dispatchers.Default) {
@@ -377,7 +377,7 @@ private fun ScanProgressBackdrop(label: String) {
     }
 }
 
-/** 보정 화면의 AI 분석 깊이 — 「AI 추천수」·「형세 분석」 둘 다(나누기 전과 같은 값). */
+/** 보정 화면의 AI 분석 깊이 — 「AI 추천 수」·「형세 분석」 둘 다(나누기 전과 같은 값). */
 private val ScanAnalysisLimit = AnalysisLimit(visits = 120, timeMillis = 3500)
 
 /**

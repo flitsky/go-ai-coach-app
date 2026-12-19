@@ -48,7 +48,7 @@ data class ConsumableInventory(
         return (maxStockOf(id) - countOf(id)).coerceIn(0, amount)
     }
 
-    /** 이 종류를 상한까지 채웠는가 — 팝업이 "보유 상한 도달"을 알리는 데 쓴다. */
+    /** 이 종류를 상한까지 채웠는가 — 팝업이 "보유 상한이라 못 받음"을 알리는 데 쓴다. */
     fun isAtMaxStock(id: ConsumableItemId): Boolean = countOf(id) >= maxStockOf(id)
 
     /**

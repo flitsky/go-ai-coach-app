@@ -11,8 +11,8 @@ import com.worksoc.goaicoach.shared.content.StudyLessonId
  * 255칸에 딱 붙어 있어 한 줄만 더해도 **앱은 컴파일되고 테스트만 통째로** `ClassFormatError`로
  * 죽는다(함정 61, `StudyHubContractTest`가 칸수를 센다). 여기처럼 곁표 + 함수로 뺀다.
  *
- * ⚠️ **본문에 박힌 숫자는 도해가 보증한다.** `territory.count`의 27·36·6집반은 판을 고치면
- * 곧바로 거짓이 되는데 화면은 아무 말도 하지 않는다 — `GoRuleLessonsTest`가 같은 숫자를
+ * ⚠️ **본문에 박힌 숫자는 도해가 보증한다.** `territory.count`의 27·36·6.5집은 판을 고치면
+ * 곧바로 거짓이 되는데 화면은 아무 말도 하지 않는다 — `StudyLessonsTest`(`theTerritoryLessonEndsWithTwoPassesAndACountableBoard`)가 같은 숫자를
  * 판에서 직접 세어 먼저 깨지게 해 두었다. 도해를 고치면 그 테스트부터 볼 것.
  *
  * ⚠️ **마크다운을 쓰지 말 것.** [Text]가 `**굵게**`를 그대로 별표로 그린다.
@@ -114,7 +114,7 @@ internal val StudyRuleStepBodies: Map<String, Map<UiLanguage, String>> = mapOf(
         UiLanguage.ChineseSimplified to "黑棋先行。棋子一旦落下就不再移动 —— 这一点和象棋不同。棋子离开棋盘的唯一方式就是被提掉。",
     ),
     "rule.basics.white" to mapOf(
-        UiLanguage.Korean to "다음은 백 차례입니다. 둘은 한 수씩 번갈아 두고, 마땅히 둘 곳이 없으면 한 수를 거를 수도 있습니다.",
+        UiLanguage.Korean to "다음은 백 차례입니다. 둘은 한 수씩 번갈아 두고, 마땅히 둘 곳이 없으면 통과할 수도 있습니다.",
         UiLanguage.English to "Now it is White's turn. The two players alternate, one stone at a time, and may pass when there is nothing worth playing.",
         UiLanguage.Japanese to "次は白の番です。二人は一手ずつ交互に打ち、打つところがなければ手を抜く（パスする）こともできます。",
         UiLanguage.ChineseSimplified to "接下来轮到白棋。双方轮流各下一手，实在没有好点时也可以虚手（停一手）。",
@@ -146,7 +146,7 @@ internal val StudyRuleStepBodies: Map<String, Map<UiLanguage, String>> = mapOf(
     ),
 
     "rule.capture.atari" to mapOf(
-        UiLanguage.Korean to "백 한 점이 흑에 둘러싸여 활로가 하나만 남았습니다. 이 상태를 단수라고 하고, 흑은 남은 한 곳에 두어 백 돌을 잡을 수 있습니다. 반대로 백은 이어서 활로를 늘려 달아날 수도 있습니다.",
+        UiLanguage.Korean to "백 한 점이 흑에 둘러싸여 활로가 하나만 남았습니다. 이 상태를 단수라고 하고, 흑은 남은 한 곳에 두어 백 돌을 잡을 수 있습니다. 반대로 백은 뻗어서 활로를 늘려 달아날 수도 있습니다.",
         UiLanguage.English to "The white stone is surrounded and has a single liberty left. This is called atari: Black can capture it by filling that last point. White, for their part, could try to run by extending and gaining liberties.",
         UiLanguage.Japanese to "白の一子が黒に囲まれ、呼吸点が一つしか残っていません。この状態をアタリといい、黒は残りの一点に打てば白石を取れます。逆に白は継いで呼吸点を増やし、逃げることもできます。",
         UiLanguage.ChineseSimplified to "这颗白子被黑棋围住，只剩下一口气。这种状态叫打吃：黑棋只要填上最后一口气就能提掉它。反过来白棋也可以长出一手来增加气，设法逃跑。",
@@ -171,7 +171,7 @@ internal val StudyRuleStepBodies: Map<String, Map<UiLanguage, String>> = mapOf(
         UiLanguage.ChineseSimplified to "棋盘中央那个空点被四颗黑子完全围住。白棋下在那里的瞬间就一口气也没有，因此根本不能落子 —— 这就是禁着点。左上角那块棋形在下一页再看。",
     ),
     "rule.forbidden.exception" to mapOf(
-        UiLanguage.Korean to "단 예외가 하나 있습니다. 그 수로 상대 돌을 따낼 수 있다면 둘 수 있습니다. 왼쪽 위 귀를 보면 흑 세 점의 활로가 A9 한 곳뿐입니다.",
+        UiLanguage.Korean to "단, 예외가 하나 있습니다. 그 수로 상대 돌을 따낼 수 있다면 둘 수 있습니다. 왼쪽 위 귀를 보면 흑 세 점의 활로가 표시된 자리 한 곳뿐입니다.",
         UiLanguage.English to "There is one exception: if the move captures enemy stones, it is legal. Look at the top-left corner — the three black stones have only A9 left as a liberty.",
         UiLanguage.Japanese to "ただし例外が一つあります。その手で相手の石を取れるなら打てます。左上隅を見ると、黒三子の呼吸点はA9の一点だけです。",
         UiLanguage.ChineseSimplified to "但有一个例外：如果这一手能提掉对方的棋子，就可以下。看左上角，那三颗黑子只剩下A9这一口气。",
@@ -184,7 +184,7 @@ internal val StudyRuleStepBodies: Map<String, Map<UiLanguage, String>> = mapOf(
     ),
 
     "rule.ko.shape" to mapOf(
-        UiLanguage.Korean to "이런 모양을 패라고 합니다. 지금 흑이 D5에 두면 백 한 점을 따낼 수 있습니다.",
+        UiLanguage.Korean to "이런 모양을 패라고 합니다. 지금 흑이 표시된 자리에 두면 백 한 점을 따낼 수 있습니다.",
         UiLanguage.English to "This shape is called a ko. Black can play at D5 right now and capture the white stone.",
         UiLanguage.Japanese to "この形をコウといいます。今、黒がD5に打てば白の一子を取れます。",
         UiLanguage.ChineseSimplified to "这种形状叫作劫。现在黑棋下在D5就能提掉那颗白子。",
@@ -227,19 +227,19 @@ internal val StudyRuleStepBodies: Map<String, Map<UiLanguage, String>> = mapOf(
         UiLanguage.ChineseSimplified to "棋盘被竖着完全分开了。左边三列只被黑子围住，右边四列只被白子围住。像这样只被一方棋子围住的空点，就是那一方的地。",
     ),
     "rule.territory.pass" to mapOf(
-        UiLanguage.Korean to "더 둘 곳이 없으면 한 수를 거릅니다. 흑이 먼저 걸렀습니다.",
+        UiLanguage.Korean to "더 둘 곳이 없으면 통과합니다. 흑이 먼저 통과했습니다.",
         UiLanguage.English to "When there is nothing left worth playing, a player passes. Black passes first.",
         UiLanguage.Japanese to "打つところがなくなれば手を抜きます（パス）。まず黒がパスしました。",
         UiLanguage.ChineseSimplified to "没有地方可下时就虚手（停一手）。黑棋先停了一手。",
     ),
     "rule.territory.end" to mapOf(
-        UiLanguage.Korean to "백도 이어서 걸렀습니다. 양쪽이 연달아 거르면 그것으로 대국이 끝납니다.",
+        UiLanguage.Korean to "백도 이어서 통과했습니다. 양쪽이 연달아 통과하면 그것으로 대국이 끝납니다.",
         UiLanguage.English to "White passes as well. Two passes in a row end the game.",
         UiLanguage.Japanese to "白も続けてパスしました。両者が続けてパスすると、そこで対局は終わりです。",
         UiLanguage.ChineseSimplified to "白棋也跟着停了一手。双方连续虚手，对局就此结束。",
     ),
     "rule.territory.count" to mapOf(
-        UiLanguage.Korean to "이제 집을 셉니다. 흑은 27집, 백은 36집입니다. 여기에 나중에 두기 시작한 백이 받는 덤 6집반을 더하면 백 42집반이 되어, 백이 15집반 차이로 이깁니다.",
+        UiLanguage.Korean to "이제 집을 셉니다. 흑 27집, 백 36집입니다. 흑이 먼저 두었으므로 백은 덤 6.5집을 받아 42.5집이 됩니다. 백이 15.5집 차이로 이깁니다.",
         UiLanguage.English to "Now count. Black has 27 points, White 36. Adding the 6.5-point komi that White receives for playing second gives White 42.5 — a win by 15.5 points.",
         UiLanguage.Japanese to "ここで地を数えます。黒は27目、白は36目。後手番の白が受け取るコミ6目半を足すと白は42目半となり、白の15目半勝ちです。",
         UiLanguage.ChineseSimplified to "现在开始数目。黑棋27目，白棋36目。再加上后行的白棋所得的贴目6目半，白棋共42目半，白棋以15目半获胜。",

@@ -86,7 +86,7 @@ class NewGameController(
         cancelStaleOperations()
         // 판 크기·룰·접바둑·덤은 **설정 한 곳**에서 **한 값으로** 읽는다(refactor backlog #94 덤, #22 룰). 지금 판
         // (`gameState`)은 이어하기·기록 분기·앱 시작 때 되살린 끝난 판이면 로비를 거치지 않은 판이라, 거기서 한 값이라도
-        // 읽으면 「재 대국」·로비 시작이 *"설정의 3점 + 앞 판의 6.5"*, *"설정의 판 + 앞 판의 룰"* 로 시작한다.
+        // 읽으면 「재대국」·로비 시작이 *"설정의 3점 + 앞 판의 6.5"*, *"설정의 판 + 앞 판의 룰"* 로 시작한다.
         // 네 값을 따로 받던 때 그렇게 룰 하나가 새 출처로 남았다 — 한 값이면 섞을 자리가 없다.
         val targetState = GameState.withHandicap(currentNextGameSetup())
         when (

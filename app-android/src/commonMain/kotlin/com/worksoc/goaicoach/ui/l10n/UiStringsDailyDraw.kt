@@ -70,10 +70,10 @@ internal fun dailyDrawAdCharacterLabelFor(language: UiLanguage): String =
         UiLanguage.ChineseSimplified -> "广告角色"
     }
 
-/** 확률 줄 아래의 한 줄 — 캐릭터 상품을 이미 가졌으면 대체 지급(#289). 한국어는 사용자의 말 그대로(2026-10-24), 영 · 일 · 중은 스레드가 정한 표기. */
+/** 확률 줄 아래의 한 줄 — 캐릭터 상품을 이미 가졌으면 대체 지급(#289). 한국어는 사용자의 말 그대로(2026-10-24 — 띄어쓰기 「보유 중」만 2026-12-19에 고쳤다), 영 · 일 · 중은 스레드가 정한 표기. */
 internal fun dailyDrawSubstituteFootnoteFor(language: UiLanguage): String =
     when (language) {
-        UiLanguage.Korean -> "*이미 보유중일 경우 7일 단위 보상으로 대체 지급합니다."
+        UiLanguage.Korean -> "*이미 보유 중일 경우 7일 단위 보상으로 대체 지급합니다."
         UiLanguage.English -> "*If you already have it, you get the weekly reward instead."
         UiLanguage.Japanese -> "*すでにお持ちの場合は7日ごとの報酬に代えてお渡しします。"
         UiLanguage.ChineseSimplified -> "*如已拥有，将改为发放7日奖励。"
@@ -118,7 +118,7 @@ internal fun dailyDrawAdFailedFor(language: UiLanguage, reason: AdRewardFailureR
         AdRewardFailureReason.ShowFailed,
         AdRewardFailureReason.Unavailable,
         -> when (language) {
-            UiLanguage.Korean -> "광고를 불러오지 못했어요, 잠시 후 다시 시도해 주세요."
+            UiLanguage.Korean -> "광고를 불러오지 못했어요. 잠시 후 다시 시도해 주세요."
             UiLanguage.English -> "Couldn't load an ad. Please try again in a moment."
             UiLanguage.Japanese -> "広告を読み込めませんでした。しばらくしてからもう一度お試しください。"
             UiLanguage.ChineseSimplified -> "广告加载失败，请稍后再试。"

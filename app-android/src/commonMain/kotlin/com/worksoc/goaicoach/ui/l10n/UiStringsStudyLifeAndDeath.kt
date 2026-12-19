@@ -196,13 +196,13 @@ private val LifeAndDeathClassicWrong: Map<UiLanguage, String> = mapOf(
 /** 고전의 풀고 나서 보이는 한 줄 — 원전의 이름과 그 책의 부 · 번호. `%s`에 부(살기 · 잡기), `%d`에 번호가 들어간다. */
 private val LifeAndDeathClassicExplanation: Map<LifeAndDeathUnit, Map<UiLanguage, String>> = mapOf(
     LifeAndDeathUnit.GokyoShumyo to mapOf(
-        UiLanguage.Korean to "『기경중묘』(1812) %s %d번 — 원전의 정답 수순입니다.",
+        UiLanguage.Korean to "『기경중묘』(1812) %s %d번 — 원전 그대로입니다.",
         UiLanguage.English to "Gokyo Shumyo (1812), %s #%d — the original solution.",
         UiLanguage.Japanese to "『碁経衆妙』（1812）%s 第%d — 原典の正解手順です。",
         UiLanguage.ChineseSimplified to "《碁经众妙》（1812）%s 第%d题 — 原书的正解手顺。",
     ),
     LifeAndDeathUnit.Hatsuyoron to mapOf(
-        UiLanguage.Korean to "『발양론』(1713) %s %d번 — 원전의 정답 수순입니다.",
+        UiLanguage.Korean to "『발양론』(1713) %s %d번 — 원전 그대로입니다.",
         UiLanguage.English to "Igo Hatsuyoron (1713), %s #%d — the original solution.",
         UiLanguage.Japanese to "『囲碁発陽論』（1713）%s 第%d — 原典の正解手順です。",
         UiLanguage.ChineseSimplified to "《围棋发阳论》（1713）%s 第%d题 — 原书的正解手顺。",
@@ -358,7 +358,7 @@ private val LifeAndDeathExplanations: Map<String, Map<UiLanguage, String>> = map
         UiLanguage.ChineseSimplified to "十字形的五目（梅花五）要点在正中。被占中心，白棋分不出两只眼。",
     ),
     "ld.vital.4" to mapOf(
-        UiLanguage.Korean to "네모에 하나가 붙은 다섯은, 튀어나온 점과 닿는 네모의 자리가 급소입니다. 백이 버티면 한 수 더 받아 마무리합니다.",
+        UiLanguage.Korean to "네모에 한 칸이 붙은 다섯은, 튀어나온 칸과 닿는 네모의 자리가 급소입니다. 백이 버티면 한 수 더 받아 마무리합니다.",
         UiLanguage.English to "In the bulky five, the vital point is the square's point next to the bump. If White resists, answer once more to finish.",
         UiLanguage.Japanese to "四角に一つ付いた五目（刀五）は、出っ張りに接する四角の点が急所です。白が粘ればもう一手受けて仕上げます。",
         UiLanguage.ChineseSimplified to "方块加一子的五目（刀把五），要点是方块中与突出那子相邻的点。白棋抵抗时再应一手即可。",
@@ -418,7 +418,7 @@ private val LifeAndDeathExplanations: Map<String, Map<UiLanguage, String>> = map
         UiLanguage.ChineseSimplified to "先下在同样的二一路，角上也能两眼做活。",
     ),
     "ld.corner.3" to mapOf(
-        UiLanguage.Korean to "귀의 판육(2×3)은 바깥 공배가 없으면 2·2의 자리로 잡힙니다. 변이었다면 살았을 모양입니다.",
+        UiLanguage.Korean to "귀의 판육은 바깥 공배가 없으면 2·2의 자리로 잡힙니다. 변이었다면 살았을 모양입니다.",
         UiLanguage.English to "A rectangular six in the corner with no outside liberties dies to the 2-2 point. On the side it would live.",
         UiLanguage.Japanese to "隅の板六は外ダメがないと二の二で取られます。辺なら生きている形です。",
         UiLanguage.ChineseSimplified to "角上的板六若没有外气，会被二二路杀死。在边上它本是活形。",

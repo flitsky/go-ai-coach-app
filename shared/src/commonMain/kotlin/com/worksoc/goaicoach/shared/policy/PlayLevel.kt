@@ -86,7 +86,7 @@ enum class PlayLevelGroup(
      * AI가 [level] 단계로 **둘 때** 쓰는 방문 수(백로그 #215) — 그룹의 [visits]와 다를 수 있다.
      *
      * 빠른 초급의 맨 위 구간(초고수, 5~9단 — [fastBeginnerFallbackTier]가 5인 캐릭터)만 [FastBeginnerTopTierAiMoveVisits]로 더 깊이 읽는다(사용자 2026-10-05·06:
-     * 고수는 16방문 그대로, 초고수는 32방문). 방문을 다 쓰려면 시간이 든다 — 「최대 탐색 시간 제한」이 짧으면 거기서 잘린다
+     * 고수는 16방문 그대로, 초고수는 32방문). 방문을 다 쓰려면 시간이 든다 — 「AI 생각 시간 제한」이 짧으면 거기서 잘린다
      * (S23: 32방문이 13줄 8.8초 · 19줄 15.4초). 그래서 설정 화면이 제한을 늘려 보라고 안내한다([PlayLevelSetting.searchesDeeperThanItsGroup]).
      *
      * ⚠️ **AI 착수에만 쓴다.** 형세 보기·추천 수의 공용 프로필([PlayLevelSetting.toEngineProfile])에는 얹지 않는다 —
@@ -216,7 +216,7 @@ data class PlayLevelSetting(
     val aiMoveVisits: Int = group.aiMoveVisits(safeLevel)
 
     /**
-     * 이 단계의 AI가 그룹 기본보다 **더 깊이 읽는가** — 그렇다면 「최대 탐색 시간 제한」이 길수록 더 세게 둔다.
+     * 이 단계의 AI가 그룹 기본보다 **더 깊이 읽는가** — 그렇다면 「AI 생각 시간 제한」이 길수록 더 세게 둔다.
      * 설정 화면이 이 값으로 안내 한 줄을 띄운다.
      */
     val searchesDeeperThanItsGroup: Boolean = aiMoveVisits > group.visits

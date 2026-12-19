@@ -93,7 +93,7 @@ class GameSettingsControllerTest {
 
     /**
      * 회귀 방지(2026-08-30): 예전에는 엔진이 바쁘면 이 설정 변경을 **막았고**, 그 게이트가
-     * AI 대 AI 대국에서 최대 탐색 시간을 영영 못 바꾸게 했다 — 그 모드에서는 엔진이 사실상
+     * AI 대 AI 대국에서 「AI 생각 시간 제한」을 영영 못 바꾸게 했다 — 그 모드에서는 엔진이 사실상
      * 항상 바쁘다. 이 값은 다음 엔진 호출부터 적용되므로 막을 이유가 없다.
      */
     @Test
@@ -214,7 +214,7 @@ class GameSettingsControllerTest {
 
     @Test
     fun changePlayerSetupAppliesEvenWhileEngineIsBusy() {
-        // 2026-09-30: AI 대 AI에서는 엔진이 늘 바빠 좌석을 「유저」로 되돌릴 수 없었다 — 바빠도 받고 다음 수부터 적용한다.
+        // 2026-09-30: AI 대 AI에서는 엔진이 늘 바빠 좌석을 「사람」으로 되돌릴 수 없었다 — 바빠도 받고 다음 수부터 적용한다.
         var appliedSetup: PlayerSetup? = null
         var engineMessage: String? = null
 

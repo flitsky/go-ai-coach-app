@@ -30,7 +30,7 @@ internal object UiStringsBoardControlsGuide {
     )
 
     private val PracticeHint = mapOf(
-        UiLanguage.Korean to "손을 떼고 잠시 두면 다시 보여 드려요",
+        UiLanguage.Korean to "잠시 손대지 않으면 시연이 다시 나와요",
         UiLanguage.English to "Leave it for a moment and the demo comes back",
         UiLanguage.Japanese to "しばらく触れないとお手本に戻ります",
         UiLanguage.ChineseSimplified to "停一会儿会重新演示",
@@ -51,7 +51,7 @@ internal object UiStringsBoardControlsGuide {
     )
 
     private val Drag3 = mapOf(
-        UiLanguage.Korean to "손을 떼면 그 자리에 놓여요. 짧게 탭해도 바로 놓여요.",
+        UiLanguage.Korean to "손을 떼면 그 자리에 놓여요. 짧게 눌러도 바로 놓여요.",
         UiLanguage.English to "Lift your finger to place it. A quick tap places a stone too.",
         UiLanguage.Japanese to "指を離すとその場所に打てます。軽くタップしてもすぐ打てます。",
         UiLanguage.ChineseSimplified to "松开手指即落在该处。轻点一下也能直接落子。",
@@ -59,7 +59,7 @@ internal object UiStringsBoardControlsGuide {
 
     /** `%s` = 착수 확인 이름. */
     private val Confirm1 = mapOf(
-        UiLanguage.Korean to "판 아래 돌 버튼(「%s」)을 누르면 켜져요.",
+        UiLanguage.Korean to "판 아래 「%s」 돌 버튼을 누르면 켜져요.",
         UiLanguage.English to "Tap the stone button below the board (“%s”) to turn it on.",
         UiLanguage.Japanese to "盤の下の石ボタン（「%s」）を押すとオンになります。",
         UiLanguage.ChineseSimplified to "点一下棋盘下方的棋子按钮（“%s”）即可开启。",
@@ -73,7 +73,7 @@ internal object UiStringsBoardControlsGuide {
     )
 
     private val Confirm3 = mapOf(
-        UiLanguage.Korean to "다른 자리를 누르면 놓아 볼 돌이 그리로 옮겨 가요.",
+        UiLanguage.Korean to "다른 자리를 누르면 돌이 그리로 옮겨 가요.",
         UiLanguage.English to "Tap another spot and the preview moves there.",
         UiLanguage.Japanese to "別の場所を押すと、仮の石がそちらへ移ります。",
         UiLanguage.ChineseSimplified to "点其他位置，预放的棋子就会移过去。",
@@ -111,7 +111,7 @@ internal object UiStringsBoardControlsGuide {
 
     /** `%1$s` = 착수 확인 이름, `%2$s` = 착수(확정) 이름. */
     private val TryConfirm = mapOf(
-        UiLanguage.Korean to "돌 버튼(「%1\$s」)을 켜고 판을 눌러 놓아 본 뒤, 「%2\$s」 버튼으로 확정해 보세요.",
+        UiLanguage.Korean to "「%1\$s」 돌 버튼을 켜고 판을 눌러 놓아 본 뒤, 「%2\$s」 버튼으로 확정해 보세요.",
         UiLanguage.English to "Turn on the stone button (“%1\$s”), tap to preview, then press “%2\$s”.",
         UiLanguage.Japanese to "石ボタン（「%1\$s」）をオンにして盤を押し、「%2\$s」ボタンで確定してみましょう。",
         UiLanguage.ChineseSimplified to "打开棋子按钮（“%1\$s”），点棋盘预放，再按“%2\$s”确认。",

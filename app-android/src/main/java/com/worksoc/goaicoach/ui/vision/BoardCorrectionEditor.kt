@@ -60,6 +60,7 @@ import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.enginecontract.AnalysisResult
 import com.worksoc.goaicoach.shared.enginecontract.ScoreEstimate
 import com.worksoc.goaicoach.ui.board.GoBoard
+import com.worksoc.goaicoach.ui.board.isDrawnOnBoard
 import com.worksoc.goaicoach.ui.designsystem.AppBorderWidth
 import com.worksoc.goaicoach.ui.designsystem.AppRadius
 import com.worksoc.goaicoach.ui.designsystem.AppSpacing
@@ -83,7 +84,7 @@ enum class BoardEditTool {
  *
  * ⚠️ **[boardPhoto](반듯하게 편 판 사진)와 맞바꿔 보게 한다**(백로그 #210) — 옛 화면에는 사진이 없어서, 인식이 틀린 돌을
  * 찾으려면 기억에 기대야 했다. 같은 자리·같은 크기로 바꿔 보는 것이 폰 화면에서 비교하기 가장 쉽다.
- * 숨 없는 돌 무리([stonesWithoutLiberties])가 있으면 "인식이 틀렸을 수 있다"고 알린다 — 지우지는 않는다.
+ * 숨 없는 돌 무리([stonesWithoutLiberties])가 있으면 "사진과 비교해 고치라"고 알린다 — 지우지는 않는다.
  */
 @Composable
 internal fun BoardCorrectionEditor(
@@ -93,7 +94,7 @@ internal fun BoardCorrectionEditor(
     attentionPoints: Set<BoardCoordinate>,
     /** 지금 계산 중인 분석 — 없으면 `null`. 도는 동안은 판·버튼을 잠근다(엔진은 한 번에 하나). */
     analyzing: ScanAnalysisView?,
-    /** 마지막 「AI 추천수」와 그것을 낸 국면. */
+    /** 마지막 「AI 추천 수」와 그것을 낸 국면. */
     topMoves: AnalyzedPosition<AnalysisResult>?,
     /** 마지막 「형세 분석」과 그것을 낸 국면. */
     score: AnalyzedPosition<ScoreEstimate>?,
@@ -456,7 +457,7 @@ internal fun BoardCorrectionEditor(
 
                     shownTopMoves?.let { result ->
                         Text(
-                            text = text.candidatesFound(result.candidates.size),
+                            text = text.candidatesFound(result.candidates.count { isDrawnOnBoard(it, currentGameState) }),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -474,7 +475,7 @@ internal fun BoardCorrectionEditor(
                 .padding(horizontal = AppSpacing.Space16),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Space8),
         ) {
-            // AI 분석 둘을 나란히(사용자 2026-10-15) — 「AI 추천수」 · 「형세 분석」. 누른 쪽의 결과만 판에 보인다.
+            // AI 분석 둘을 나란히(사용자 2026-10-15) — 「AI 추천 수」 · 「형세 분석」. 누른 쪽의 결과만 판에 보인다.
             Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.Space8)) {
                 ScanAnalysisView.entries.forEach { view ->
                     Button(
@@ -532,7 +533,7 @@ internal fun BoardCorrectionEditor(
     }
 }
 
-/** 보정 화면의 AI 분석 둘(사용자 2026-10-15) — 「AI 추천수」(후보 수 탐색) · 「형세 분석」(영역 · 승률 · 집 차이). 판에는 한 번에 하나만 보인다. */
+/** 보정 화면의 AI 분석 둘(사용자 2026-10-15) — 「AI 추천 수」(후보 수 탐색) · 「형세 분석」(영역 · 승률 · 집 차이). 판에는 한 번에 하나만 보인다. */
 internal enum class ScanAnalysisView { Score, TopMoves }
 
 /** 분석 결과와 그것을 낸 국면 — 판을 고치면 그 국면이 아니므로 보이지 않는다. */

@@ -23,7 +23,7 @@ private val BoardBeyondNotices: Map<UiLanguage, String> = mapOf(
  * 스킵권 3개"라고 해 놓고 0개를 주는 셈이 된다(#55 ⓑ).
  */
 private val AtStockCapNotices: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "보유 상한",
+    UiLanguage.Korean to "보유 상한이라 못 받음",
     UiLanguage.English to "at cap",
     UiLanguage.Japanese to "所持上限",
     UiLanguage.ChineseSimplified to "已达上限",
@@ -85,7 +85,7 @@ internal fun ownedCharacterSubstituteNoticeFor(language: UiLanguage, characterNa
         }
     } else {
         when (language) {
-            UiLanguage.Korean -> "광고 캐릭터를 모두 보유중이시군요. 7일 단위 보상으로 대체 지급해드립니다."
+            UiLanguage.Korean -> "광고 캐릭터를 모두 보유 중이시군요. 7일 단위 보상으로 대체 지급해드립니다."
             UiLanguage.English -> "You already have every ad character, so you get the weekly reward instead."
             UiLanguage.Japanese -> "広告キャラクターはすべてお持ちですね。7日ごとの報酬に代えてお渡しします。"
             UiLanguage.ChineseSimplified -> "您已拥有全部广告角色，将改为发放7日奖励。"

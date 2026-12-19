@@ -26,7 +26,7 @@ private val NicknameDialogTitles: Map<UiLanguage, String> = mapOf(
  * 알리는 것이 아니라 **왜 그 상한인지**가 보이게 둔다 — 한 줄에 들어가야 하기 때문이다.
  */
 private val NicknameDialogHints: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "한 줄에 들어가도록 최대 12자까지 쓸 수 있어요. 비우면 이름 없음으로 돌아갑니다.",
+    UiLanguage.Korean to "한 줄에 들어가도록 12자까지 쓸 수 있어요. 비우면 닉네임이 지워져요.",
     UiLanguage.English to "Up to 12 characters so it fits on one line. Leave it empty to go back to no name.",
     UiLanguage.Japanese to "一行に収まるよう12文字までです。空にすると名前なしに戻ります。",
     UiLanguage.ChineseSimplified to "最多12个字，以便显示在一行内。留空即可恢复为无名。",
@@ -90,7 +90,7 @@ internal fun localOnlyDataNoticePointerFor(language: UiLanguage): String =
 internal fun iosLocalStorageNoticeFor(language: UiLanguage): String =
     when (language) {
         UiLanguage.Korean ->
-            "출석 기록·모은 캐릭터·1회권은 이 iPhone에 쌓입니다. iPhone 백업(iCloud 또는 컴퓨터)에 함께 담겨서, 새 iPhone으로 옮기거나 그 백업에서 복원하면 돌아와요. 앱만 지웠다 다시 설치하면 돌아오지 않아요."
+            "출석 기록·모은 캐릭터·1회권은 이 iPhone에 쌓여요. iPhone을 iCloud나 컴퓨터에 백업하면 함께 담겨요. 새 iPhone으로 옮기거나 그 백업에서 복원하면 돌아와요. 앱만 지웠다 다시 설치하면 돌아오지 않아요."
         UiLanguage.English ->
             "Check-ins, characters and single-use tickets build up on this iPhone. They are part of your iPhone backup (iCloud or computer), so they come back when you move to a new iPhone or restore from that backup. Deleting and reinstalling only the app does not bring them back."
         UiLanguage.Japanese ->
@@ -107,7 +107,7 @@ internal fun iosLocalStorageNoticeFor(language: UiLanguage): String =
 internal fun iosPaidRestoreLineFor(language: UiLanguage): String =
     when (language) {
         UiLanguage.Korean ->
-            "프리미엄 구독 중이라면 걱정하지 않으셔도 돼요. 같은 Apple 계정으로 로그인한 iPhone에서 앱을 열면 구독을 확인해 모든 기능을 다시 열어 드립니다. 보이지 않으면 「구독하기」 창의 「구매 복원」을 눌러 주세요."
+            "프리미엄 구독 중이라면 걱정하지 않으셔도 돼요. 같은 Apple 계정으로 로그인한 iPhone에서 앱을 열면 구독을 확인해 모든 기능을 다시 열어 드려요. 안 열리면 「구독하기」 창의 「구매 복원」을 눌러 주세요."
         UiLanguage.English ->
             "With a Premium subscription there is nothing to worry about. Open the app on an iPhone signed in with the same Apple Account and it checks your subscription and unlocks every feature again. If it does not show, tap Restore Purchases in the Subscribe window."
         UiLanguage.Japanese ->

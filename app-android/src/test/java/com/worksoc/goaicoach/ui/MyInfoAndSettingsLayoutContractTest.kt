@@ -44,14 +44,14 @@ class MyInfoAndSettingsLayoutContractTest {
     }
 
     /**
-     * 대국 쪽은 절 셋으로 펼친다(#261, 사용자 2026-10-13) — 같은 패널에 절 제목을 넘기고, 최대 탐색 시간은 AI 코치 절 끝이다.
+     * 대국 쪽은 절 셋으로 펼친다(#261, 사용자 2026-10-13) — 같은 패널에 절 제목을 넘기고, 「AI 생각 시간 제한」은 AI 코치 절 끝이다.
      * ☰ 대국 메뉴는 절 제목을 넘기지 않아 예전 모양(카드 하나 + 소제목)이다 — 토글과 차례는 한 곳(`KaTrainUxPanels.kt`).
      */
     @Test
     fun gameSettingsAreThreeSectionsFromTheSharedPanel() {
         assertTrue("설정이 패널에 절 제목을 넘기지 않는다 — 대국 토글이 한 덩어리로 보인다(#261).", settings.contains("settingsSectionHeader = {"))
         val after = settings.indexOf("afterAiCoach = {")
-        assertTrue("최대 탐색 시간이 AI 코치 절 끝에 있지 않다(#261).", after >= 0 && settings.indexOf("SearchTimeSettingsPanel(") > after)
+        assertTrue("「AI 생각 시간 제한」이 AI 코치 절 끝에 있지 않다(#261).", after >= 0 && settings.indexOf("SearchTimeSettingsPanel(") > after)
         assertFalse("설정이 대국 토글을 다시 접는다 — #261에서 펼친 채로 정했다.", settings.contains("CollapsibleSettingsGroup("))
         val gameMenu = RepoPaths.uiFile("GameMenuSection.kt").readContractSource()
         assertFalse("대국 메뉴가 설정의 절 모양을 쓴다 — 메뉴는 카드 하나 + 소제목 그대로다.", gameMenu.contains("settingsSectionHeader"))

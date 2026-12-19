@@ -18,16 +18,16 @@ import org.junit.Test
  *
  * 처음에는 `enabled = engineReady` 한 항만 고정했는데, 그 잠금이 **사람끼리 두는 대국까지**
  * 막고 있었다(위 사유는 AI 좌석이 있을 때만 성립한다). 엔진이 끝내 못 뜨는 기기에서
- * `EngineUnavailableNoticeDialog`가 *"사람끼리 두는 대국은 그대로 쓸 수 있어요"* 라고 띄우는데
+ * `EngineUnavailableNoticeDialog`가 *"사람끼리는 그대로 둘 수 있어요"* 라고 띄우는데
  * 실제로는 한 판도 시작할 수 없었다 — `NewGameBoardTapSmokeTest`가 그 구멍을 드러냈다.
  *
  * 그래서 이 계약은 이제 **두 방향을 함께** 못박는다: AI 좌석이면 잠기고, 사람끼리면 열린다.
  * 한쪽만 고정하면 반대쪽으로 다시 미끄러진다.
  *
- * ## QA-21(2026-11-23): 규칙은 `GameScreenState.canStartMatch` 한 곳에 — 끝난 판 「재 대국」도 같은 문
+ * ## QA-21(2026-11-23): 규칙은 `GameScreenState.canStartMatch` 한 곳에 — 끝난 판 「재대국」도 같은 문
  *
- * 콜드 스타트에 끝난 판을 되살린 뒤 엔진 기동 중에 「재 대국」을 누르면 이 문을 건너뛰어, 판은 둘 수 없는데
- * 시계만 흘렀다. 그래서 식은 화면 상태로 옮기고 로비와 재 대국이 둘 다 그것을 본다.
+ * 콜드 스타트에 끝난 판을 되살린 뒤 엔진 기동 중에 「재대국」을 누르면 이 문을 건너뛰어, 판은 둘 수 없는데
+ * 시계만 흘렀다. 그래서 식은 화면 상태로 옮기고 로비와 재대국이 둘 다 그것을 본다.
  */
 class EngineReadyGateContractTest {
 
@@ -57,18 +57,18 @@ class EngineReadyGateContractTest {
         )
     }
 
-    /** 끝난 판 「재 대국」도 같은 문을 쓴다 — 콜드 스타트 기동 중에 눌리면 판은 죽은 채 시계만 흐른다(QA-21, 2026-11-23). */
+    /** 끝난 판 「재대국」도 같은 문을 쓴다 — 콜드 스타트 기동 중에 눌리면 판은 죽은 채 시계만 흐른다(QA-21, 2026-11-23). */
     @Test
     fun theRematchButtonUsesTheSameGate() {
         assertTrue(
-            "「재 대국」이 `canStartMatch`를 보지 않는다 — 엔진 기동 중에 AI 판이 엔진 없이 시작돼 시계만 흐른다(QA-21).",
+            "「재대국」이 `canStartMatch`를 보지 않는다 — 엔진 기동 중에 AI 판이 엔진 없이 시작돼 시계만 흐른다(QA-21).",
             playSection.contains("showsFinishedGame) screenState.canStartMatch"),
         )
     }
 
     /**
      * ⚠️ 사람끼리 두는 대국은 엔진을 기다릴 이유가 없다 — 엔진이 끝내 못 뜨는 기기에서
-     * `EngineUnavailableNoticeDialog`의 *"사람끼리 두는 대국은 그대로 쓸 수 있어요"* 를
+     * `EngineUnavailableNoticeDialog`의 *"사람끼리는 그대로 둘 수 있어요"* 를
      * **실제로 지키는** 조건이 이것 하나다(2026-09-23).
      */
     @Test

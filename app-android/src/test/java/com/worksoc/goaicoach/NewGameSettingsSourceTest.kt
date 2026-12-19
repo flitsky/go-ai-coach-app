@@ -22,7 +22,7 @@ import org.junit.Test
  * ## 무엇이 새던가
  * 판 크기와 접바둑은 늘 설정 상태에서 읽었는데 **덤만** 지금 판(`gameState.komi`)에서 읽었다.
  * 로비에서 시작한 판이면 두 값이 같아 드러나지 않는다. 드러나는 것은 지금 판이 로비를 거치지 않았을
- * 때다 — **이어하기·기록에서 분기한 판·앱 시작 때 되살린 끝난 판**. 그 판을 끝까지 두고 「재 대국」을
+ * 때다 — **이어하기·기록에서 분기한 판·앱 시작 때 되살린 끝난 판**. 그 판을 끝까지 두고 「재대국」을
  * 누르거나 「대국 설정」으로 로비에 가서 시작하면 *"설정의 판 크기·접바둑 + 앞 판의 덤"* 이 섞여,
  * 설정이 19줄·3점·덤 0.5(#93 자동)여도 **3점 + 덤 6.5**가 시작됐다.
  *
@@ -51,7 +51,7 @@ class NewGameSettingsSourceTest {
         assertEquals(3, settings.handicapCount)
         assertEquals("접바둑 3점을 고르면 덤이 0.5가 된다(#93)", HandicapKomi, settings.komi, 0.0)
 
-        context.changeCore { it.copy(isGameEnded = true) } // 끝까지 둔 셈 — 「재 대국」·로비 시작이 닿는 상태
+        context.changeCore { it.copy(isGameEnded = true) } // 끝까지 둔 셈 — 「재대국」·로비 시작이 닿는 상태
         controllers.newGameController.startConfiguredGame()
 
         val started = context.coreWrites.last().gameState

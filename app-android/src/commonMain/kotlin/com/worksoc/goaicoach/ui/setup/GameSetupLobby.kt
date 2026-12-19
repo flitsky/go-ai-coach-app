@@ -259,13 +259,13 @@ internal fun GameSetupLobby(
             //
             // 그런데 잠금이 좌석을 안 보던 탓에, **엔진이 끝내 못 뜨는 기기에서는 사람끼리도
             // 한 판도 둘 수 없었다** — `EngineUnavailableNoticeDialog`가 바로 그 순간
-            // *"사람끼리 두는 대국은 그대로 쓸 수 있어요"* 라고 띄우는데 **거짓말이었다.**
+            // *"사람끼리 두는 대국은 그대로 쓸 수 있어요"*(2026-12-19부터 *"사람끼리는 그대로 둘 수 있어요"*) 라고 띄우는데 **거짓말이었다.**
             // (2026-09-23 `NewGameBoardTapSmokeTest` 실패가 이 구멍을 드러냈다 — 영원히 준비되지
             // 않는 가짜 엔진으로 로컬 2인 대국을 시작하려다 버튼이 잠겨 대국 화면에 못 들어갔다.)
             //
             // ⚠️ **다시 `enabled = screenState.engine.isReady`로 되돌리지 말 것.** 같은 예외가 형세 버튼에도
             // 이미 있다(`GameScreenState`의 `canRequestEval`) — 이 화면만 좌석을 안 보고 있었다.
-            // 규칙은 `GameScreenState.canStartMatch` 한 곳에 있다 — 끝난 판 「재 대국」도 같은 문을 쓴다(QA-21, 2026-11-23).
+            // 규칙은 `GameScreenState.canStartMatch` 한 곳에 있다 — 끝난 판 「재대국」도 같은 문을 쓴다(QA-21, 2026-11-23).
             val canStartMatch = screenState.canStartMatch
             Button(
                 enabled = canStartMatch,
@@ -338,7 +338,7 @@ private fun formatRemainingTime(remainingMillis: Long): String {
 }
 
 /**
- * 대국 설정 화면 하단에 고정 노출되는 프리미엄 모드 활성화 카드 — 금색 그라디언트 보더로
+ * 대국 설정 화면 하단에 고정 노출되는 「프리미엄 기능 켜기」 카드 — 금색 그라디언트 보더로
  * 일반 설정 항목들과 확실히 구분되는 시각적 아이덴티티를 준다([PremiumGoldGradient] 등
  * 참고). 프리미엄이 이미 활성 상태면 호출부([GameSetupLobby])가 이 카드 자체를 렌더링하지
  * 않는다 — 그때는 "대국 시작하기" 버튼이 프리미엄 스타일로 바뀌는 것으로 충분하기 때문에,
@@ -348,7 +348,7 @@ private fun formatRemainingTime(remainingMillis: Long): String {
 private fun PremiumModeCard(onClick: () -> Unit) {
     val strings = LocalUiStrings.current
 
-    // 제목에 "활성화하기"라는 동사를 담고, 부제는 기능 나열만 하는 짧은 문구로 분리해
+    // 제목에 "켜기"라는 동사를 담고, 부제는 기능 나열만 하는 짧은 문구로 분리해
     // 카드가 항상 한 줄씩 2줄로만 표시되게 한다. maxLines/ellipsis는 그래도 기기 폭이나
     // 폰트 배율이 작을 때 3번째 줄로 밀리는 걸 막는 안전장치.
     Row(
