@@ -9,6 +9,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import com.worksoc.goaicoach.GoCoachProcessRuntime
 import com.worksoc.goaicoach.application.preferences.FixedAppFontScale
 import com.worksoc.goaicoach.ui.foundation.LocalAppPlatform
+import com.worksoc.goaicoach.ui.home.HomePageMemory
 import com.worksoc.goaicoach.ui.monetization.IosAppMonetization
 import com.worksoc.goaicoach.ui.monetization.LocalIosAppMonetization
 import com.worksoc.goaicoach.ui.settings.AppTheme
@@ -51,8 +52,16 @@ class IosAppRoot(private val modelSource: IosEngineModelSource?, storeSource: Io
         runtime = iosProcessRuntime(platform.diagnosticEventLog, modelSource)
     }
 
-    /** 장면마다 새 화면 컨트롤러 — 안의 묶음은 같다. */
-    fun makeViewController(): UIViewController = ComposeUIViewController(
+    /**
+     * 장면마다 새 화면 컨트롤러 — 안의 묶음은 같다. 새 컨트롤러면 홈은 대국에서 연다(안드로이드 `MainActivity.onCreate`와 같은 자리 —
+     * 오래 쉬어 iOS가 장면만 거뒀다 다시 세우는 경우, 사용자 2026-12-21).
+     */
+    fun makeViewController(): UIViewController {
+        HomePageMemory.startNewWindow()
+        return newComposeViewController()
+    }
+
+    private fun newComposeViewController(): UIViewController = ComposeUIViewController(
         configure = {
             delegate = object : ComposeUIViewControllerDelegate {
                 override val preferredStatusBarStyle: UIStatusBarStyle?

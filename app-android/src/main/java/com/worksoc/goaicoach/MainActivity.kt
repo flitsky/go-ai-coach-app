@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import com.worksoc.goaicoach.application.preferences.FixedAppFontScale
 import com.worksoc.goaicoach.platform.AdsConsentManager
 import com.worksoc.goaicoach.ui.foundation.LocalAppPlatform
+import com.worksoc.goaicoach.ui.home.HomePageMemory
 import com.worksoc.goaicoach.ui.play.allowsRotation
 import com.worksoc.goaicoach.ui.settings.AppTheme
 import com.worksoc.goaicoach.ui.shell.GoCoachApp
@@ -63,6 +64,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 창이 새로 섰다 — 홈은 대국에서 연다(오래 쉬어 시스템이 이 액티비티만 거뒀다 다시 세우는 경우, 사용자 2026-12-21).
+        // 회전 · 화면 모드 · 언어는 `configChanges`라 여기를 다시 지나지 않는다.
+        // ⚠️ `super.onCreate` **앞**에 둔다 — 그 뒤와 `setContent` 사이는 비워 두는 구간이다(`StartupOrderContractTest`, #123). 메모리 한 칸을 쓰는 것뿐이다.
+        HomePageMemory.startNewWindow()
         super.onCreate(savedInstanceState)
         setContent {
             // ⚠️ **앱은 글자를 1.0 하나로만 그린다**(2026-09-04 시스템 배율 무시 → 2026-11-23 「크게」 삭제, QA-05 —

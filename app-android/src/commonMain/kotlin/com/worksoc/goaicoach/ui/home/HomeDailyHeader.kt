@@ -102,8 +102,9 @@ private fun DailyFortuneStrip(state: DailyFortuneState) {
     val colors = MaterialTheme.colorScheme
     val withAd = !LocalPremiumUiState.current.isPurchased
     val scope = rememberCoroutineScope()
-    var showWhole by remember { mutableStateOf(false) }
-    var showRefresh by remember { mutableStateOf(false) }
+    // 날이 바뀌면 열려 있던 창을 닫는다 — 운 바꾸기 창이 새 날의 「열어보기」 위에 남으면 광고를 보고도 아무것도 바뀌지 않았다(2026-12-21 검토).
+    var showWhole by remember(state.today) { mutableStateOf(false) }
+    var showRefresh by remember(state.today) { mutableStateOf(false) }
     val current = state.current
     val isBoosted = state.isCurrentBoosted
     val goldPalette = boostedFortunePalette()

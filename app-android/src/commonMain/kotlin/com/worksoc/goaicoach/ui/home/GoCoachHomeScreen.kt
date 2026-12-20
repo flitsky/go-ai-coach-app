@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -168,7 +167,7 @@ import kotlinx.coroutines.launch
 /**
  * 0 Depth: 홈 — **세 페이지를 옆으로 넘긴다**(백로그 #280, 사용자 2026-10-22): 내 정보 ‹ **대국** › 학습 하기.
  * - 윗줄(빠른 버튼 · 설정)과 아래 탭 셋은 세 페이지 공통이라 넘겨도 움직이지 않는다. 탭은 지금 페이지를 보이고, 누르면 그 페이지로 간다.
- * - 켜면 늘 가운데(대국)다. 다른 화면에 갔다 오면 떠났던 페이지로 돌아온다([HomePageMemory]).
+ * - 켜면 늘 가운데(대국)다 — 오래 쉬어 창이 새로 서며 스플래시가 뜨는 경우도 같다. 다른 화면에 갔다 오면 떠났던 페이지로 돌아온다([HomePageMemory]).
  * - 뒤로가기: 옆 페이지 → 가운데, 가운데 → 앱을 나간다(셸의 `BackHandler`는 홈에서 꺼져 있다).
  * - 내 정보 · 학습 하기의 내용은 셸이 넘긴다 — 그 화면들은 홈보다 같거나 위층이라 홈이 import하지 못한다(`UiPackageCycleRatchetTest`).
  *   한 줄 안내([topNotice])를 넘기는 것과 같은 방식이다.
@@ -229,7 +228,10 @@ internal fun GoCoachHomeScreen(
     }
 
     // 지금 페이지는 이 화면이 든다 — 셸에 두면 셸 상태 원장에 한 칸이 는다(함정 3). 홈을 떠날 때 잃지 않게 [HomePageMemory]에 적어 둔다.
-    val pagerState = rememberPagerState(initialPage = HomePageMemory.page.ordinal) { HomePage.entries.size }
+    // ⚠️ `rememberPagerState`(저장되는 상태)를 쓰지 않는다 — 시스템이 창을 거뒀다 다시 세우면 저장된 페이지가 되살아날 수 있다.
+    //   기억은 [HomePageMemory] 하나다: 같은 창 안(다른 화면에 갔다 오기 · 화면 회전)이면 떠난 페이지로, 창이 새로 서면(오래 쉬어
+    //   스플래시가 뜨는 경우) 대국으로 연다([HomePageMemory.startNewWindow], 사용자 2026-12-21).
+    val pagerState = remember { PagerState(currentPage = HomePageMemory.page.ordinal) { HomePage.entries.size } }
     // 오늘의 운세 — 대국 페이지 맨 위의 운세 줄과 실험실의 운세 카드가 이 하나를 나눠 쓴다(#303 — 한쪽에서 뽑거나 바꾸면 다른 쪽도 같다).
     val dailyFortune = rememberDailyFortuneState()
     LaunchedEffect(pagerState) {
@@ -380,9 +382,20 @@ internal enum class HomePage { MyInfo, Play, Lab }
 /**
  * 홈을 떠났다 돌아올 때 떠났던 페이지로 오게 하는 기억(#280 ①). 홈은 다른 화면으로 가면 컴포지션에서 빠져 페이지 상태를 잃는다.
  * 프로세스 안에만 있다 — 앱을 새로 켜면 늘 가운데(대국)다. 뒤로가기로 앱을 나가는 길도 가운데를 거친다.
+ * **창이 새로 서면**([startNewWindow]) 가운데로 돌아간다 — 그 기억은 같은 창 안에서만 쓴다.
  */
 internal object HomePageMemory {
     var page: HomePage = HomePage.Play
+
+    /**
+     * 앱의 창이 새로 섰다 — 안드로이드 `MainActivity.onCreate`, iOS 장면의 새 화면 컨트롤러. 다음 홈은 대국에서 연다.
+     * 오래 쉬면 시스템이 프로세스는 남긴 채 창(액티비티)만 거뒀다가 다시 세운다 — 그때 기동 화면(스플래시)이 뜨는데, 이 기억이 남아 있어
+     * 내 정보 · 실험실에서 열렸다(사용자 2026-12-21: *"스플래시 화면이 뿌려지는 케이스에는 이어서 랜딩 화면인 '대국'으로"*).
+     * 화면 회전 · 어두운 모드 · 언어 바뀜은 창을 다시 세우지 않으므로(매니페스트 `configChanges`) 떠난 페이지가 그대로다.
+     */
+    fun startNewWindow() {
+        page = HomePage.Play
+    }
 }
 
 /** 예측 뒤로가기를 끝까지 끌었을 때 가운데 페이지가 들어오는 비율(#281) — 스레드가 정한 값. 0.5를 넘기면 안 된다(`scrollToPage`의 범위 · 처리기가 꺼진다). */

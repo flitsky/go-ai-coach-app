@@ -3,6 +3,7 @@ package com.worksoc.goaicoach.ui
 import com.worksoc.goaicoach.architecture.RepoPaths
 import com.worksoc.goaicoach.architecture.readContractSource
 import com.worksoc.goaicoach.ui.home.HomePage
+import com.worksoc.goaicoach.ui.home.HomePageMemory
 import com.worksoc.goaicoach.ui.l10n.StudyBasicsCategories
 import com.worksoc.goaicoach.ui.l10n.StudyCategory
 import java.io.File
@@ -35,11 +36,30 @@ class HomePagesContractTest {
         assertEquals(listOf(HomePage.MyInfo, HomePage.Play, HomePage.Lab), HomePage.entries)
     }
 
-    /** ① 켜면 늘 가운데 · 다른 화면에서 돌아오면 떠났던 페이지 — 그 기억은 프로세스 안에만 있고 처음 값이 대국이다. */
+    /**
+     * ① 켜면 늘 가운데 · 다른 화면에서 돌아오면 떠났던 페이지 — 그 기억은 프로세스 안에만 있고 처음 값이 대국이다.
+     * 오래 쉬어 프로세스가 새로 떠 스플래시가 뜨는 경우도 대국이다(사용자 2026-12-21) — 저장되는 `rememberPagerState`를 쓰면
+     * 시스템이 저장해 둔 페이지(내 정보 · 실험실)가 되살아난다.
+     */
     @Test
     fun theHomeOpensOnThePlayPageAndComesBackWhereItLeft() {
-        assertTrue("홈이 기억한 페이지로 열리지 않는다(#280 ①).", home.contains("rememberPagerState(initialPage = HomePageMemory.page.ordinal)"))
+        assertTrue("홈이 기억한 페이지로 열리지 않는다(#280 ①).", home.contains("PagerState(currentPage = HomePageMemory.page.ordinal)"))
+        assertFalse("홈 페이지가 저장되는 상태다 — 스플래시 뒤에 내 정보 · 실험실에서 열린다(2026-12-21).", home.contains("rememberPagerState("))
         assertTrue("페이지의 기억이 처음에 대국이 아니다 — 켜면 늘 가운데다(#280 ①).", home.contains("var page: HomePage = HomePage.Play"))
+    }
+
+    /**
+     * 창이 새로 서면 대국에서 연다(사용자 2026-12-21) — 오래 쉬어 시스템이 프로세스는 남긴 채 창만 다시 세우면 기동 화면이 뜨는데,
+     * 그때 남은 기억으로 내 정보에서 열렸다(에뮬레이터 「활동 보관 안 함」으로 재현). 두 플랫폼의 창 자리가 모두 부른다.
+     */
+    @Test
+    fun aNewWindowOpensOnThePlayPage() {
+        HomePageMemory.page = HomePage.MyInfo
+        HomePageMemory.startNewWindow()
+        assertEquals(HomePage.Play, HomePageMemory.page)
+        listOf("MainActivity.kt", "ios/MainViewController.kt").forEach { path ->
+            assertTrue("$path 가 새 창에서 홈을 대국으로 돌리지 않는다.", codeOf(RepoPaths.appAndroid(path)).contains("HomePageMemory.startNewWindow()"))
+        }
     }
 
     /**

@@ -1,13 +1,14 @@
 package com.worksoc.goaicoach.ui.home
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.worksoc.goaicoach.application.attendance.MillisPerUtcDay
 import com.worksoc.goaicoach.application.attendance.utcDayIndex
 import com.worksoc.goaicoach.application.dailyfortune.DailyFortuneProgress
@@ -21,6 +22,7 @@ import com.worksoc.goaicoach.ui.foundation.LocalAppPlatform
 import com.worksoc.goaicoach.ui.l10n.DailyFortuneCatalog
 import com.worksoc.goaicoach.ui.l10n.FortuneText
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 「오늘의 운세」의 화면 상태 **하나**(백로그 #303) — 대국 페이지 맨 위의 운세 줄과 실험실의 운세 카드(#276)가 이것을 나눠 쓴다.
@@ -120,7 +122,7 @@ internal class DailyFortuneState(private val store: DailyFortuneStorePort) {
         }
     }
 
-    /** 날이 바뀌었는지 다시 읽는다. */
+    /** 날이 바뀌었는지 다시 읽는다 — 바뀌었으면 운세 자리가 「열어보기」로 돌아간다(같은 날이면 아무것도 다시 그리지 않는다). */
     fun rereadToday() {
         today = utcDayIndex(currentEpochMillis())
     }
@@ -131,15 +133,33 @@ internal class DailyFortuneState(private val store: DailyFortuneStorePort) {
     }
 }
 
-/** 홈에서 한 번 — 다음 UTC 자정까지 기다렸다가 오늘을 다시 읽는다(화면을 열어 둔 채 날이 바뀌어도 「뽑기」로 돌아간다). */
+/**
+ * 홈에서 한 번 — 날이 바뀌면 지난 운세를 내리고 「열어보기」로 돌아간다(사용자 2026-12-21 제보: *"오늘의 운세가 갱신되지 않음"*).
+ * - **다시 들어올 때**(다른 앱에서 돌아오기 · 잠금 풀기 · 오래 쉬었다 열기) 먼저 오늘을 다시 읽는다. 전에는 이 자리가 없어 지난 운세가 그대로 보였다.
+ * - **앞에 있는 동안**은 다음 하루 경계까지 기다렸다가 다시 읽되, 한 번에 [DayRecheckMillis]보다 오래 기다리지 않는다 —
+ *   `delay`는 기기가 잠든 시간을 세지 않아(안드로이드 `Handler` 문서), 하루치 기다림 하나로는 경계를 몇 시간씩 넘길 수 있었다.
+ * 앞에서 내려가면(일시 정지) 기다림을 멈춘다 — 뒤에서는 돌지 않는다. 하루 경계 자체(UTC 자정 = 한국 오전 9시)는 그대로다(사용자 2026-12-21).
+ */
 @Composable
 internal fun rememberDailyFortuneState(): DailyFortuneState {
     val platform = LocalAppPlatform.current
     val state = remember(platform) { DailyFortuneState(platform.stores.dailyFortune) }
-    LaunchedEffect(state, state.today) {
-        val untilNextDay = (state.today + 1) * MillisPerUtcDay - currentEpochMillis()
-        delay(untilNextDay.coerceAtLeast(1_000))
-        state.rereadToday()
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(state) {
+        val watch = scope.launch {
+            while (true) {
+                state.rereadToday()
+                delay(millisUntilDayRecheck(state.today, currentEpochMillis()))
+            }
+        }
+        onPauseOrDispose { watch.cancel() }
     }
     return state
 }
+
+/** 다음에 오늘을 다시 읽을 때까지 — 하루 경계까지 남은 시간이되 1초 ~ [DayRecheckMillis] 사이(경계를 지났으면 1초 뒤 다시 읽는다). */
+internal fun millisUntilDayRecheck(today: Long, nowMillis: Long): Long =
+    ((today + 1) * MillisPerUtcDay - nowMillis).coerceIn(1_000L, DayRecheckMillis)
+
+/** 앞에 있는 동안 오늘을 다시 읽는 가장 긴 간격 — 스레드가 정한 값(1분). 시계를 읽는 것뿐이라 날이 같으면 다시 그리지 않는다. */
+internal const val DayRecheckMillis: Long = 60_000L
