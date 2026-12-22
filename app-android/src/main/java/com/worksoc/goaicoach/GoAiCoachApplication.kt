@@ -6,6 +6,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.RequestConfiguration
+import com.worksoc.goaicoach.platform.AppForegroundEvents
 import com.worksoc.goaicoach.ui.foundation.ProcessAppPlatform
 
 /**

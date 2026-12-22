@@ -33,10 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.worksoc.goaicoach.application.gamehistory.GameHistoryWinRate
+import com.worksoc.goaicoach.application.gamehistory.ReferenceGameHistoryId
 import com.worksoc.goaicoach.application.gamehistory.WinRatePeriod
 import com.worksoc.goaicoach.application.gamehistory.gameHistoryWinRate
 import com.worksoc.goaicoach.application.time.currentEpochMillis
-import com.worksoc.goaicoach.persistence.ReferenceGameHistoryId
 import com.worksoc.goaicoach.shared.policy.KgsRank
 import com.worksoc.goaicoach.ui.designsystem.ActionButtonShape
 import com.worksoc.goaicoach.ui.designsystem.AppElevation

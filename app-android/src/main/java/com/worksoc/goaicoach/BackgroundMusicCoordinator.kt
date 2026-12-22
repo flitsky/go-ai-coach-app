@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.worksoc.goaicoach.persistence.BackgroundMusicStore
+import com.worksoc.goaicoach.platform.AppForegroundEvents
 import com.worksoc.goaicoach.platform.BackgroundMusicInputs
 import com.worksoc.goaicoach.platform.BackgroundMusicPlayer
 import kotlinx.coroutines.CoroutineScope

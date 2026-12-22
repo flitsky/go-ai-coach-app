@@ -36,10 +36,13 @@ import com.worksoc.goaicoach.platform.AdsConsentManager
 import com.worksoc.goaicoach.platform.AndroidAuthClient
 import com.worksoc.goaicoach.platform.AndroidClipboardPort
 import com.worksoc.goaicoach.platform.AndroidUserNoticePort
+import com.worksoc.goaicoach.platform.AppPlatform
 import com.worksoc.goaicoach.platform.AppStoreKind
+import com.worksoc.goaicoach.platform.AppStores
 import com.worksoc.goaicoach.platform.AppUpdateCheck
 import com.worksoc.goaicoach.platform.BoardScanEntry
 import com.worksoc.goaicoach.platform.BundledAssets
+import com.worksoc.goaicoach.platform.DataBackupKind
 import com.worksoc.goaicoach.platform.DebugArmFiles
 import com.worksoc.goaicoach.platform.DebugReportPlatformInfo
 import com.worksoc.goaicoach.platform.DeveloperTools
@@ -49,9 +52,6 @@ import com.worksoc.goaicoach.platform.PlayHapticFeedback
 import com.worksoc.goaicoach.platform.PlayHaptics
 import com.worksoc.goaicoach.platform.debugReportBuildStamp
 import com.worksoc.goaicoach.platform.processAppUpdateCheck
-import com.worksoc.goaicoach.ui.foundation.AppPlatform
-import com.worksoc.goaicoach.ui.foundation.AppStores
-import com.worksoc.goaicoach.ui.foundation.DataBackupKind
 import com.worksoc.goaicoach.vision.SharedBoardPhotoInbox
 import java.io.File
 

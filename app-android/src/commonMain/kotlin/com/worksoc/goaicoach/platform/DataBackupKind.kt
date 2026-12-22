@@ -1,4 +1,4 @@
-package com.worksoc.goaicoach.ui.foundation
+package com.worksoc.goaicoach.platform
 
 /**
  * 기기에 쌓인 기록(출석 · 캐릭터 · 1회권 · 대국 기록)이 어디로 백업되는가(백로그 #294 — 사용자 2026-10-27 「iOS 사실대로」).

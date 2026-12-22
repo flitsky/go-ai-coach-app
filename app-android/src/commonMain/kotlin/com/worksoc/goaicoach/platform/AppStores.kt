@@ -1,4 +1,4 @@
-package com.worksoc.goaicoach.ui.foundation
+package com.worksoc.goaicoach.platform
 
 import com.worksoc.goaicoach.application.attendance.AttendanceStorePort
 import com.worksoc.goaicoach.application.botcharacter.BotCollectionStorePort

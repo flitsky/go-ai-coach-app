@@ -1,4 +1,4 @@
-package com.worksoc.goaicoach
+package com.worksoc.goaicoach.platform
 
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 /**
  * Emits once every time the app process moves from background to foreground —
  * this covers both a cold start's first launch and every later resume from
- * background through a single hook ([GoAiCoachApplication] wires this to
- * `ProcessLifecycleOwner`'s `onStart`), rather than separately hooking
+ * background through a single hook (`GoAiCoachApplication` wires this to
+ * `ProcessLifecycleOwner`'s `onStart`, `IosAppStartup` to the iOS active event), rather than separately hooking
  * `Application.onCreate` and `Activity.onResume`, which would double-fire on
  * cold start.
  *

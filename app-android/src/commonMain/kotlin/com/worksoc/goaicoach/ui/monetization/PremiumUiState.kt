@@ -30,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.worksoc.goaicoach.AppForegroundEvents
 import com.worksoc.goaicoach.application.consumable.ConsumableCatalog
 import com.worksoc.goaicoach.application.consumable.ConsumableSpendDecision
 import com.worksoc.goaicoach.application.diagnostic.DiagnosticEventLogPort
@@ -53,6 +52,7 @@ import com.worksoc.goaicoach.application.premium.state.PremiumState
 import com.worksoc.goaicoach.application.premium.state.decideStaleSubscriptionDowngrade
 import com.worksoc.goaicoach.application.premium.state.staleDowngradeMayApply
 import com.worksoc.goaicoach.application.time.currentEpochMillis
+import com.worksoc.goaicoach.platform.AppForegroundEvents
 import com.worksoc.goaicoach.platform.AppMonetization
 import com.worksoc.goaicoach.ui.designsystem.AppElevation
 import com.worksoc.goaicoach.ui.designsystem.AppRadius

@@ -52,5 +52,7 @@ L8 shell
 ## 지키는 테스트
 
 - `UiPackageCycleRatchetTest` — 순환 0, 간선은 낮은 층으로만, `ui/` 루트 0파일.
+- `LayeringContractTest.screensDoNotCallBackIntoTheCompositionRootOrStorage` — 화면은 조립 · 저장소 구현 · 엔진 묶음을 거꾸로 부르지 않는다(#314).
+- `PaidFeatureGateTest` — 대국의 유료 기능은 화면 밖의 문 하나를 지난다. 화면은 이벤트만 보낸다(#313).
 - `DesignTokenLiteralRatchetTest` — 색 리터럴은 `designsystem`에만.
 - `LayeringContractTest.goCoachAppStaysWithinShrinkingUiShellBudget` · `settingsScreenStaysAShellAndTheDeveloperSectionStaysItsOwnRole` — 셸(`GoCoachApp`·`SettingsScreen`·`DeveloperTestSection`)의 줄 예산과 훅 자리를 원장(`architecture-budgets.json`)과 대조한다. 판정기는 `ShellStateLedger`, 원장 파일과 판정기의 자기검증은 `ShellStateLedgerContractTest`.

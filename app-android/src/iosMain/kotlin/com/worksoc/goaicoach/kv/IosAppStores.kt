@@ -1,6 +1,6 @@
 package com.worksoc.goaicoach.kv
 
-import com.worksoc.goaicoach.ui.foundation.AppStores
+import com.worksoc.goaicoach.platform.AppStores
 
 /**
  * iOS의 [AppStores](백로그 #294 — P1~P3) — 키-값은 `NSUserDefaults`, 파일은 Application Support. 저장소는 프로세스에 하나씩이다

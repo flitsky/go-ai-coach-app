@@ -1,5 +1,7 @@
 package com.worksoc.goaicoach.ui.foundation
 
+import com.worksoc.goaicoach.platform.AppPlatform
+
 /** 프로세스의 [AppPlatform] — 애플리케이션이 만들어질 때 건다(`GoAiCoachApplication`). */
 object ProcessAppPlatform {
     @Volatile

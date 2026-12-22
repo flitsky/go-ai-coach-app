@@ -50,14 +50,14 @@ import com.worksoc.goaicoach.application.engine.EngineAnalysisClient
 import com.worksoc.goaicoach.application.engine.EngineScoringClient
 import com.worksoc.goaicoach.application.gamehistory.GameHistoryEntry
 import com.worksoc.goaicoach.application.gamehistory.GameReplayData
+import com.worksoc.goaicoach.application.gamehistory.ReferenceGameHistoryId
 import com.worksoc.goaicoach.application.gamehistory.WinRatePeriod
 import com.worksoc.goaicoach.application.gamehistory.WinRateShortGameMaxMoveCount
 import com.worksoc.goaicoach.application.gamehistory.buildBranchedGameSnapshot
 import com.worksoc.goaicoach.application.gamehistory.gameHistoryWinRate
+import com.worksoc.goaicoach.application.gamehistory.referenceGameHistoryEntry
 import com.worksoc.goaicoach.application.savedgame.SavedGameSnapshot
 import com.worksoc.goaicoach.application.time.currentEpochMillis
-import com.worksoc.goaicoach.persistence.ReferenceGameHistoryId
-import com.worksoc.goaicoach.persistence.referenceGameHistoryEntry
 import com.worksoc.goaicoach.shared.domain.GameState
 import com.worksoc.goaicoach.ui.designsystem.AppSpacing
 import com.worksoc.goaicoach.ui.designsystem.AppTextSize

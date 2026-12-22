@@ -4,6 +4,8 @@ import com.worksoc.goaicoach.architecture.ContractSymbols.APPLICATION_PACKAGE
 import com.worksoc.goaicoach.architecture.ContractSymbols.ENGINE_ANDROID_RUNTIME_PACKAGE
 import com.worksoc.goaicoach.architecture.ContractSymbols.ENGINE_CORE_API
 import com.worksoc.goaicoach.architecture.ContractSymbols.ENGINE_PACKAGE
+import com.worksoc.goaicoach.architecture.ContractSymbols.IOS_PACKAGE
+import com.worksoc.goaicoach.architecture.ContractSymbols.KV_PACKAGE
 import com.worksoc.goaicoach.architecture.ContractSymbols.LOCAL_CONFIGURE_SYNC_AND_ESTIMATE_GRAPH_SCORE
 import com.worksoc.goaicoach.architecture.ContractSymbols.LOCAL_ESTIMATE_SCORE_FOR_STATE
 import com.worksoc.goaicoach.architecture.ContractSymbols.LOCAL_SYNC_AND_ESTIMATE_GRAPH_SCORE
@@ -398,8 +400,7 @@ class LayeringContractTest {
             // 매니페스트가 이름으로 부른다 — 옮기지 않는다(런처 바로가기가 컴포넌트 이름을 저장한다).
             "GoAiCoachApplication.kt",
             "MainActivity.kt",
-            // 프로세스 이벤트 중계와, 판정을 shared 정책에 위임하는 코디네이터.
-            "AppForegroundEvents.kt",
+            // 판정을 shared 정책에 위임하는 코디네이터.
             "AttendanceCheckInCoordinator.kt",
             // #244: 앱이 앞에 있는가 + 설정 → 배경음악 플레이어. 판정은 플레이어 쪽(`backgroundMusicCommandFor`)이고 여기는 묶기만 한다.
             "BackgroundMusicCoordinator.kt",
@@ -491,6 +492,71 @@ class LayeringContractTest {
         )
         assertEquals(
             "허용 목록의 누수가 고쳐졌다 — 목록에서 지워 길이를 줄여라(길이가 부채의 지표다).",
+            emptyList<Pair<String, String>>(),
+            staleAllowances,
+        )
+    }
+
+    /**
+     * **화면은 조립하는 쪽을 거꾸로 부르지 않는다**(백로그 #314) — 화면(`ui/`, 셸 제외)과 `presentation/`은 루트(조립) · iOS 조립 ·
+     * 저장소 구현 · 엔진 묶음을 import하지 않는다. 화면이 필요한 것은 `platform/`의 인터페이스(`AppPlatform` · `AppStores` ·
+     * `AppMonetization`)나 `presentation`의 값으로 받는다. 이 방향이 지켜져야 화면을 새로 짜거나 골조를 갈아도 기능이 따라온다.
+     *
+     * `ui/shell`은 뺀다 — 화면과 조립을 잇는 자리다. 생성 코드(`BuildConfig` · `R`)도 예외다.
+     *
+     * 예외 목록은 **줄이기만 한다** — 고쳐진 이름이 남아 있으면 아래 단언이 빨개진다. ⚠️ `BannerAdViewIos.kt`는 import 없이
+     * `LocalIosAppMonetization`의 멤버(`ios`의 타입)를 쓴다 — 이름으로 보는 이 검사에는 걸리지 않는다.
+     */
+    @Test
+    fun screensDoNotCallBackIntoTheCompositionRootOrStorage() {
+        val rootImport = "root"
+        val forbiddenImports = listOf(
+            importOf(IOS_PACKAGE),
+            importOf(KV_PACKAGE),
+            importOf(PERSISTENCE_PACKAGE),
+            importOf(ENGINE_PACKAGE),
+        )
+        val allowances = setOf(
+            // 플랫폼별 actual — 화면의 expect를 그 플랫폼의 구현에 잇는 한 줄이다.
+            "AppMonetizationLocalAndroid.kt" to rootImport,
+            "AppMonetizationLocalIos.kt" to importOf(IOS_PACKAGE),
+            "UiLanguageStoreAndroid.kt" to importOf(PERSISTENCE_PACKAGE),
+            "UiLanguageStoreIos.kt" to importOf(KV_PACKAGE),
+            // 화면이 아니라 액티비티다(공유로 받은 사진) — 분석이 끝나면 `MainActivity`를 띄운다.
+            "BoardPhotoShareActivity.kt" to rootImport,
+            "BoardPhotoShareActivity.kt" to importOf(PERSISTENCE_PACKAGE),
+            // 엔진 받기의 진행 상태(`currentEngineDownloadTracker`)를 바로 읽는 화면들.
+            "EngineDownloadGuideSection.kt" to importOf(ENGINE_PACKAGE),
+            "EngineDownloadStatusBanner.kt" to importOf(ENGINE_PACKAGE),
+            "EngineDownloadStatusBannerAndroid.kt" to importOf(ENGINE_PACKAGE),
+            "EngineSetupGate.kt" to importOf(ENGINE_PACKAGE),
+            "HomeTopNotice.kt" to importOf(ENGINE_PACKAGE),
+        )
+        val files = ktFilesIn(*(RepoPaths.uiRoots + RepoPaths.appAndroidDirs("presentation")).toTypedArray())
+            .filterNot { file -> file.parentFile.name == "shell" }
+
+        val hits = files.flatMap { file ->
+            val lines = file.readLines()
+            forbiddenImports.flatMap { forbidden ->
+                detectForbiddenReference(lines, forbidden).map { reason -> Triple(file, forbidden, reason) }
+            } + rootPackageReferenceOffenders(listOf(file), GENERATED_ROOT_SYMBOLS)
+                .map { reason -> Triple(file, rootImport, reason.substringAfter(": ")) }
+        }
+        val offenders = hits
+            .filterNot { (file, forbidden, _) -> (file.name to forbidden) in allowances }
+            .map { (file, _, reason) -> "${file.relativeTo(RepoPaths.root).path}: $reason" }
+            .distinct()
+        val staleAllowances = allowances
+            .filterNot { allowance -> hits.any { (file, forbidden, _) -> (file.name to forbidden) == allowance } }
+
+        assertEquals(
+            "화면이 조립 · 저장소 구현 · 엔진 묶음을 거꾸로 부른다 — `platform/`의 인터페이스나 `presentation`의 값으로 받는다(#314):\n" +
+                offenders.joinToString("\n"),
+            emptyList<String>(),
+            offenders,
+        )
+        assertEquals(
+            "예외가 고쳐졌다 — 목록에서 지워 길이를 줄여라.",
             emptyList<Pair<String, String>>(),
             staleAllowances,
         )

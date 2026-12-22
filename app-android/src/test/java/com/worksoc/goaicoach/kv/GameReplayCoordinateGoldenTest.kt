@@ -3,12 +3,12 @@ package com.worksoc.goaicoach.kv
 // 같은 이름의 안드로이드 시험(`persistence/`)을 공용 사본(`kv`)에 그대로 돌린다(백로그 #294 — P2 짝 시험). import만 바꿨다.
 
 import com.worksoc.goaicoach.application.gamehistory.GameReplayData
+import com.worksoc.goaicoach.application.gamehistory.referenceGameHistoryEntry
 import com.worksoc.goaicoach.application.movereview.MoveReviewMarker
 import com.worksoc.goaicoach.application.movereview.MoveReviewTone
 import com.worksoc.goaicoach.architecture.RepoPaths
 import com.worksoc.goaicoach.architecture.readContractSource
 import com.worksoc.goaicoach.kv.json.JSONObject
-import com.worksoc.goaicoach.persistence.referenceGameHistoryEntry
 import com.worksoc.goaicoach.shared.domain.BoardCoordinate
 import com.worksoc.goaicoach.shared.domain.BoardSize
 import com.worksoc.goaicoach.shared.domain.GameStateReplayer

@@ -1,22 +1,11 @@
-package com.worksoc.goaicoach.ui.foundation
+package com.worksoc.goaicoach.platform
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import com.worksoc.goaicoach.application.auth.port.AuthClientPort
 import com.worksoc.goaicoach.application.debugreport.ClipboardPort
 import com.worksoc.goaicoach.application.runtime.RuntimeEventLogPort
-import com.worksoc.goaicoach.platform.AppNotice
-import com.worksoc.goaicoach.platform.AppStoreKind
-import com.worksoc.goaicoach.platform.AppUpdateCheck
-import com.worksoc.goaicoach.platform.BoardScanEntry
-import com.worksoc.goaicoach.platform.BundledAssets
-import com.worksoc.goaicoach.platform.DebugArmFiles
-import com.worksoc.goaicoach.platform.DebugReportPlatformInfo
-import com.worksoc.goaicoach.platform.DeveloperTools
-import com.worksoc.goaicoach.platform.GoogleIdTokenSource
-import com.worksoc.goaicoach.platform.PlayHapticFeedback
 
 /**
- * 화면이 쓰는 플랫폼 기능의 묶음(백로그 #294 — 이식 계획 S1). 화면은 `LocalContext` 대신 [LocalAppPlatform]에서 꺼낸다 —
+ * 화면이 쓰는 플랫폼 기능의 묶음(백로그 #294 — 이식 계획 S1). 화면은 `LocalContext` 대신 `LocalAppPlatform`(`ui/foundation`)에서 꺼낸다 —
  * 안드로이드는 `AndroidAppPlatform`(루트, 액티비티가 만든다), iOS는 `IosAppPlatform`이다. 웨이브마다 화면이 옮겨 오며 필요한
  * 기능이 여기에 하나씩 는다 — 멤버의 타입은 공용(`:shared` · 이 모듈 공용) 타입만 쓴다.
  */
@@ -62,12 +51,3 @@ interface AppPlatform {
     /** 엔진 모델이 아직 없어 준비 화면부터 보여야 하는가(S16) — 컴포지션 첫 순간에 한 번 묻는다. */
     fun isEngineSetupRequired(): Boolean
 }
-
-/** 루트가 한 번 넣는다(안드로이드 `MainActivity`, iOS `MainViewController`). */
-val LocalAppPlatform = staticCompositionLocalOf<AppPlatform> { defaultAppPlatform() }
-
-/**
- * 루트가 넣지 않은 컴포지션의 플랫폼 — 안드로이드는 프로세스의 것(애플리케이션이 건다 — 계기 시험이 `setContent`로 화면 하나를
- * 띄워도 같은 묶음을 본다), iOS는 없다(루트가 꼭 넣는다).
- */
-internal expect fun defaultAppPlatform(): AppPlatform

@@ -1,6 +1,5 @@
 package com.worksoc.goaicoach.ios
 
-import com.worksoc.goaicoach.AppForegroundEvents
 import com.worksoc.goaicoach.application.attendance.AttendanceCheckInRequest
 import com.worksoc.goaicoach.application.attendance.runAttendanceCheckIn
 import com.worksoc.goaicoach.application.lifecycle.DeveloperModeResetPolicy
@@ -8,8 +7,9 @@ import com.worksoc.goaicoach.application.time.currentEpochMillis
 import com.worksoc.goaicoach.kv.KvDeveloperModeStore
 import com.worksoc.goaicoach.kv.UserDefaultsKeyValueStores
 import com.worksoc.goaicoach.kv.iosWipeToFreshInstall
+import com.worksoc.goaicoach.platform.AppForegroundEvents
+import com.worksoc.goaicoach.platform.AppPlatform
 import com.worksoc.goaicoach.platform.isDebugBuild
-import com.worksoc.goaicoach.ui.foundation.AppPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers

@@ -26,7 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.worksoc.goaicoach.application.gamehistory.GameHistoryEntry
-import com.worksoc.goaicoach.persistence.ReferenceGameHistoryId
+import com.worksoc.goaicoach.application.gamehistory.ReferenceGameHistoryId
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.ui.designsystem.AppBorderWidth
 import com.worksoc.goaicoach.ui.designsystem.AppRadius

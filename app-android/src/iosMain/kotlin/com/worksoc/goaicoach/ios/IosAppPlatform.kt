@@ -5,6 +5,8 @@ import com.worksoc.goaicoach.application.auth.state.AuthState
 import com.worksoc.goaicoach.application.debugreport.ClipboardPort
 import com.worksoc.goaicoach.application.diagnostic.DiagnosticEventLogPort
 import com.worksoc.goaicoach.application.gamehistory.GameReplayData
+import com.worksoc.goaicoach.application.gamehistory.ReferenceGameAssetPath
+import com.worksoc.goaicoach.application.gamehistory.ReferenceGameBoardSize
 import com.worksoc.goaicoach.application.runtime.RuntimeEventLogPort
 import com.worksoc.goaicoach.kv.GameReplayCodec
 import com.worksoc.goaicoach.kv.IosAppFileStore
@@ -12,13 +14,14 @@ import com.worksoc.goaicoach.kv.KvDiagnosticEventLog
 import com.worksoc.goaicoach.kv.KvRuntimeEventLog
 import com.worksoc.goaicoach.kv.iosAppStores
 import com.worksoc.goaicoach.kv.iosWipeToFreshInstall
-import com.worksoc.goaicoach.persistence.ReferenceGameAssetPath
-import com.worksoc.goaicoach.persistence.ReferenceGameBoardSize
+import com.worksoc.goaicoach.platform.AppPlatform
 import com.worksoc.goaicoach.platform.AppStoreKind
+import com.worksoc.goaicoach.platform.AppStores
 import com.worksoc.goaicoach.platform.AppUpdateCheck
 import com.worksoc.goaicoach.platform.AppUpdateStatus
 import com.worksoc.goaicoach.platform.BoardScanEntry
 import com.worksoc.goaicoach.platform.BundledAssets
+import com.worksoc.goaicoach.platform.DataBackupKind
 import com.worksoc.goaicoach.platform.DebugArmFiles
 import com.worksoc.goaicoach.platform.DebugReportPlatformInfo
 import com.worksoc.goaicoach.platform.DeveloperTools
@@ -27,9 +30,6 @@ import com.worksoc.goaicoach.platform.PlayHapticFeedback
 import com.worksoc.goaicoach.platform.appBuildInfo
 import com.worksoc.goaicoach.platform.isDebugBuild
 import com.worksoc.goaicoach.ui.designsystem.toByteArray
-import com.worksoc.goaicoach.ui.foundation.AppPlatform
-import com.worksoc.goaicoach.ui.foundation.AppStores
-import com.worksoc.goaicoach.ui.foundation.DataBackupKind
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped

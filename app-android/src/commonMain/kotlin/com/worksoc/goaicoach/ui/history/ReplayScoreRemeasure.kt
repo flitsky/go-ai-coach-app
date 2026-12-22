@@ -8,9 +8,9 @@ import com.worksoc.goaicoach.application.engine.EngineScoringClient
 import com.worksoc.goaicoach.application.engine.runEngineIo
 import com.worksoc.goaicoach.application.gamehistory.GameHistoryEntry
 import com.worksoc.goaicoach.application.gamehistory.GameReplayData
+import com.worksoc.goaicoach.application.gamehistory.ReferenceGameHistoryId
 import com.worksoc.goaicoach.application.gamehistory.hasProvisionalScores
 import com.worksoc.goaicoach.application.gamehistory.remeasureScoreRecord
-import com.worksoc.goaicoach.persistence.ReferenceGameHistoryId
 import com.worksoc.goaicoach.shared.enginecontract.EngineProfile
 import com.worksoc.goaicoach.ui.foundation.LocalAppPlatform
 

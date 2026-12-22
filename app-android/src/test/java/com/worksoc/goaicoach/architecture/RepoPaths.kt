@@ -105,6 +105,7 @@ internal object RepoPaths {
                 listOf(
                     "shared/src/androidMain",
                     "shared/src/iosMain",
+                    "engine-android/src/commonMain",
                     "engine-android/src/androidMain",
                     "engine-android/src/iosMain",
                     "app-android/src/iosMain",

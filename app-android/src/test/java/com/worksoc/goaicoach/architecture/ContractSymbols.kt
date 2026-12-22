@@ -51,6 +51,10 @@ internal object ContractSymbols {
     const val ENGINE_ANDROID_RUNTIME_PACKAGE = "com.worksoc.goaicoach.engine.android"
     const val UI_PACKAGE = "com.worksoc.goaicoach.ui."
     const val PERSISTENCE_PACKAGE = "com.worksoc.goaicoach.persistence."
+
+    /** 키-값 저장소 구현(공용 · iOS)과 iOS의 조립 · 어댑터 — 화면은 둘 다 모른다(백로그 #314). */
+    const val KV_PACKAGE = "com.worksoc.goaicoach.kv."
+    const val IOS_PACKAGE = "com.worksoc.goaicoach.ios."
     const val ENGINE_PACKAGE = "com.worksoc.goaicoach.engine."
     const val APPLICATION_PACKAGE = "com.worksoc.goaicoach.application."
 
@@ -331,6 +335,18 @@ internal object ContractSymbols {
             SymbolKind.PACKAGE,
             SymbolExpectation.MUST_EXIST,
             "포트(auth/premium/device)·게이트웨이 계약·shared 정책 모델의 플랫폼 격리",
+        ),
+        GuardedSymbol(
+            KV_PACKAGE,
+            SymbolKind.PACKAGE,
+            SymbolExpectation.MUST_EXIST,
+            "화면이 저장소 구현을 거꾸로 부르는 것을 금지한다(#314)",
+        ),
+        GuardedSymbol(
+            IOS_PACKAGE,
+            SymbolKind.PACKAGE,
+            SymbolExpectation.MUST_EXIST,
+            "화면이 iOS 조립을 거꾸로 부르는 것을 금지한다(#314)",
         ),
         GuardedSymbol(
             PERSISTENCE_PACKAGE,

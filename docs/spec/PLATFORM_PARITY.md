@@ -98,7 +98,7 @@ iOS 전용 `app-android/src/iosMain` 44(Kotlin) + `app-ios/`(Swift · C++ · 설
 | --- | --- | --- | --- |
 | 저장소(설정 · 진행도) | `app-android/src/main`의 SharedPreferences 저장소(예: `DailyFortuneStore.kt`) | `IosAppStores.kt`가 공용 코덱(`commonMain`의 `kv/` — `KvProgressStores.kt` 등, iOS만 배선)을 `UserDefaultsKeyValueStore.kt` · `IosAppFileStore.kt` 위에 얹는다 | `KvStoreParityTest.kt` · 함정 1 · 69(키 · enum 이름이 곧 저장 포맷). #299가 두 쪽을 함께 고친 예다 |
 | 구독 | Play Billing(`PremiumPurchaseGlue.kt`) | `IosStore.kt` → `AppStoreSubscriptionSource.swift` | 판정은 공용 `runPremiumPurchaseApplication` 하나 |
-| 보상형 광고 · 배너 | `PremiumPurchaseGlue.kt`(`showRewardedAdOnce`) · `AndroidRewardedInterstitialAdClient.kt` · `BannerAdViewAndroid.kt` | `AppMonetizationLocalIos.kt` → `GoogleAdsSource.swift` · `BannerAdViewIos.kt` | 깔때기는 `showRewardedAdOnce` 하나(함정 99 — 광고 동안 배경음악을 놓는다) |
+| 보상형 광고 · 배너 | `PremiumPurchaseGlue.kt`(`showRewardedAdOnce`) · `AndroidRewardedInterstitialAdClient.kt` · `BannerAdViewAndroid.kt` | `IosAppMonetization.kt` → `GoogleAdsSource.swift` · `BannerAdViewIos.kt` | 깔때기는 `showRewardedAdOnce` 하나(함정 99 — 광고 동안 배경음악을 놓는다) |
 | 엔진 실행 | `LocalKataGoProcessRuntime.kt` | `InProcessKataGoRuntime.kt` · `IosProcessRuntime.kt` · `KataGoBridge.cpp` | 시간 초과 · 재시작 규칙은 공용(함정 71 · 85) |
 | 모델 받기 | PAD | `IosEngineModels.kt` → `AppleHostedModelSource.swift` | 같은 엔진 준비 화면 · 다시 시도 |
 | 배경음악 | `BackgroundMusicPlayer.kt` | `IosBackgroundMusic.kt` | 전면 광고 동안 멈춤 |

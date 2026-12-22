@@ -4,6 +4,7 @@ import android.content.Context
 import com.worksoc.goaicoach.application.attendance.AttendanceCheckInRequest
 import com.worksoc.goaicoach.application.attendance.runAttendanceCheckIn
 import com.worksoc.goaicoach.persistence.AttendanceStore
+import com.worksoc.goaicoach.platform.AppForegroundEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

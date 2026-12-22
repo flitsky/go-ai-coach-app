@@ -1,6 +1,5 @@
-package com.worksoc.goaicoach.persistence
+package com.worksoc.goaicoach.application.gamehistory
 
-import com.worksoc.goaicoach.application.gamehistory.GameHistoryEntry
 import com.worksoc.goaicoach.match.PlayerSetup
 import com.worksoc.goaicoach.match.SeatController
 import com.worksoc.goaicoach.match.SidePlayerSetup
@@ -25,8 +24,9 @@ import com.worksoc.goaicoach.shared.policy.PlayLevelSetting
  */
 const val ReferenceGameHistoryId = "reference-handicap2-top-tier-ai"
 
-internal const val ReferenceGameAssetPath = "reference_games/handicap2_top_tier_ai.json"
-internal val ReferenceGameBoardSize = BoardSize(13)
+/** 앱에 실은 기보 본문의 자리 — 읽는 것은 플랫폼의 저장소다(`ReferenceGameReplayAndroid.kt` · `IosAppPlatform.kt`). */
+const val ReferenceGameAssetPath = "reference_games/handicap2_top_tier_ai.json"
+val ReferenceGameBoardSize = BoardSize(13)
 
 fun referenceGameHistoryEntry(): GameHistoryEntry =
     GameHistoryEntry(

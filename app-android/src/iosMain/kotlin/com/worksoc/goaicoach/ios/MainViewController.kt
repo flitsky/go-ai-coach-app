@@ -10,7 +10,6 @@ import com.worksoc.goaicoach.GoCoachProcessRuntime
 import com.worksoc.goaicoach.application.preferences.FixedAppFontScale
 import com.worksoc.goaicoach.ui.foundation.LocalAppPlatform
 import com.worksoc.goaicoach.ui.home.HomePageMemory
-import com.worksoc.goaicoach.ui.monetization.IosAppMonetization
 import com.worksoc.goaicoach.ui.monetization.LocalIosAppMonetization
 import com.worksoc.goaicoach.ui.settings.AppTheme
 import com.worksoc.goaicoach.ui.settings.IosStatusBarAppearance
