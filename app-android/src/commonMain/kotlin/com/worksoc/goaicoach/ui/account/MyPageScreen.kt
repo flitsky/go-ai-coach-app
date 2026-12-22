@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.ui.account
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -71,6 +71,8 @@ import com.worksoc.goaicoach.ui.monetization.consumableGlyphRes
  */
 @Composable
 internal fun MyPageScreen(
+    /** 홈이 든다 — 이 화면은 홈의 왼쪽 페이지라, 안에서 만들면 홈을 떠날 때 함께 사라진다(#315). */
+    scrollState: ScrollState,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalUiStrings.current
@@ -103,7 +105,7 @@ internal fun MyPageScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = AppSpacing.Space16, vertical = AppSpacing.Space16),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Space12),
         ) {

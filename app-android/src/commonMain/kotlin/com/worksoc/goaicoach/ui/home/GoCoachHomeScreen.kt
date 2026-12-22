@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -167,7 +167,7 @@ import kotlinx.coroutines.launch
 /**
  * 0 Depth: 홈 — **세 페이지를 옆으로 넘긴다**(백로그 #280, 사용자 2026-10-22): 내 정보 ‹ **대국** › 학습 하기.
  * - 윗줄(빠른 버튼 · 설정)과 아래 탭 셋은 세 페이지 공통이라 넘겨도 움직이지 않는다. 탭은 지금 페이지를 보이고, 누르면 그 페이지로 간다.
- * - 켜면 늘 가운데(대국)다 — 오래 쉬어 창이 새로 서며 스플래시가 뜨는 경우도 같다. 다른 화면에 갔다 오면 떠났던 페이지로 돌아온다([HomePageMemory]).
+ * - 켜면 늘 가운데(대국)다 — 오래 쉬어 창이 새로 서며 스플래시가 뜨는 경우도 같다. 다른 화면에 갔다 오면 떠났던 페이지의 보던 자리로 돌아온다([HomePageMemory]).
  * - 뒤로가기: 옆 페이지 → 가운데, 가운데 → 앱을 나간다(셸의 `BackHandler`는 홈에서 꺼져 있다).
  * - 내 정보 · 학습 하기의 내용은 셸이 넘긴다 — 그 화면들은 홈보다 같거나 위층이라 홈이 import하지 못한다(`UiPackageCycleRatchetTest`).
  *   한 줄 안내([topNotice])를 넘기는 것과 같은 방식이다.
@@ -203,8 +203,8 @@ internal fun GoCoachHomeScreen(
      * (홈과 대국 설정은 같은 층이라 서로 import하지 못한다 — `UiPackageCycleRatchetTest`). 대국 페이지에만 선다(#280 ⑥).
      */
     topNotice: @Composable (Modifier) -> Unit,
-    /** 왼쪽 페이지 「내 정보」(#280) — 셸이 `ui.account`의 화면을 넘긴다. */
-    myInfoPage: @Composable () -> Unit,
+    /** 왼쪽 페이지 「내 정보」(#280) — 셸이 `ui.account`의 화면을 넘긴다. 받은 스크롤로 굴린다 — 홈을 떠났다 와도 보던 자리다(#315). */
+    myInfoPage: @Composable (ScrollState) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = LocalUiStrings.current
@@ -232,6 +232,8 @@ internal fun GoCoachHomeScreen(
     //   기억은 [HomePageMemory] 하나다: 같은 창 안(다른 화면에 갔다 오기 · 화면 회전)이면 떠난 페이지로, 창이 새로 서면(오래 쉬어
     //   스플래시가 뜨는 경우) 대국으로 연다([HomePageMemory.startNewWindow], 사용자 2026-12-21).
     val pagerState = remember { PagerState(currentPage = HomePageMemory.page.ordinal) { HomePage.entries.size } }
+    // 페이지마다의 세로 스크롤도 같은 기억이 든다(#315) — 페이지 안에서 만들면 홈을 떠날 때 함께 사라져 맨 위로 튄다.
+    val pageScrolls = remember { HomePageMemory.scrolls }
     // 오늘의 운세 — 대국 페이지 맨 위의 운세 줄과 실험실의 운세 카드가 이 하나를 나눠 쓴다(#303 — 한쪽에서 뽑거나 바꾸면 다른 쪽도 같다).
     val dailyFortune = rememberDailyFortuneState()
     LaunchedEffect(pagerState) {
@@ -285,9 +287,12 @@ internal fun GoCoachHomeScreen(
                 // 큰 화면(접는 폰 · 태블릿)에서 카드가 끝까지 늘어나지 않게 페이지 내용의 폭을 [HomePageMaxWidth]에서 멈추고 가운데에 둔다(#281). 폰 폭에는 아무 일도 없다.
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     Box(modifier = Modifier.widthIn(max = HomePageMaxWidth).fillMaxHeight()) {
-                        when (HomePage.entries[index]) {
-                            HomePage.MyInfo -> myInfoPage()
+                        val page = HomePage.entries[index]
+                        val scroll = pageScrolls.getValue(page)
+                        when (page) {
+                            HomePage.MyInfo -> myInfoPage(scroll)
                             HomePage.Play -> HomePlayPage(
+                                scrollState = scroll,
                                 hasResumableSession = hasResumableSession,
                                 resumeSummary = resumeSummary,
                                 onResumeClick = onResumeClick,
@@ -302,7 +307,7 @@ internal fun GoCoachHomeScreen(
                                 dailyFortune = dailyFortune,
                                 topNotice = topNotice,
                             )
-                            HomePage.Lab -> HomeLabPage(dailyFortune = dailyFortune)
+                            HomePage.Lab -> HomeLabPage(dailyFortune = dailyFortune, scrollState = scroll)
                         }
                     }
                 }
@@ -380,22 +385,31 @@ internal fun GoCoachHomeScreen(
 internal enum class HomePage { MyInfo, Play, Lab }
 
 /**
- * 홈을 떠났다 돌아올 때 떠났던 페이지로 오게 하는 기억(#280 ①). 홈은 다른 화면으로 가면 컴포지션에서 빠져 페이지 상태를 잃는다.
+ * 홈을 떠났다 돌아올 때 떠났던 페이지(#280 ①)의 보던 자리(#315, 사용자 2026-12-22)로 오게 하는 기억. 홈은 다른 화면으로 가면 컴포지션에서 빠져
+ * 페이지와 스크롤 상태를 잃는다.
  * 프로세스 안에만 있다 — 앱을 새로 켜면 늘 가운데(대국)다. 뒤로가기로 앱을 나가는 길도 가운데를 거친다.
  * **창이 새로 서면**([startNewWindow]) 가운데로 돌아간다 — 그 기억은 같은 창 안에서만 쓴다.
  */
 internal object HomePageMemory {
     var page: HomePage = HomePage.Play
 
+    /** 페이지마다의 세로 스크롤. */
+    var scrolls: Map<HomePage, ScrollState> = topScrolls()
+        private set
+
     /**
      * 앱의 창이 새로 섰다 — 안드로이드 `MainActivity.onCreate`, iOS 장면의 새 화면 컨트롤러. 다음 홈은 대국에서 연다.
      * 오래 쉬면 시스템이 프로세스는 남긴 채 창(액티비티)만 거뒀다가 다시 세운다 — 그때 기동 화면(스플래시)이 뜨는데, 이 기억이 남아 있어
      * 내 정보 · 실험실에서 열렸다(사용자 2026-12-21: *"스플래시 화면이 뿌려지는 케이스에는 이어서 랜딩 화면인 '대국'으로"*).
      * 화면 회전 · 어두운 모드 · 언어 바뀜은 창을 다시 세우지 않으므로(매니페스트 `configChanges`) 떠난 페이지가 그대로다.
+     * 스크롤도 함께 맨 위로 — 새 창의 홈은 처음 켠 것과 같다.
      */
     fun startNewWindow() {
         page = HomePage.Play
+        scrolls = topScrolls()
     }
+
+    private fun topScrolls(): Map<HomePage, ScrollState> = HomePage.entries.associateWith { ScrollState(initial = 0) }
 }
 
 /** 예측 뒤로가기를 끝까지 끌었을 때 가운데 페이지가 들어오는 비율(#281) — 스레드가 정한 값. 0.5를 넘기면 안 된다(`scrollToPage`의 범위 · 처리기가 꺼진다). */
@@ -488,6 +502,7 @@ private val HomeTopBarLogoSize = 38.dp
  */
 @Composable
 private fun HomePlayPage(
+    scrollState: ScrollState,
     hasResumableSession: Boolean,
     resumeSummary: String?,
     onResumeClick: () -> Unit,
@@ -515,7 +530,7 @@ private fun HomePlayPage(
             // 이어하기 버튼이 뜨면 고정 자식만으로 페이지 세로를 넘길 수 있다. 스크롤이 없으면 Column이 그 부족분을 **가중치 자식**의 높이에서
             // 깎아내 제목이 잘린다(#28). ⚠️ 아래 가중치 Spacer와 **반드시 함께** 간다 — 페이지가 높이를 정해 주므로(최소 = 최대) 내용이 들어가면
             // 가중치 여백이 남는 공간을 나누고, 넘치면 0으로 줄어 스크롤이 된다.
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             // 좌우 16dp — 2열 카드가 반 폭이라 360dp에서 부제가 설 폭을 남긴다(#288, 옛 24dp는 전폭 카드 시절의 값).
             .padding(horizontal = AppSpacing.Space16, vertical = AppSpacing.Space8),
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -48,6 +48,17 @@ class HomePagesContractTest {
         assertTrue("페이지의 기억이 처음에 대국이 아니다 — 켜면 늘 가운데다(#280 ①).", home.contains("var page: HomePage = HomePage.Play"))
     }
 
+    /** 다른 화면에 갔다 오면 페이지의 보던 자리로 온다(#315, 사용자 2026-12-22) — 페이지가 제 스크롤을 만들면 홈을 떠날 때 함께 사라진다. */
+    @Test
+    fun thePagesScrollWithTheHomesMemory() {
+        assertTrue("홈이 기억한 스크롤을 쓰지 않는다.", home.contains("HomePageMemory.scrolls"))
+        listOf("GoCoachHomeScreen.kt", "HomeLabPage.kt", "MyPageScreen.kt").forEach { file ->
+            val code = codeOf(RepoPaths.uiFile(file))
+            assertTrue("$file 가 받은 스크롤로 구르지 않는다.", code.contains(".verticalScroll(scrollState)"))
+            assertFalse("$file 가 제 스크롤을 만든다 — 다른 화면에 갔다 오면 맨 위로 튄다.", code.contains("rememberScrollState("))
+        }
+    }
+
     /**
      * 창이 새로 서면 대국에서 연다(사용자 2026-12-21) — 오래 쉬어 시스템이 프로세스는 남긴 채 창만 다시 세우면 기동 화면이 뜨는데,
      * 그때 남은 기억으로 내 정보에서 열렸다(에뮬레이터 「활동 보관 안 함」으로 재현). 두 플랫폼의 창 자리가 모두 부른다.
@@ -55,8 +66,11 @@ class HomePagesContractTest {
     @Test
     fun aNewWindowOpensOnThePlayPage() {
         HomePageMemory.page = HomePage.MyInfo
+        HomePageMemory.scrolls.values.forEach { it.dispatchRawDelta(100f) }
+        assertEquals("앞이 성립하지 않는다 — 스크롤이 움직이지 않았다.", listOf(100, 100, 100), HomePageMemory.scrolls.values.map { it.value })
         HomePageMemory.startNewWindow()
         assertEquals(HomePage.Play, HomePageMemory.page)
+        assertEquals("새 창인데 보던 스크롤이 남았다.", listOf(0, 0, 0), HomePageMemory.scrolls.values.map { it.value })
         listOf("MainActivity.kt", "ios/MainViewController.kt").forEach { path ->
             assertTrue("$path 가 새 창에서 홈을 대국으로 돌리지 않는다.", codeOf(RepoPaths.appAndroid(path)).contains("HomePageMemory.startNewWindow()"))
         }
@@ -83,7 +97,7 @@ class HomePagesContractTest {
     @Test
     fun myInfoIsAPageNotADestination() {
         assertFalse("셸에 「내 정보」 목적지가 되살아났다(#280).", shell.contains("ScreenDestination.MyPage"))
-        assertTrue("셸이 홈에 내 정보 페이지를 넘기지 않는다.", shell.contains("myInfoPage = { MyPageScreen() }"))
+        assertTrue("셸이 홈에 내 정보 페이지를 넘기지 않는다.", shell.contains("myInfoPage = { scroll -> MyPageScreen(scroll) }"))
     }
 
     /** 대국 페이지의 첫 카드는 「일반 대국」(옛 「캐릭터 대국」, #286)이다 — 「서 있는 답」(#239), 2026-10-23 사용자가 시안에서 다시 확인했다. */

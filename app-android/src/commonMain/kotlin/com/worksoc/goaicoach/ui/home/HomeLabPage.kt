@@ -1,6 +1,7 @@
 package com.worksoc.goaicoach.ui.home
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
@@ -67,7 +67,7 @@ import kotlin.random.Random
  * ⚠️ 아직 없는 실험은 눌리지 않는다 — 누를 것처럼 보이는 모양(타일 · 단추)으로 두지 않는다(학습 허브의 U-16과 같은 결). 스토어 글에는 적지 않는다(함정 51).
  */
 @Composable
-internal fun HomeLabPage(dailyFortune: DailyFortuneState, modifier: Modifier = Modifier) {
+internal fun HomeLabPage(dailyFortune: DailyFortuneState, scrollState: ScrollState, modifier: Modifier = Modifier) {
     val strings = LocalUiStrings.current
     val language = strings.language
     // 가로 여백은 줄마다 준다 — 명언록의 넘기기만은 화면 끝까지 닿아야 양옆 카드가 잘리지 않고 보인다(#281).
@@ -75,7 +75,7 @@ internal fun HomeLabPage(dailyFortune: DailyFortuneState, modifier: Modifier = M
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(vertical = AppSpacing.Space16),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.Space12),
     ) {
