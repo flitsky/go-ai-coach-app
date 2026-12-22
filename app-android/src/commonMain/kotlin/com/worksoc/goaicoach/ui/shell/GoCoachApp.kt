@@ -952,7 +952,8 @@ private fun GoCoachScreen(
                 },
                 onSettingsClick = { currentDestination = ScreenDestination.Settings },
                 onGameHistoryClick = { currentDestination = ScreenDestination.GameHistory },
-                onBoardScanClick = { currentDestination = ScreenDestination.BoardScan },
+                // 사진에서 시작하는 판은 지금 좌석을 물려받는다(`snapshotStartingFrom`) — 끝난 승급 대국의 좌석이 남아 있으면 먼저 되돌린다(#312).
+                onBoardScanClick = { leaveRankMeasureGame(playerSetup, rankMeasureUiState, preferencesStore, controllers.settingsController); currentDestination = ScreenDestination.BoardScan },
                 onGameRecordsClick = { currentDestination = ScreenDestination.GameRecords },
                 onClassicLifeAndDeathClick = { StudyEntry.requestClassicLifeAndDeath(); currentDestination = ScreenDestination.Study },
                 onBasicsClick = { StudyEntry.requestBasics(); currentDestination = ScreenDestination.Study },

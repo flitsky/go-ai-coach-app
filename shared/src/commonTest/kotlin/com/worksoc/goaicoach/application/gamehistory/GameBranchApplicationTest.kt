@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.application.gamehistory
 
+import com.worksoc.goaicoach.application.rankmeasure.rankMeasurePlayerSetup
 import com.worksoc.goaicoach.match.PlayerSetup
 import com.worksoc.goaicoach.match.SeatController
 import com.worksoc.goaicoach.match.SidePlayerSetup
@@ -10,6 +11,7 @@ import com.worksoc.goaicoach.shared.domain.GameState
 import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.domain.Ruleset
 import com.worksoc.goaicoach.shared.domain.StoneColor
+import com.worksoc.goaicoach.shared.policy.KgsRank
 import com.worksoc.goaicoach.shared.policy.PlayLevelGroup
 import com.worksoc.goaicoach.shared.policy.PlayLevelSetting
 import com.worksoc.goaicoach.shared.scoring.ScoreSnapshot
@@ -141,9 +143,24 @@ class GameBranchApplicationTest {
             listOf(play(2, 2, StoneColor.Black), Move.Pass(StoneColor.White), Move.Pass(StoneColor.Black)),
         )
 
-        assertFalse(canStartBranchedGameAt(resigned.stateAt(resigned.lastMoveNumber)))
-        assertFalse(canStartBranchedGameAt(passed.stateAt(passed.lastMoveNumber)))
-        assertTrue(canStartBranchedGameAt(resigned.stateAt(3)))
+        assertEquals(BranchedGameBlock.FinishedPosition, branchedGameBlockAt(resigned.stateAt(resigned.lastMoveNumber), aiWhiteSetup))
+        assertEquals(BranchedGameBlock.FinishedPosition, branchedGameBlockAt(passed.stateAt(passed.lastMoveNumber), aiWhiteSetup))
+        assertNull(branchedGameBlockAt(resigned.stateAt(3), aiWhiteSetup))
+    }
+
+    /**
+     * ⚠️ **승급 대국의 기록에서는 어느 수순에서도 시작할 수 없다**(백로그 #312) — 새 판이 승급 좌석을 물려받아 승급에 세어진다.
+     * 2026-12-22에 재현했다: 진 10급 판의 중간에서 시작해 20.5집 이긴 기록이 1급 승급을 제안했다.
+     */
+    @Test
+    fun aRankMeasureGameCannotBeBranchedFromAnyMove() {
+        val rankMeasureSetup = rankMeasurePlayerSetup(StoneColor.Black, KgsRank.kyu(10))
+        val timeline = timelineOf(threeMoves)
+
+        (0..timeline.lastMoveNumber).forEach { moveNumber ->
+            assertEquals(BranchedGameBlock.RankMeasureGame, branchedGameBlockAt(timeline.stateAt(moveNumber), rankMeasureSetup))
+            assertNull(branchedGameBlockAt(timeline.stateAt(moveNumber), aiWhiteSetup))
+        }
     }
 
     /** 시작 국면(0수)은 막지 않는다 — 그 판의 설정 그대로 처음부터 다시 두는 것도 뜻이 있다. */
@@ -151,7 +168,7 @@ class GameBranchApplicationTest {
     fun theStartPositionCanBeBranched() {
         val branched = branchAt(0)
 
-        assertTrue(canStartBranchedGameAt(branched.gameState))
+        assertNull(branchedGameBlockAt(branched.gameState, branched.playerSetup))
         assertTrue(branched.gameState.moves.isEmpty())
     }
 

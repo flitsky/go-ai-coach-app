@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.ui.l10n
 
+import com.worksoc.goaicoach.application.gamehistory.BranchedGameBlock
 import com.worksoc.goaicoach.application.gamehistory.ScoreSwingMaxCount
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -167,17 +168,26 @@ private val BranchFromStartLabels: Map<UiLanguage, String> = mapOf(
 )
 
 /**
- * 끝난 국면이라 갈라질 수 없을 때 버튼 아래 붙는 사유.
+ * 새 대국을 시작할 수 없을 때 버튼 아래 붙는 사유 — 이유([BranchedGameBlock])마다 한 줄. 승급 대국의 기록이면 어느 수순에서도
+ * 풀리지 않으므로 「한 수 전으로 돌아가라」고 말하지 않는다(#312).
  *
  * ⚠️ **비활성만으로는 이유가 안 보인다**(함정 42) — 다시보기는 **마지막 수에서 열리므로**(#156)
  * 기권·종국으로 끝난 판에서는 들어오자마자 눌리지 않는 버튼을 보게 된다. "왜"가 없으면 고장이다.
  * 기조대로 *"기다리면 된다"* 고 말하지 않는다 — 한 수 전으로 돌아가면 **지금** 풀린다.
  */
-private val BranchBlockedReasons: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "이미 끝난 국면입니다. 한 수 전으로 돌아가면 그 자리에서 새 대국을 시작할 수 있습니다.",
-    UiLanguage.English to "This position is already finished. Step back one move to branch from there.",
-    UiLanguage.Japanese to "すでに終局した局面です。一手戻ればそこから新規対局を始められます。",
-    UiLanguage.ChineseSimplified to "该局面已经结束。回退一手即可从那里开始新对局。",
+private val BranchBlockedReasons: Map<BranchedGameBlock, Map<UiLanguage, String>> = mapOf(
+    BranchedGameBlock.FinishedPosition to mapOf(
+        UiLanguage.Korean to "이미 끝난 국면입니다. 한 수 전으로 돌아가면 그 자리에서 새 대국을 시작할 수 있습니다.",
+        UiLanguage.English to "This position is already finished. Step back one move to branch from there.",
+        UiLanguage.Japanese to "すでに終局した局面です。一手戻ればそこから新規対局を始められます。",
+        UiLanguage.ChineseSimplified to "该局面已经结束。回退一手即可从那里开始新对局。",
+    ),
+    BranchedGameBlock.RankMeasureGame to mapOf(
+        UiLanguage.Korean to "승급 대국 기록에서는 새 대국을 시작할 수 없습니다.",
+        UiLanguage.English to "You can't start a new game from a Rank Match record.",
+        UiLanguage.Japanese to "昇級対局の記録からは新規対局を始められません。",
+        UiLanguage.ChineseSimplified to "无法从升级对局的记录开始新对局。",
+    ),
 )
 
 /**
@@ -286,8 +296,8 @@ internal fun gameReplayBranchLabelFor(language: UiLanguage, moveNumber: Int): St
         BranchLabels.getValue(language)(moveNumber)
     }
 
-internal fun gameReplayBranchBlockedFor(language: UiLanguage): String =
-    BranchBlockedReasons.getValue(language)
+internal fun gameReplayBranchBlockedFor(language: UiLanguage, block: BranchedGameBlock): String =
+    BranchBlockedReasons.getValue(block).getValue(language)
 
 internal fun gameReplayBranchOverwriteMessageFor(language: UiLanguage, moveNumber: Int): String =
     BranchOverwriteMessages.getValue(language)(moveNumber)

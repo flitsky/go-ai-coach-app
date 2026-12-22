@@ -41,12 +41,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.worksoc.goaicoach.application.gamehistory.BranchedGameBlock
 import com.worksoc.goaicoach.application.gamehistory.GameHistoryEntry
 import com.worksoc.goaicoach.application.gamehistory.GameReplayData
 import com.worksoc.goaicoach.application.gamehistory.ScoreSwingHighlight
+import com.worksoc.goaicoach.application.gamehistory.branchedGameBlockAt
 import com.worksoc.goaicoach.application.gamehistory.buildGameReplayTimeline
 import com.worksoc.goaicoach.application.gamehistory.canMeasureScoreSwings
-import com.worksoc.goaicoach.application.gamehistory.canStartBranchedGameAt
 import com.worksoc.goaicoach.application.gamehistory.deriveReplayMoveEvaluations
 import com.worksoc.goaicoach.application.gamehistory.deriveScoreSwingHighlights
 import com.worksoc.goaicoach.presentation.KaTrainUxOptions
@@ -298,7 +299,7 @@ internal fun GameReplayScreen(
         // 「다음 수」 옆에서 잘못 눌린다.
         onBranchFromHere?.takeIf { !isScoreExpanded }?.let { startBranch ->
             ReplayBranchSection(
-                state = state,
+                block = branchedGameBlockAt(state, entry.playerSetup),
                 moveNumber = moveNumber,
                 language = strings.language,
                 onStartBranch = { startBranch(state) },
@@ -310,19 +311,18 @@ internal fun GameReplayScreen(
 /**
  * 「현 지점부터 커스텀 새 대국하기」(백로그 #172).
  *
- * ⚠️ **끝난 국면에서는 비활성이고, 그 사유를 글로 적는다**(함정 42) — 다시보기는 마지막 수에서
+ * ⚠️ **끝난 국면과 승급 대국의 기록(#312)에서는 비활성이고, 그 사유를 글로 적는다**(함정 42) — 다시보기는 마지막 수에서
  * 열리므로(#156) 기권·종국으로 끝난 판에서는 **들어오자마자** 눌리지 않는 버튼을 만난다.
- * 판정은 `canStartBranchedGameAt`(shared) 하나가 갖는다 — 화면이 자기 조건을 따로 쓰면
+ * 판정은 `branchedGameBlockAt`(shared) 하나가 갖는다 — 화면이 자기 조건을 따로 쓰면
  * 스냅샷을 짓는 쪽과 어긋난다.
  */
 @Composable
 private fun ReplayBranchSection(
-    state: GameState,
+    block: BranchedGameBlock?,
     moveNumber: Int,
     language: UiLanguage,
     onStartBranch: () -> Unit,
 ) {
-    val canBranch = canStartBranchedGameAt(state)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -331,7 +331,7 @@ private fun ReplayBranchSection(
     ) {
         Button(
             onClick = onStartBranch,
-            enabled = canBranch,
+            enabled = block == null,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
@@ -340,9 +340,9 @@ private fun ReplayBranchSection(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (!canBranch) {
+        if (block != null) {
             Text(
-                text = gameReplayBranchBlockedFor(language),
+                text = gameReplayBranchBlockedFor(language, block),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary,
             )

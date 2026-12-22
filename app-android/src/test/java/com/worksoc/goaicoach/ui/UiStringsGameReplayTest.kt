@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.ui
 
+import com.worksoc.goaicoach.application.gamehistory.BranchedGameBlock
 import com.worksoc.goaicoach.application.gamehistory.ScoreSwingMaxCount
 import com.worksoc.goaicoach.ui.l10n.UiLanguage
 import com.worksoc.goaicoach.ui.l10n.gameHistoryNoteDialogTitleFor
@@ -61,7 +62,8 @@ class UiStringsGameReplayTest {
                 "수순 표시 체크박스 라벨" to gameReplayShowMoveNumbersLabelFor(language),
                 "분기 버튼(17수)" to gameReplayBranchLabelFor(language, 17),
                 "분기 버튼(시작 국면)" to gameReplayBranchLabelFor(language, 0),
-                "분기 불가 사유" to gameReplayBranchBlockedFor(language),
+                "분기 불가 사유(끝난 국면)" to gameReplayBranchBlockedFor(language, BranchedGameBlock.FinishedPosition),
+                "분기 불가 사유(승급 대국)" to gameReplayBranchBlockedFor(language, BranchedGameBlock.RankMeasureGame),
                 "분기 덮어쓰기 경고" to gameReplayBranchOverwriteMessageFor(language, 17),
                 "참고 기보 라벨" to gameHistoryReferenceLabelFor(language),
                 "한줄평 안내문" to gameHistoryNotePlaceholderFor(language),
