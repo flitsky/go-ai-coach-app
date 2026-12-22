@@ -50,20 +50,14 @@ internal class PaidFeatureGate {
     /** 화면이 서기 전에는 `null`이다 — 그동안 온 요청은 받지 않는다(확인할 수 없으면 열지 않는다). */
     private var inputs: Inputs? = null
 
-    // 「매 수마다 보려면 메뉴에서」 안내는 **대국 한 판에 한 번**만 붙고, 수순이 0이 되면 다시 붙는다.
-    private var hintGame: Pair<Long, Boolean>? = null
-    private var isEveryMoveHintShown = false
+    // 「매 수마다 보려면 메뉴에서」 안내는 **대국 한 판에 한 번**만 붙는다 — 이미 알린 판의 대국 세대.
+    private var hintedGeneration: Long? = null
 
     var isUpsellVisible by mutableStateOf(false)
         private set
 
     fun update(next: Inputs) {
         inputs = next
-        val game = next.matchGeneration to (next.moveCount == 0)
-        if (game != hintGame) {
-            hintGame = game
-            isEveryMoveHintShown = false
-        }
     }
 
     fun dismissUpsell() {
@@ -127,8 +121,8 @@ internal class PaidFeatureGate {
 
     /** 잔량과 안내를 **한 토스트로 합친다** — 따로 띄우면 안드로이드가 줄을 세워 첫 사용 때 연달아 두 번 뜬다(2026-08-29 실기 확인). */
     private fun Inputs.noticeWithHint(spent: String?) {
-        val hint = strings.everyMoveHint.takeIf { !isEveryMoveHintShown }
-        isEveryMoveHintShown = true
+        val hint = strings.everyMoveHint.takeIf { hintedGeneration != matchGeneration }
+        hintedGeneration = matchGeneration
         val text = listOfNotNull(spent, hint).joinToString("\n")
         if (text.isNotEmpty()) showNotice(text, hint != null)
     }
@@ -142,6 +136,12 @@ internal class PaidFeatureGate {
         }
         return actionButtons.firstOrNull { it.role == role }?.let { PaidFeatureButton(enabled = it.enabled, isOn = it.isFilled) }
     }
+}
+
+/** 지금의 권한을 답으로 굳힌 사본 — 나중에 물어도 같은 답을 한다. */
+internal fun PremiumUiState.withAccessAsDrawn(): PremiumUiState {
+    val drawn = FeatureId.entries.associateWith(resolve)
+    return copy(resolve = drawn::getValue)
 }
 
 /** 이 순간 사용자가 [featureId]에 대해 가진 것 — 문([PaidFeatureGate])과 단추의 잠금 테두리·표시 거르기가 **같은 값**을 본다. */
@@ -175,7 +175,9 @@ internal fun rememberPaidFeatureGate(): PaidFeatureGate = remember { PaidFeature
  */
 @Composable
 internal fun PaidFeatureGateHost(gate: PaidFeatureGate, screenState: GameScreenState, matchGeneration: Long) {
-    val premium = LocalPremiumUiState.current
+    // ⚠️ 권한은 **그릴 때의 답**으로 굳혀 넘긴다 — `resolve`는 부를 때마다 시계를 본다. 광고 1시간이 내 차례 도중에 끝나면 단추는 열린
+    // 모습 그대로인데(다시 그려질 계기가 없다), 누르는 순간 다시 물으면 그 단추가 무료 횟수나 1회권을 먹는다.
+    val premium = LocalPremiumUiState.current.withAccessAsDrawn()
     val consumables = LocalConsumableUiState.current
     val strings = LocalUiStrings.current
     val notice = LocalAppPlatform.current.notice

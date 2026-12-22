@@ -27,6 +27,7 @@ import com.worksoc.goaicoach.ui.l10n.freeAnalysisUsedToastFor
 import com.worksoc.goaicoach.ui.monetization.ConsumableUiState
 import com.worksoc.goaicoach.ui.monetization.PaidFeatureGate
 import com.worksoc.goaicoach.ui.monetization.PremiumUiState
+import com.worksoc.goaicoach.ui.monetization.withAccessAsDrawn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -217,11 +218,37 @@ class PaidFeatureGateTest {
         listOf(FeatureId.Eval, FeatureId.TopMoves, FeatureId.Undo).forEach { assertEquals(MatchFreeUses.PerMatch, game.freeUsesLeft(it)) }
         assertEquals(listOf(strings.everyMoveHint), game.notices)
 
+        // 빈 판에서 이미 알렸으면 첫 수를 둔 뒤에 또 알리지 않는다 — 한 판의 경계는 수순이 아니라 대국 세대다.
+        game.moveCount = 0
         game.matchGeneration++
+        game.send(GameUiEvent.ToggleTopMoves) // 끈다
+        game.send(GameUiEvent.ToggleTopMoves)
+        assertEquals(listOf(strings.everyMoveHint, strings.everyMoveHint), game.notices)
         game.send(GameUiEvent.ToggleTopMoves) // 끈다
         game.moveCount++
         game.send(GameUiEvent.ToggleTopMoves)
-        assertEquals(listOf(strings.everyMoveHint, strings.everyMoveHint), game.notices)
+        assertEquals("같은 판에서 안내가 또 붙었다.", 2, game.notices.size)
+    }
+
+    /**
+     * 광고 1시간이 내 차례 도중에 끝나도, **열린 모습으로 그려진 단추**는 무료 횟수를 먹지 않는다 — 문은 그릴 때의 권한으로 정한다.
+     * 셸이 이 문을 dispatch에 꽂고 권한 provider 안에 두는지도 함께 본다(값을 채우는 자리가 틀리면 전부 잠기거나 전부 열린다).
+     */
+    @Test
+    fun theGateJudgesByTheAccessTheButtonsWereDrawnWith() {
+        var access: FeatureAccess = FeatureAccess.Allowed(AllowedVia.AdGrant)
+        val drawn = PremiumUiState(resolve = { access }).withAccessAsDrawn()
+        access = FeatureAccess.Locked(setOf(UnlockOption.AdGrant))
+        assertEquals(FeatureAccess.Allowed(AllowedVia.AdGrant), drawn.resolve(FeatureId.Eval))
+
+        val gate = RepoPaths.uiFile("PaidFeatureGate.kt").readContractSource()
+        assertTrue("문이 누르는 순간의 권한을 다시 묻는다.", gate.contains("LocalPremiumUiState.current.withAccessAsDrawn()"))
+        val shell = RepoPaths.goCoachApp.readContractSource()
+        assertTrue("dispatch가 유료 기능의 문을 지나지 않는다(#313).", shell.contains("runPaidFeature = paidFeatureGate::run"))
+        assertTrue(
+            "문이 1회권 provider 밖에 있다 — 기본값(전부 잠김)을 읽는다.",
+            shell.substringAfter("LocalConsumableUiState provides consumableUiState", "").contains("PaidFeatureGateHost(paidFeatureGate"),
+        )
     }
 
     /** 화면이 서기 전(값을 아직 모름)에 온 요청은 받지 않는다 — 확인할 수 없으면 열지 않는다. */
