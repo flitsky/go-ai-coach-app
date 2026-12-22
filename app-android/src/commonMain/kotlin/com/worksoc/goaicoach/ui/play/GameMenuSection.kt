@@ -287,8 +287,7 @@ internal fun ExpandedGameMenuSection(
             onOptionsChange = { nextOptions -> onEvent(GameUiEvent.ChangeUxOptions(nextOptions)) },
             isTopMovesEveryMove = screenState.actionButtons
                 .firstOrNull { it.role == GameActionButtonRole.TopMoves }?.isFilled == true,
-            // 추천 수는 uxOptions가 아니라 세션 설정에 있어 전용 이벤트로 뒤집는다.
-            onTopMovesEveryMoveChange = { onEvent(GameUiEvent.ToggleTopMoves) },
+            onEveryMoveDisplayChange = { display, enabled -> onEvent(GameUiEvent.ChangeEveryMoveDisplay(display, enabled)) },
         )
 
         SearchTimeSettingsPanel(

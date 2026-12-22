@@ -97,7 +97,7 @@ sealed class ScoreEstimateCompletionPlan {
     /**
      * 엔진이 바빠 형세 추정이 포기했다(refactor backlog #15) — 요청 때 엔진이 바빴던 것과 **같은 문구만** 보인다
      * ([ScoreEstimateBusyMessage]). 실패([ApplyFailure])처럼 지난 형세를 지우지 않는다. 다시 누르면 된다 — 1회권은
-     * 그 수 안에서 이미 치렀으므로 다시 누르는 것은 무료다(`GamePlaySection.featureGated`의 `isPaidForMove`).
+     * 그 수 안에서 이미 치렀으므로 다시 누르는 것은 무료다(`decidePaidFeatureUse`의 `ShowAgain`).
      */
     data class ShowBusyMessage(val message: String) : ScoreEstimateCompletionPlan()
 }

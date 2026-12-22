@@ -211,7 +211,7 @@ internal fun SettingsScreen(
                 onOptionsChange = { next -> onEvent(GameUiEvent.ChangeUxOptions(next)) },
                 isTopMovesEveryMove = screenState.actionButtons
                     .firstOrNull { it.role == GameActionButtonRole.TopMoves }?.isFilled == true,
-                onTopMovesEveryMoveChange = { onEvent(GameUiEvent.ToggleTopMoves) },
+                onEveryMoveDisplayChange = { display, enabled -> onEvent(GameUiEvent.ChangeEveryMoveDisplay(display, enabled)) },
                 settingsSectionHeader = { section -> SettingsSectionTitle(settingsGameSectionFor(strings.language, section)) },
                 afterAiCoach = {
                     // 엔진이 바빠도 열어 둔다 — 다음 엔진 호출부터 적용되므로 진행 중 탐색을 흔들지 않는다.

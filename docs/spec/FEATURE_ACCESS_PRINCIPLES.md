@@ -37,7 +37,7 @@
 | --- | --- | --- | --- |
 | 기능 구현 최상위 집합 레이어 | 엔진 코어~미들웨어까지 고도화된 기능을 일관되게 노출 | `application/*`(topmoves, movereview, score 등), `shared`/`engine-android` | 3계층(엔진 서비스) + 5계층(App Service 오케스트레이션) |
 | 기능 활성화 관리 도메인 | 기능별 무료/프리미엄 여부, 활성화 소스(광고/구매/클레임) 판정 | 상태: `application/premium/state/PremiumState.kt`(`claimedFeatures: Set<FeatureId>`). 판정: `application/premium/state/FeatureAccessPolicy.kt` | 상태·판정 둘 다 6계층(세션/연속성) — 판정 함수가 6계층 `PremiumState`를 파라미터로 받으므로 5계층일 수 없다(5계층은 6계층을 몰라야 함). "무엇을 갖고 있는가"와 "그래서 이 기능을 쓸 수 있는가"를 같은 계층 안에서 별도 타입으로 분리한 것이 이번에 명문화된 부분 |
-| 프레젠테이션 레이어 | UX로 노출, 유저 상태에 따라 업셀/광고/구매/클레임 플로우 전개 | `ui/play/GamePlaySection.kt`, `ui/setup/KaTrainUxPanels.kt`, `ui/monetization/PremiumUiState.kt`, `ui/PremiumUpsellDialog` | 7계층. `GamePlaySection.kt`의 `featureGated(access, action)`·`KaTrainUxPanels.kt`의 `moveReviewAllowed`가 `FeatureAccessPolicy`의 판정 결과만 소비 — 더 이상 `isActive`/클레임 여부를 직접 조합하지 않는다 |
+| 프레젠테이션 레이어 | UX로 노출, 유저 상태에 따라 업셀/광고/구매/클레임 플로우 전개 | `ui/play/GamePlaySection.kt`, `ui/setup/KaTrainUxPanels.kt`, `ui/monetization/PremiumUiState.kt`, `ui/PremiumUpsellDialog` | 7계층. **대국의 유료 기능은 문 하나를 지난다**(#313, 2026-12-22) — 화면은 이벤트만 보내고, `presentation/GameUiEvent.kt`의 `runPaidFeature` → `ui/monetization/PaidFeatureGate.kt`가 6계층의 판정(`application/premium/state/PaidFeatureUse.kt`)대로 차감·알림·구매 안내를 한다. 판에 보일 값도 `PaidDisplays`로 걸러 화면 상태에 싣는다. 화면에 남은 것은 잠금 테두리와 잔량 표기뿐이다. 다시보기와 사진 분석은 자기 화면이 확인한다 |
 
 "단일 플래그(`isUndoClaimed`) → 기능별 원장(`claimedFeatures: Set<FeatureId>`)"으로 넓히고, 그 원장을 읽어 기능별로 판정하는 함수(`FeatureAccessPolicy`)를 프레젠테이션 3곳(`GamePlaySection.kt` 2곳, `KaTrainUxPanels.kt` 1곳)에서 걷어내 6계층 하나로 모았습니다. 무르기가 그 첫 실사용 사례이고, 다음에 어떤 기능이든 같은 방식(클레임/광고/구매)으로 정책이 바뀌면 고칠 곳이 `FeatureAccessPolicy`의 분기 하나로 좁혀지는 것이 이 설계의 목적입니다.
 
@@ -195,7 +195,7 @@
 | 한 번의 범위 | 1회권과 같다 — 한 수(그 수 안에서 껐다 켜는 것은 무료). 무르기는 **누를 때마다 한 번**이다(내 수 하나를 되돌린다). 무를 수가 없는 순간에는 버튼이 꺼져 있어 헛되이 닳지 않는다(`canUndoLastTurn`) |
 
 ⚠️ 이것은 8.2에서 폐기한 「매판 3회」 **캐릭터 보유 특전**의 부활이 아니다 — 캐릭터를 가졌느냐와 무관하게 **누구에게나** 주고, 파는 것과 얽히지 않는다.
-판정은 `MatchFreeUses`(몇 번 썼나) · `isFreeUseMatch`(주는 판인가)가 하고, 순서는 대국 화면의 관문(`featureGated`, 무르기는 그 옆의 `undoGated`)이 지킨다.
+판정은 `MatchFreeUses`(몇 번 썼나) · `isFreeUseMatch`(주는 판인가)가 하고, 순서는 `decidePaidFeatureUse`(6계층, `PaidFeatureUse.kt`)가 지킨다.
 저장하지 않는다 — 앱을 껐다 켜 이어 둔 판은 다시 3회를 받는다(8.8 — 단속하지 않는다).
 
 **ⓒ도 ⓑ와 같은 두 축으로 연다**(2026-10-05 사용자, 백로그 #218) — 구독만의 것이 아니다:

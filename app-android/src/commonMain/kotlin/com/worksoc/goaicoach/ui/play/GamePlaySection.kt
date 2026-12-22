@@ -56,10 +56,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.worksoc.goaicoach.application.consumable.ConsumableCatalog
-import com.worksoc.goaicoach.application.consumable.ConsumableSpendDecision
 import com.worksoc.goaicoach.application.guide.GuideTarget
 import com.worksoc.goaicoach.application.movereview.MoveReviewTone
-import com.worksoc.goaicoach.application.premium.state.FeatureAccess
 import com.worksoc.goaicoach.application.premium.state.FeatureId
 import com.worksoc.goaicoach.application.safety.EngineStuckWaitAction
 import com.worksoc.goaicoach.application.safety.EngineTurnWatchdogAttempt
@@ -71,7 +69,6 @@ import com.worksoc.goaicoach.application.safety.isEngineTurnWatchdogTriggered
 import com.worksoc.goaicoach.application.session.GameSessionTurnTimeState
 import com.worksoc.goaicoach.application.time.currentEpochMillis
 import com.worksoc.goaicoach.match.SeatController
-import com.worksoc.goaicoach.match.isRankMeasure
 import com.worksoc.goaicoach.platform.NoticeHandle
 import com.worksoc.goaicoach.presentation.GameActionButtonRole
 import com.worksoc.goaicoach.presentation.GameScreenState
@@ -96,12 +93,11 @@ import com.worksoc.goaicoach.ui.l10n.LocalUiStrings
 import com.worksoc.goaicoach.ui.l10n.boardSizeToggleLabelFor
 import com.worksoc.goaicoach.ui.l10n.confirmPlayToggledToastFor
 import com.worksoc.goaicoach.ui.l10n.freeAnalysisMarkFor
-import com.worksoc.goaicoach.ui.l10n.freeAnalysisUsedToastFor
 import com.worksoc.goaicoach.ui.l10n.rematchActionFor
 import com.worksoc.goaicoach.ui.l10n.reviewGameActionFor
 import com.worksoc.goaicoach.ui.monetization.LocalConsumableUiState
 import com.worksoc.goaicoach.ui.monetization.LocalPremiumUiState
-import com.worksoc.goaicoach.ui.monetization.PremiumUpsellDialogHost
+import com.worksoc.goaicoach.ui.monetization.paidFeatureStatusOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -157,16 +153,6 @@ internal fun GamePlaySection(
             )
         }
     }
-
-    // 보드에 무엇을 그릴 권한이 있는지는 여기서 정해 GoBoard에는 데이터만 넘긴다 — 보드가 스스로
-    // premium.isActive를 보면 1회권으로 켠 표시가 걸러진다(티켓만 차감되고 아무것도 안 보이던
-    // 버그, 2026-08-29 실기 확인). 세 경로가 모두 허용이다: 프리미엄 / 1회권 / 대국 종료.
-    val boardPremium = LocalPremiumUiState.current
-    val boardConsumables = LocalConsumableUiState.current
-    fun mayShow(featureId: FeatureId): Boolean =
-        boardPremium.resolve(featureId) is FeatureAccess.Allowed ||
-            boardConsumables.isOneShotActive(featureId) ||
-            screenState.isGameEnded
 
     val isBoardMaxSize = screenState.uxOptions.isBoardMaxSize
     val onToggleBoardSize = {
@@ -359,16 +345,10 @@ internal fun GamePlaySection(
     val board: @Composable (Modifier) -> Unit = { boardModifier ->
         GoBoard(
             gameState = screenState.gameState,
-            candidateMoves = screenState.analysis.candidateMoves
-                .takeIf { mayShow(FeatureId.TopMoves) }
-                .orEmpty(),
+            // 셋 다 보일 자격이 있는 것만 담겨 온다(`PaidDisplays`, 백로그 #313) — 여기서 권한을 다시 묻지 않는다.
+            candidateMoves = screenState.analysis.candidateMoves,
             moveReviews = screenState.analysis.moveReviews,
-            // 대국 종료 시엔 프리미엄 여부와 무관하게 최종 형세를 보여준다 — 이 값 자체는
-            // '형세보기' 버튼의 켜짐 표시(GameScreenState.kt의 isFilled)와는 무관하다.
-            ownershipEstimate = screenState.score.estimate?.ownership
-                // 승급 대국에서는 대국 중 영역 표시가 꺼진다(백로그 #219) — 「매 수 형세」를 켜 둔 사람에게도. 끝난 판에는 보인다.
-                ?.takeIf { (screenState.uxOptions.showOwnershipOverlay && !screenState.playerSetup.isRankMeasure()) || screenState.isGameEnded }
-                ?.takeIf { mayShow(FeatureId.Eval) },
+            ownershipEstimate = screenState.score.ownership,
             uxOptions = screenState.uxOptions,
             inputEnabled = !screenState.isGameEnded &&
                 screenState.matchSeats.current.canAcceptBoardInput,
@@ -391,9 +371,8 @@ internal fun GamePlaySection(
         )
     }
 
-    // 범례는 보드에 실제로 착수 품질 색이 그려지는 조건(GoBoard.kt의 showMoveReview + 프리미엄
-    // 게이팅)과 정확히 일치시킨다 — 추천수/형세 활성 여부와는 무관하다.
-    val showMoveQualityLegend = screenState.uxOptions.showMoveReview && LocalPremiumUiState.current.isActive
+    // 범례는 판에 실제로 착수 품질 색이 그려지는 때와 맞춘다 — 추천 수·형세가 켜졌는지와는 무관하다.
+    val showMoveQualityLegend = screenState.analysis.showsMoveReview
 
     when (layout) {
         GameScreenLayout.Phone -> {
@@ -402,7 +381,7 @@ internal fun GamePlaySection(
                     snapshots = screenState.score.snapshots,
                     capturedByBlack = screenState.gameState.capturedBy(StoneColor.Black),
                     capturedByWhite = screenState.gameState.capturedBy(StoneColor.White),
-                    whiteWinRate = screenState.score.estimate?.whiteWinRate,
+                    whiteWinRate = screenState.score.whiteWinRate,
                     isExpanded = screenState.score.isGraphExpanded,
                     onExpandedChange = onScoreGraphExpandedChange,
                     modifier = Modifier.fillMaxWidth()
@@ -561,7 +540,7 @@ private fun WidePlayArrangement(
                 WideScoreSummary(
                     moveCountText = "${strings.moveCountPrefix} ${screenState.gameState.moves.size}${strings.moveCountSuffix}",
                     snapshots = screenState.score.snapshots,
-                    whiteWinRate = screenState.score.estimate?.whiteWinRate,
+                    whiteWinRate = screenState.score.whiteWinRate,
                     isGraphExpanded = screenState.score.isGraphExpanded,
                     onGraphExpandedChange = onScoreGraphExpandedChange,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -609,7 +588,7 @@ private fun WidePlayArrangement(
                     snapshots = screenState.score.snapshots,
                     capturedByBlack = screenState.gameState.capturedBy(StoneColor.Black),
                     capturedByWhite = screenState.gameState.capturedBy(StoneColor.White),
-                    whiteWinRate = screenState.score.estimate?.whiteWinRate,
+                    whiteWinRate = screenState.score.whiteWinRate,
                     isExpanded = true,
                     onExpandedChange = onScoreGraphExpandedChange,
                     modifier = Modifier
@@ -707,7 +686,7 @@ private fun WideColumnsArrangement(
                     WideScoreSummary(
                         moveCountText = "${strings.moveCountPrefix} ${screenState.gameState.moves.size}${strings.moveCountSuffix}",
                         snapshots = screenState.score.snapshots,
-                        whiteWinRate = screenState.score.estimate?.whiteWinRate,
+                        whiteWinRate = screenState.score.whiteWinRate,
                         isGraphExpanded = screenState.score.isGraphExpanded,
                         onGraphExpandedChange = onScoreGraphExpandedChange,
                         modifier = Modifier.weight(1f),
@@ -765,7 +744,7 @@ private fun WideColumnsArrangement(
                             snapshots = screenState.score.snapshots,
                             capturedByBlack = screenState.gameState.capturedBy(StoneColor.Black),
                             capturedByWhite = screenState.gameState.capturedBy(StoneColor.White),
-                            whiteWinRate = screenState.score.estimate?.whiteWinRate,
+                            whiteWinRate = screenState.score.whiteWinRate,
                             isExpanded = true,
                             onExpandedChange = onScoreGraphExpandedChange,
                             modifier = Modifier
@@ -948,10 +927,10 @@ private fun MoveQualityLegend() {
 }
 
 /**
- * 대국 조작 버튼 **다섯 칸**. 게이팅(1회권·광고·프리미엄)·팝업은 [GameActionButtonHost]가 들고,
+ * 대국 조작 버튼 **다섯 칸**. 잠금 테두리·잔량 표기·기권 확인은 [GameActionButtonHost]가 들고(유료 확인은 화면 밖의 `PaidFeatureGate`),
  * **어디에 놓을지는 배치가 정한다** — 폰·위아래 배치는 두 줄로, 좌우 기둥(L1)은 판 양옆 기둥으로.
  *
- * ⚠️ 칸을 두 벌로 적지 말 것. 잠금 테두리·잔량 표기·1회권 차감이 버튼마다 붙어 있어서, 배치마다
+ * ⚠️ 칸을 두 벌로 적지 말 것. 잠금 테두리·잔량 표기가 버튼마다 붙어 있어서, 배치마다
  * 다시 적으면 한쪽만 고쳐지는 사고가 난다(#44·#66이 그 자리다).
  */
 internal class GameActionSlots internal constructor(
@@ -972,145 +951,13 @@ private fun GameActionButtonHost(
 ) {
     val strings = LocalUiStrings.current
     val premium = LocalPremiumUiState.current
-    val platform = LocalAppPlatform.current
     var showResignConfirm by remember { mutableStateOf(false) }
-    var showPremiumUpsellDialog by remember { mutableStateOf(false) }
     val consumables = LocalConsumableUiState.current
     val moveCount = screenState.gameState.moves.size
 
-    // 이 탭이 표를 쓰지 않는가 — 켜져 있어 끄는 탭이거나, 이 수순에 이미 값을 치렀거나(#44).
-    // 잠금 테두리 판단에도 같은 기준을 써야 한다. 껐다고 테두리가 돌아오면 "누르면 또
-    // 나간다"고 잘못 알리게 된다 — 실제로는 무료로 통과한다.
-    fun tapIsFree(featureId: FeatureId): Boolean =
-        consumables.isOneShotActive(featureId) || consumables.isPaidForMove(featureId, moveCount) ||
-            // 이 판의 무료 사용이 남아 있으면 이번 탭은 값이 없다(백로그 #228) — 잠금 테두리를 두르지 않는다.
-            consumables.freeUsesRemaining(featureId) > 0
-    // 버튼을 눌렀을 때 띄우는 토스트 하나. 잔량과 안내를 **한 토스트로 합친다** — 따로 띄우면
-    // 안드로이드가 둘을 큐잉해 첫 사용 때 토스트가 연달아 두 번 뜬다(2026-08-29 실기 확인).
-    // 안내("매 수마다 보려면 메뉴에서")는 대국 한 판에 한 번만 붙고, 수순이 리셋되면 다시 붙는다.
-    var everyMoveHintShown by remember(screenState.gameState.moves.size == 0) { mutableStateOf(false) }
-    fun toastForTap(spentMessage: String?) {
-        val hint = strings.everyMoveHint.takeIf { !everyMoveHintShown }
-        everyMoveHintShown = true
-        val text = listOfNotNull(spentMessage, hint).joinToString("\n")
-        if (text.isEmpty()) return
-        platform.notice.show(text, long = hint != null)
-    }
-
-    // 기능별 판정은 FeatureAccessPolicy(6계층, application/premium/state/FeatureAccessPolicy.kt)에
-    // 위임한다 — 어느 기능이 무료/광고/구매/클레임 중 무엇으로 풀리는지는 여기서 다시
-    // 판단하지 않는다. 잠겨 있을 때는 금색 테두리(PremiumLockedBorder)로 표시하고, 탭하면
-    // 실제 동작 대신 업셀(또는 클레임 가능하면 클레임) 팝업을 띄운다. 액션을 뒤로 미루지
-    // 않는다 — 이번 탭은 팝업까지만 하고 멈춘다 (기권/통과는 게이팅 대상이 아님).
-    //
-    // [featureId]가 있으면 잠긴 상태에서도 **1회권**이라는 길이 하나 더 있다(킥오프 플랜 4.5절):
-    // 재고가 있으면 업셀 대신 사용 확인 팝업을 띄우고, 확인하면 한 장을 써서 이번 한 번만
-    // 동작시킨다. 이미 1회권으로 켜 둔 표시를 다시 탭하는 것은 **끄는 동작**이므로 그냥
-    // 통과시킨다 — 끄는 데 또 한 장을 받으면 "1회"가 반 번이 되기 때문이다.
-    fun featureGated(
-        access: FeatureAccess,
-        featureId: FeatureId? = null,
-        turningOn: Boolean = true,
-        action: () -> Unit,
-    ) {
-        if (featureId != null && consumables.isOneShotActive(featureId)) {
-            consumables.clearOneShot(featureId)
-            action()
-            return
-        }
-        // **같은 수순에서 껐다 다시 켜는 탭은 무료다**(백로그 #44, 2026-08-30). 표 한 장의 유효
-        // 범위는 한 수이므로, 그 수 안에서 몇 번을 껐다 켜든 값은 이미 치른 것이다. 예전에는
-        // 끄는 순간 지불 기록까지 지워져 세 번째 탭에서 한 장이 또 나갔다.
-        if (featureId != null && turningOn && consumables.isPaidForMove(featureId, moveCount)) {
-            consumables.markOneShot(featureId, moveCount)
-            action()
-            return
-        }
-        // **끄는 동작에는 표를 쓰지 않는다**(2026-08-30). 위 `isOneShotActive` 분기가 그 취지를
-        // 이미 담고 있지만, 1회성 표시가 만료돼 지워진 뒤에 토글만 켜져 있는 상태가 생긴다 —
-        // 그때 다시 탭하면 **끄는 동작인데 아래 Locked 분기가 표를 한 장 먹는다.** 켜는 동작이
-        // 아닌 탭은 게이팅 자체를 건너뛴다.
-        if (!turningOn) {
-            action()
-            return
-        }
-        when (access) {
-            is FeatureAccess.Allowed -> {
-                action()
-                // 프리미엄이어도 **버튼은 1회성**이다(2026-08-29 사용자 확정) — 차감이 없을 뿐
-                // 동작 모델은 같다. 매 수마다 갱신되는 상시 표시는 대국 메뉴의 '매 수마다'
-                // 옵션이 담당한다. 켜는 동작일 때만 표시해야 끄는 탭이 1회성으로 오인되지 않는다.
-                if (turningOn && featureId != null) consumables.markOneShot(featureId, moveCount)
-                // 프리미엄은 차감이 없으니 잔량 문구가 없다 — 안내만 남으면 그것만 띄운다.
-                toastForTap(spentMessage = null)
-            }
-            is FeatureAccess.Locked -> {
-                val ticket = featureId?.let(consumables::ticketFor)
-                // ⚠️ 남은 횟수는 **쓰기 전에** 읽는다 — 쓴 뒤에 읽으면 이미 줄어든 값이라 토스트가 한 번 적게 말한다.
-                val freeLeft = featureId?.let(consumables.freeUsesRemaining) ?: 0
-                when {
-                    // **이 판의 무료 사용이 먼저다**(백로그 #228, 사용자 2026-10-08) — 캐릭터와 두는 대국에서 기능마다 3회.
-                    // 1회권보다 앞에 둔다: 표가 있는 사람도 무료분부터 쓰고, 표가 없는 새 사용자는 광고 없이 써 본다.
-                    // 구독·광고 1시간으로 열려 있으면 위의 `Allowed` 분기로 가므로 여기서 횟수가 닳지 않는다.
-                    featureId != null && freeLeft > 0 && consumables.useFree(featureId) -> {
-                        consumables.markOneShot(featureId, moveCount)
-                        action()
-                        toastForTap(freeAnalysisUsedToastFor(strings.language, freeLeft - 1))
-                    }
-                    // 확인 팝업 없이 바로 쓴다(2026-08-29 사용자 재확정) — 오탭 여지가 낮고
-                    // 오탭 비용도 작아 빠른 진행을 택했다. "말없이 쓰지 않는다"는 원래 취지는
-                    // 사용 직후 토스트로 잔량을 알리는 것으로 지킨다.
-                    ticket != null -> {
-                        // 차감이 실제로 일어났을 때만 동작시킨다 — 그 사이 프리미엄이 켜졌다면
-                        // decideConsumableSpend가 재고를 건드리지 않고 통과시키므로 그때도 동작한다.
-                        // ⚠️ 잔량은 반드시 판정 결과의 `remaining`(차감 후)을 쓴다. `consumables`는
-                        // 이번 재구성 시점의 값이라 `countOf`는 **차감 전** 재고를 돌려준다 —
-                        // 그대로 쓰면 토스트 잔량이 1 많게 나온다(2026-08-29 실기에서 발견).
-                        when (val decision = consumables.spend(ticket)) {
-                            is ConsumableSpendDecision.OutOfStock -> Unit
-                            is ConsumableSpendDecision.Spent -> {
-                                consumables.markOneShot(featureId, moveCount)
-                                action()
-                                toastForTap(strings.consumableSpentToast(ticket, decision.remaining))
-                            }
-                            // 프리미엄이 그 사이 켜져 재고를 안 건드린 경우 — 잔량 문구는 두지 않는다.
-                            is ConsumableSpendDecision.AllowedWithoutSpending -> {
-                                consumables.markOneShot(featureId, moveCount)
-                                action()
-                                toastForTap(spentMessage = null)
-                            }
-                        }
-                    }
-                    else -> showPremiumUpsellDialog = true
-                }
-            }
-        }
-    }
-
-    // **무르기의 관문**(백로그 #242, 사용자 2026-10-09) — 순서는 위와 같다: 열려 있으면 그대로, 잠겨 있으면 **이 판의 무료 3회**부터
-    // 쓰고 다 쓰면 업셀. 새 사용자가 출석 3일차에 무제한 무르기를 얻기 전에도 한 판에 세 번은 무를 수 있게 하려는 것이다.
-    // ⚠️ `featureGated`에 얹지 않은 이유: 무르기는 켜 두는 표시가 아니라 **한 번의 동작**이다. 1회성 원장(`markOneShot`)에 적으면
-    //   다음 탭이 "끄는 탭"으로 읽혀 값 없이 통과한다. 1회권도 없고(`ConsumableCatalog`), 「매 수마다」 안내도 무르기의 말이 아니다.
-    // ⚠️ 무를 수가 없는 순간에는 버튼이 꺼져 있어(`canUndoLastTurn`) 횟수가 헛되이 닳지 않는다.
-    fun undoGated(access: FeatureAccess, action: () -> Unit) {
-        if (access is FeatureAccess.Allowed) {
-            action()
-            return
-        }
-        // ⚠️ 남은 횟수는 **쓰기 전에** 읽는다(위의 무료 사용과 같은 이유).
-        val freeLeft = consumables.freeUsesRemaining(FeatureId.Undo)
-        if (freeLeft > 0 && consumables.useFree(FeatureId.Undo)) {
-            action()
-            platform.notice.show(freeAnalysisUsedToastFor(strings.language, freeLeft - 1))
-        } else {
-            showPremiumUpsellDialog = true
-        }
-    }
-
-    PremiumUpsellDialogHost(
-        visible = showPremiumUpsellDialog,
-        onDismiss = { showPremiumUpsellDialog = false },
-    )
+    // ⚠️ **여기서 권한을 확인하지 않는다**(백로그 #313) — 단추는 이벤트만 보내고, 무료 횟수·1회권·구매 안내는 화면 밖의 문
+    // (`PaidFeatureGate`)이 맡는다. 여기 남는 것은 **보이는 모습**(잠금 테두리와 잔량 표기)뿐이고, 그것도 문과 같은 값을 본다.
+    fun statusOf(featureId: FeatureId) = paidFeatureStatusOf(featureId, premium, consumables, moveCount)
 
     // ⚠️ **무르기의 인게임 "영구 활성화" 팝업이 여기 있었다 — 지웠다**(백로그 #66, 2026-09-03).
     // 확인 버튼이 `premium.claim(FeatureId.Undo)`로 무르기를 **1일차부터 영구 지급**하고 있었고,
@@ -1155,18 +1002,11 @@ private fun GameActionButtonHost(
             // 1. 형세보기 (Eval) 버튼 (프리미엄 전용)
             val evalAction = screenState.actionButtons.firstOrNull { it.role == GameActionButtonRole.Eval }
             if (evalAction != null) {
-                val evalAccess = premium.resolve(FeatureId.Eval)
+                val evalStatus = statusOf(FeatureId.Eval)
                 // 켜져 있는 동안은 라벨 자체를 점수차로 바꾼다(2026-09-20 사용자 결정) — 판 아래
                 // 별도 줄로 보여줬더니 화면이 밀렸다. 버튼은 이미 고정 슬롯이라 여기서 바꿔치기하면
-                // 레이아웃이 흔들리지 않는다. `mayShow`와 같은 세 경로(프리미엄/1회권/종국)를 직접
-                // 검사한다 — `isFilled`만 보면 1회권이 만료된 뒤에도 옛 점수가 남아있을 수 있다
-                // (판 오버레이가 겪은 것과 같은 문제, 127-130행 주석 참고).
-                val mayShowEvalScore = evalAccess is FeatureAccess.Allowed ||
-                    consumables.isOneShotActive(FeatureId.Eval) ||
-                    screenState.isGameEnded
-                val evalScoreLabel = screenState.score.estimate?.whiteScoreLead
-                    ?.takeIf { evalAction.isFilled && mayShowEvalScore }
-                    ?.let { whiteLead -> strings.scoreLeadButtonLabel(whiteLead) }
+                // 레이아웃이 흔들리지 않는다. 보일 자격이 없으면 값이 오지 않는다(`ScoreUiState.whiteScoreLead`).
+                val evalScoreLabel = screenState.score.whiteScoreLead?.let { whiteLead -> strings.scoreLeadButtonLabel(whiteLead) }
                 ToggleActionButton(
                     action = evalAction,
                     // 이름과 잔량을 **따로** 넘긴다 — 한 문자열이면 폭이 모자랄 때 잔량부터
@@ -1175,16 +1015,16 @@ private fun GameActionButtonHost(
                     label = evalScoreLabel ?: strings.eval,
                     mark = if (evalScoreLabel == null) {
                         strings.featureButtonMark(
-                            access = evalAccess,
+                            access = evalStatus.access,
                             remaining = consumables.countOf(ConsumableCatalog.EvalOnce),
-                            freeRemaining = consumables.freeUsesRemaining(FeatureId.Eval),
+                            freeRemaining = evalStatus.freeUsesLeft,
                         )
                     } else {
                         null
                     },
-                    onEvent = { event -> featureGated(evalAccess, FeatureId.Eval, turningOn = !evalAction.isFilled) { onEvent(event) } },
+                    onEvent = onEvent,
                     modifier = modifier.guideTarget(GuideTarget.Eval),
-                    premiumLocked = evalAccess !is FeatureAccess.Allowed && !tapIsFree(FeatureId.Eval),
+                    premiumLocked = evalStatus.isPaymentNeeded,
                     // 금색은 **프리미엄 축**이라는 뜻이다 — 잠겼든 열렸든 붙는다(`PremiumLockedBorder` KDoc).
                     premiumFeature = true,
                 )
@@ -1194,18 +1034,18 @@ private fun GameActionButtonHost(
             // 2. 추천수 (Top Moves) 버튼 (프리미엄 전용)
             val topMovesAction = screenState.actionButtons.firstOrNull { it.role == GameActionButtonRole.TopMoves }
             if (topMovesAction != null) {
-                val topMovesAccess = premium.resolve(FeatureId.TopMoves)
+                val topMovesStatus = statusOf(FeatureId.TopMoves)
                 ToggleActionButton(
                     action = topMovesAction,
                     label = strings.topMovesAction,
                     mark = strings.featureButtonMark(
-                        access = topMovesAccess,
+                        access = topMovesStatus.access,
                         remaining = consumables.countOf(ConsumableCatalog.TopMovesOnce),
-                        freeRemaining = consumables.freeUsesRemaining(FeatureId.TopMoves),
+                        freeRemaining = topMovesStatus.freeUsesLeft,
                     ),
-                    onEvent = { event -> featureGated(topMovesAccess, FeatureId.TopMoves, turningOn = !topMovesAction.isFilled) { onEvent(event) } },
+                    onEvent = onEvent,
                     modifier = modifier.guideTarget(GuideTarget.TopMoves),
-                    premiumLocked = topMovesAccess !is FeatureAccess.Allowed && !tapIsFree(FeatureId.TopMoves),
+                    premiumLocked = topMovesStatus.isPaymentNeeded,
                     premiumFeature = true,
                 )
             }
@@ -1274,7 +1114,7 @@ private fun GameActionButtonHost(
             //   ⓑ 광고 1시간 활성 → `Allowed(AdGrant)`
             //   ⓒ 3일차 출석 보상으로 영구 획득 → `Allowed(Claimed)`
             // 셋 다 `Allowed`라 테두리가 저절로 사라진다 — **상태 전이를 따로 배선할 것이 없다.**
-            // 아직 잠긴 사람에게는 **캐릭터와 두는 판마다 무료 3회**가 있다(백로그 #242 — `undoGated`).
+            // 아직 잠긴 사람에게는 **캐릭터와 두는 판마다 무료 3회**가 있다(백로그 #242).
             // ⚠️ 열린 뒤의 라벨에는 아무 표시도 붙이지 않는다. 무르기에 무제한 표시를 달지 않기로 한 것은
             // 사용자 확정 사항이다(`UiStrings.featureButtonLabel` KDoc). 붙는 표시는 **남은 무료 횟수 하나뿐**이고
             // (`무르기 (무료 3)`), 이름과 같은 줄이라 `ActionButtonMinHeight`(48dp) 고정 높이를 넘지 않는다.
@@ -1296,18 +1136,18 @@ private fun GameActionButtonHost(
             }
             val undoAction = screenState.actionButtons.firstOrNull { it.role == GameActionButtonRole.Undo }
             if (undoAction != null) {
-                val undoAccess = premium.resolve(FeatureId.Undo)
+                val undoStatus = statusOf(FeatureId.Undo)
                 // 잠겨 있을 때만 센다 — 이미 열린 사람에게 「무료 3」은 틀린 말이다(횟수도 닳지 않는다).
-                val undoFreeLeft = if (undoAccess is FeatureAccess.Locked) consumables.freeUsesRemaining(FeatureId.Undo) else 0
+                val undoFreeLeft = if (undoStatus.isAllowed) 0 else undoStatus.freeUsesLeft
                 SingleActionButton(
                     action = undoAction,
                     label = strings.undo,
                     mark = freeAnalysisMarkFor(strings.language, undoFreeLeft).takeIf { undoFreeLeft > 0 },
-                    onEvent = { event -> undoGated(undoAccess) { onEvent(event) } },
+                    onEvent = onEvent,
                     modifier = modifier,
                     // 형세·추천과 같은 관용구다 — 무료 횟수가 남아 있으면 이번 탭은 값이 없으니 잠금 테두리를 두르지 않는다.
                     // 무르기에는 1회권이 없어(`ConsumableCatalog`에 `FeatureUse(Undo)`가 없다) 볼 것은 무료 횟수 하나다.
-                    premiumLocked = undoAccess is FeatureAccess.Locked && undoFreeLeft == 0,
+                    premiumLocked = undoStatus.isPaymentNeeded,
                     // ⚠️ **무르기에는 `premiumFeature`를 주지 않는다 — 빠뜨린 것이 아니라 결정이다**
                     // (2026-09-18). 무르기는 **출석 3일차로 영구 해금되는 무료 경로**가 있어서,
                     // 열린 뒤에도 금색을 상시로 두면 "돈을 내야 하는 것"으로 과장된다. 대국 메뉴가

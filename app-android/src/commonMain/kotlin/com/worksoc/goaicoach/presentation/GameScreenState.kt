@@ -6,6 +6,7 @@ import com.worksoc.goaicoach.application.engine.EngineAvailability
 import com.worksoc.goaicoach.application.engine.engineAvailabilityFor
 import com.worksoc.goaicoach.application.engine.operation.EngineActivityIndicator
 import com.worksoc.goaicoach.application.movereview.MoveReviewMarker
+import com.worksoc.goaicoach.application.premium.state.PaidDisplays
 import com.worksoc.goaicoach.application.prompt.decidePromptVisibility
 import com.worksoc.goaicoach.application.savedgame.SavedGameSnapshot
 import com.worksoc.goaicoach.application.score.FinalScoreJudgement
@@ -24,8 +25,8 @@ import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.enginecontract.AnalysisPreset
 import com.worksoc.goaicoach.shared.enginecontract.CandidateMove
 import com.worksoc.goaicoach.shared.enginecontract.EngineProfile
+import com.worksoc.goaicoach.shared.enginecontract.OwnershipEstimate
 import com.worksoc.goaicoach.shared.enginecontract.ScoreEstimate
-import com.worksoc.goaicoach.shared.policy.MoveAnalysisSnapshot
 import com.worksoc.goaicoach.shared.policy.PlayLevelSetting
 import com.worksoc.goaicoach.shared.policy.SearchTimeSettings
 import com.worksoc.goaicoach.shared.scoring.ScoreSnapshot
@@ -100,6 +101,8 @@ internal data class GameScreenStateInput(
     val playLevel: PlayLevelSetting,
     val matchSeats: MatchSeatSnapshot,
     val uxOptions: KaTrainUxOptions,
+    /** 유료 표시 셋을 지금 내보내도 되는가(백로그 #313) — ⚠️ 기본값을 두지 않는다. 빠뜨리면 잠긴 값이 화면 상태에 실린다. */
+    val paidDisplays: PaidDisplays,
     val engineName: String,
     val engineDiagnostic: String,
     val engineProfile: EngineProfile,
@@ -110,13 +113,7 @@ internal data class GameScreenStateInput(
     val analysisCacheStats: String,
     val topMovesEnabled: Boolean,
     val candidateMoves: List<CandidateMove>,
-    val candidateText: String,
-    val reviewAnalysis: MoveAnalysisSnapshot,
-    val reviewCandidateMoves: List<CandidateMove>,
-    val sideAnalysisTexts: Map<StoneColor, String> = emptyMap(),
     val moveReviews: List<MoveReviewMarker>,
-    val moveReviewText: String,
-    val lastMoveText: String,
     val scoreText: String,
     val scoreEstimate: ScoreEstimate?,
     val scoreSnapshots: List<ScoreSnapshot>,
@@ -143,6 +140,7 @@ internal data class GameScreenStateInput(
 internal fun buildGameScreenStateInput(
     controller: GameSessionControllerState,
     uxOptions: KaTrainUxOptions,
+    paidDisplays: PaidDisplays,
     engineName: String,
     engineDiagnostic: String,
     isEngineReady: Boolean,
@@ -168,6 +166,7 @@ internal fun buildGameScreenStateInput(
             isEngineBlockingBusy = isEngineBlockingBusy,
         ),
         uxOptions = uxOptions,
+        paidDisplays = paidDisplays,
         engineName = engineName,
         engineDiagnostic = engineDiagnostic,
         engineProfile = controller.core.runtimeState.engineProfile,
@@ -178,13 +177,7 @@ internal fun buildGameScreenStateInput(
         analysisCacheStats = analysisCacheStats,
         topMovesEnabled = controller.settings.topMovesEnabled,
         candidateMoves = controller.core.analysisState.candidateMoves,
-        candidateText = controller.core.analysisState.candidateText,
-        reviewAnalysis = controller.core.analysisState.reviewAnalysis,
-        reviewCandidateMoves = controller.core.analysisState.reviewCandidateMoves,
-        sideAnalysisTexts = controller.core.analysisState.sideAnalysisTexts,
         moveReviews = controller.core.moveReviewState.moveReviews,
-        moveReviewText = controller.core.moveReviewState.moveReviewText,
-        lastMoveText = controller.core.moveReviewState.lastMoveText,
         scoreText = controller.core.scoreState.scoreText,
         scoreEstimate = controller.core.scoreState.scoreEstimate,
         scoreSnapshots = controller.core.scoreState.scoreSnapshots,
@@ -216,6 +209,8 @@ internal fun buildGameScreenState(input: GameScreenStateInput): GameScreenState 
         shouldShowResumePrompt = input.shouldShowResumePrompt,
         hasCacheOptimizationPrompt = input.cacheOptimizationPrompt != null,
     )
+    val actionButtons = buildGameActionButtonStates(input)
+    val isEvalShownAsOn = actionButtons.any { it.role == GameActionButtonRole.Eval && it.isFilled }
     return GameScreenState(
         gameState = input.gameState,
         matchMode = input.matchMode,
@@ -244,24 +239,23 @@ internal fun buildGameScreenState(input: GameScreenStateInput): GameScreenState 
             preset = input.analysisPreset,
             cacheStats = input.analysisCacheStats,
             topMovesEnabled = input.topMovesEnabled,
-            candidateMoves = input.candidateMoves,
-            candidateText = input.candidateText,
-            reviewAnalysis = input.reviewAnalysis,
-            reviewCandidateMoves = input.reviewCandidateMoves,
-            sideAnalysisTexts = input.sideAnalysisTexts,
-            moveReviews = input.moveReviews,
-            moveReviewText = input.moveReviewText,
-            lastMoveText = input.lastMoveText,
+            candidateMoves = if (input.paidDisplays.topMoves) input.candidateMoves else emptyList(),
+            moveReviews = if (input.paidDisplays.moveReview) input.moveReviews else emptyList(),
+            showsMoveReview = input.uxOptions.showMoveReview && input.paidDisplays.moveReview,
         ),
         score = ScoreUiState(
             text = translateScoreText(input.scoreText),
-            estimate = input.scoreEstimate,
+            whiteWinRate = input.scoreEstimate?.whiteWinRate,
+            ownership = input.scoreEstimate?.ownership
+                ?.takeIf { input.paidDisplays.eval && (isEvalShownAsOn || input.isGameEnded) },
+            whiteScoreLead = input.scoreEstimate?.whiteScoreLead
+                ?.takeIf { input.paidDisplays.eval && isEvalShownAsOn },
             snapshots = input.scoreSnapshots,
             isGraphExpanded = input.isScoreGraphExpanded,
         ),
         turnStatusText = input.matchSeats.turnStatusText(input.isEngineBlockingBusy),
         turnTimeText = input.turnTimeText,
-        actionButtons = buildGameActionButtonStates(input),
+        actionButtons = actionButtons,
         resumePrompt = input.pendingSavedSession
             ?.takeIf { promptVisibility.showResumePrompt }
             ?.let(::ResumePromptState),
@@ -304,23 +298,29 @@ internal data class EngineUiState(
         get() = engineAvailabilityFor(profile.mode)
 }
 
+/**
+ * ⚠️ **유료 표시는 여기 담기기 전에 걸러졌다**([PaidDisplays], 백로그 #313) — 잠긴 사용자의 값은 비어 있다. 화면은 권한을 다시 묻지
+ * 않고 받은 대로 그린다. 새 화면·새 배치가 확인을 빠뜨려도 새어 나갈 것이 없다. 분석 글을 새로 실으려거든 같은 곳에서 거른다.
+ */
 internal data class AnalysisUiState(
     val preset: AnalysisPreset,
     val cacheStats: String,
     val topMovesEnabled: Boolean,
     val candidateMoves: List<CandidateMove>,
-    val candidateText: String,
-    val reviewAnalysis: MoveAnalysisSnapshot,
-    val reviewCandidateMoves: List<CandidateMove>,
-    val sideAnalysisTexts: Map<StoneColor, String> = emptyMap(),
     val moveReviews: List<MoveReviewMarker>,
-    val moveReviewText: String,
-    val lastMoveText: String,
+    /** 둔 돌에 품질 색을 칠하는 중인가 — 색의 범례가 판과 같은 때에 보이게 한다. */
+    val showsMoveReview: Boolean,
 )
 
+/** 형세 값([ownership] · [whiteScoreLead])은 [AnalysisUiState]와 같이 이미 걸러졌다. */
 internal data class ScoreUiState(
     val text: String,
-    val estimate: ScoreEstimate?,
+    /** 점수 그래프의 승률 — 그래프는 유료가 아니라 누구에게나 실린다. */
+    val whiteWinRate: Double?,
+    /** 판에 그릴 영역. 끝난 판이면 「형세 보기」를 켜지 않았어도, 누구에게나 있다. 승급 대국은 끝날 때까지 없다(#219). */
+    val ownership: OwnershipEstimate?,
+    /** 「형세 보기」가 켜져 있는 동안 그 단추가 말하는 점수 차. */
+    val whiteScoreLead: Double?,
     val snapshots: List<ScoreSnapshot>,
     val isGraphExpanded: Boolean,
 )
@@ -361,7 +361,7 @@ internal fun buildGameActionButtonStates(input: GameScreenStateInput): List<Game
      * **두 버튼이 같은 조건을 쓰는 것이 핵심이다**(2026-08-30). 예전에는 추천 수만
      * `!isGameEnded && isEngineReady`였고 형세는 `isEngineReady || LocalTwoPlayer`라 갈라져 있었다.
      * 그래서 대국이 끝났거나 새 대국을 준비하는 동안 **형세 버튼만 눌렸고, 누르면 1회권이 실제로
-     * 차감됐다**(실기 확인: 9 → 8 → 7). 확인 팝업 없이 바로 쓰는 설계라(`featureGated`) 사용자는
+     * 차감됐다**(실기 확인: 9 → 8 → 7). 확인 팝업 없이 바로 쓰는 설계라(`PaidFeatureGate`) 사용자는
      * 아무것도 못 본 채 표만 잃는다.
      *
      * `isEngineBusy`까지 보는 이유: AI가 생각하는 중에는 분석을 요청해 봐야 지금 국면의 답이
@@ -426,7 +426,7 @@ internal fun buildGameActionButtonStates(input: GameScreenStateInput): List<Game
     /**
      * **이미 켜 둔 토글은 언제나 끌 수 있어야 한다.** 게이트가 닫혔다고 켜진 표시까지 잠그면
      * 사용자가 그것을 끄지 못한 채 갇힌다(`buildGameScreenStateKeepsTopMovesButtonActiveWhileBusyWhenToggleIsOn`이
-     * 고정한 기존 결정). 끄는 탭은 표를 쓰지도 않는다(`GamePlaySection.featureGated`).
+     * 고정한 기존 결정). 끄는 탭은 표를 쓰지도 않는다(`decidePaidFeatureUse`).
      */
     fun coachingButtonEnabled(isFilled: Boolean, canRequest: Boolean): Boolean = isFilled || canRequest
 

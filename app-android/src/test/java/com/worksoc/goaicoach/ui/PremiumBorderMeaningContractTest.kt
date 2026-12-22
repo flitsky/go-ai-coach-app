@@ -91,7 +91,7 @@ class PremiumBorderMeaningContractTest {
         )
         assertFalse(
             "무르기가 프리미엄 축을 선언했다 — 출석으로 공짜로 열리는 기능인데 유료처럼 보인다.",
-            play.substringAfter("premiumLocked = undoAccess is FeatureAccess.Locked,")
+            play.substringAfter("premiumLocked = undoStatus.isPaymentNeeded,", missingDelimiterValue = "premiumFeature")
                 .substringBefore(")")
                 .contains("premiumFeature"),
         )

@@ -16,6 +16,7 @@ import com.worksoc.goaicoach.application.consumable.runConsumableSpend
 import com.worksoc.goaicoach.application.premium.port.PremiumStateStorePort
 import com.worksoc.goaicoach.application.premium.state.FeatureId
 import com.worksoc.goaicoach.application.premium.state.MatchFreeUses
+import com.worksoc.goaicoach.application.premium.state.OneShotLedger
 import com.worksoc.goaicoach.application.premium.state.PremiumState
 import com.worksoc.goaicoach.application.time.currentEpochMillis
 import com.worksoc.goaicoach.ui.foundation.LocalAppPlatform
@@ -72,7 +73,7 @@ internal data class ConsumableUiState(
     /**
      * **이 판의 무료 사용**(백로그 #228 · 무르기는 #242) — 캐릭터와 두는 대국에서 형세 보기·추천 수·무르기를 기능마다 3회씩 무료로 쓴다.
      * 남은 횟수와, 한 번 쓰는 길. 무료 사용이 없는 판(승급 대국 · AI끼리 · 사람끼리)이면 늘 0이다.
-     * 1회권보다 **먼저** 쓴다 — 순서는 `GamePlaySection`의 `featureGated`가 지킨다(무료 3회 → 1회권 → 업셀).
+     * 1회권보다 **먼저** 쓴다 — 순서는 `decidePaidFeatureUse`가 지킨다(무료 3회 → 1회권 → 업셀).
      */
     val freeUsesRemaining: (FeatureId) -> Int = { 0 },
     /** 무료 사용 한 번을 쓴다 — 썼으면 `true`. 남은 것이 없으면 아무 일도 하지 않고 `false`. */
@@ -95,44 +96,6 @@ internal data class ConsumableUiState(
      * 그 창에서 남아 있는 옛 항목이 무료 통과로 새지 않게 막아 준다.
      */
     fun isPaidForMove(featureId: FeatureId, moveCount: Int): Boolean = paidAtMove[featureId] == moveCount
-}
-
-/**
- * 1회권 사용 원장의 **순수 전이 규칙**(백로그 #44). [buildConsumableUiState]가 이 값을 상태로
- * 하나 들고 있을 뿐, 판단은 전부 여기에 있다.
- *
- * ⚠️ **컴포저블에서 뺀 이유가 곧 이 타입의 존재 이유다.** 이 결함은 "켜기 → 끄기 → 켜기"라는
- * **순서**에서만 드러나 단발 검사로는 잡히지 않는데, 전이가 `@Composable` 안에 있으면 JVM
- * 단위 테스트로 그 순서를 재현할 수 없다. 여기로 빼 두면 순서를 그대로 적어 고정할 수 있다.
- *
- * @property paidAtMove 표를 낸 기능 → 낼 때의 수순. 표시를 꺼도 남는다.
- * @property hidden 원장에는 있지만 사용자가 직접 끈 기능.
- */
-internal data class OneShotLedger(
-    val paidAtMove: Map<FeatureId, Int> = emptyMap(),
-    val hidden: Set<FeatureId> = emptySet(),
-) {
-    /** 지금 화면에 떠 있어야 할 것 = 값을 치른 것 중 끄지 않은 것. */
-    val visible: Set<FeatureId> get() = paidAtMove.keys - hidden
-
-    /** 켠다 — 원장에 적고, 껐던 것이면 다시 보이게 한다. */
-    fun mark(featureId: FeatureId, moveCount: Int): OneShotLedger =
-        copy(paidAtMove = paidAtMove + (featureId to moveCount), hidden = hidden - featureId)
-
-    /** 끈다 — **표시만**. 원장을 지우면 다시 켤 때 또 차감된다(이 항목의 원인 그 자체다). */
-    fun hide(featureId: FeatureId): OneShotLedger = copy(hidden = hidden + featureId)
-
-    /**
-     * 수순이 넘어갔을 때 정리한다. 표 한 장의 유효 범위는 한 수다.
-     *
-     * @return 정리된 원장과, **이번에 만료된 기능들**. 뒤엣것을 호출부가 받아야 만료되지 않은
-     *   다른 기능까지 같이 끄지 않는다.
-     */
-    fun expireAtMove(moveCount: Int): Pair<OneShotLedger, Set<FeatureId>> {
-        val expired = paidAtMove.filterValues { paidAt -> paidAt != moveCount }.keys
-        if (expired.isEmpty()) return this to emptySet()
-        return OneShotLedger(paidAtMove - expired, hidden - expired) to expired
-    }
 }
 
 internal val LocalConsumableUiState = staticCompositionLocalOf { ConsumableUiState() }

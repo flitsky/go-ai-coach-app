@@ -16,6 +16,10 @@ internal fun UserPreferencesSnapshot.toKaTrainUxOptions(): KaTrainUxOptions =
         isLargeHeldStoneEnabled = isLargeHeldStoneEnabled,
     )
 
+/** [next]로 바꾸되 **유료 표시 둘은 지금 값 그대로** 둔다(백로그 #313) — 그 둘은 유료 확인을 지나는 길로만 바뀐다. */
+internal fun KaTrainUxOptions.withFreeOptionsOf(next: KaTrainUxOptions): KaTrainUxOptions =
+    next.copy(showOwnershipOverlay = showOwnershipOverlay, showMoveReview = showMoveReview)
+
 /**
  * The "Eval" action button currently also drives the ownership-gradient overlay.
  * [onEvalGradientActivated] is the gradient-specific hook (today: requesting a fresh

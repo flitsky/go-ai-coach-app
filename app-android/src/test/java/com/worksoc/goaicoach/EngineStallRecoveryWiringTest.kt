@@ -1,6 +1,7 @@
 package com.worksoc.goaicoach
 
 import com.worksoc.goaicoach.application.engine.LocalEngineSessionClient
+import com.worksoc.goaicoach.application.premium.state.PaidDisplays
 import com.worksoc.goaicoach.application.safety.EngineStuckWaitAction
 import com.worksoc.goaicoach.application.safety.EngineTurnWatchdogAttempt
 import com.worksoc.goaicoach.application.safety.engineStuckWaitActionFor
@@ -613,12 +614,13 @@ class EngineStallRecoveryWiringTest {
         dispatchGameUiEvent(
             event = event,
             handlers = buildGameUiEventHandlers(
+                // 무르기의 값은 이 시나리오가 재는 것이 아니다 — 열려 있는 사람으로 둔다.
+                runPaidFeature = { _, action -> action() },
                 currentPlayer = { unexpected("currentPlayer") },
                 isTopMovesEnabled = { unexpected("isTopMovesEnabled") },
                 startConfiguredGame = { unexpected("startConfiguredGame") },
                 copyDebugReport = { unexpected("copyDebugReport") },
                 showEngineBenchmark = { unexpected("showEngineBenchmark") },
-                requestScoreEstimate = { unexpected("requestScoreEstimate") },
                 toggleEvalWithGradient = { unexpected("toggleEvalWithGradient") },
                 showTopMoves = { unexpected("showTopMoves") },
                 hideTopMoves = { unexpected("hideTopMoves") },
@@ -635,7 +637,7 @@ class EngineStallRecoveryWiringTest {
                 changeBoardSize = { unexpected("changeBoardSize") },
                 changeScoringRule = { unexpected("changeScoringRule") },
                 changeKomi = { unexpected("changeKomi") },
-                changeUxOptions = { unexpected("changeUxOptions") },
+                updateUxOptions = { unexpected("updateUxOptions") },
                 changeHandicapCount = { unexpected("changeHandicapCount") },
                 reportEngineTurnWatchdogTriggered = { _, _ -> },
                 forceResetEngine = {
@@ -653,6 +655,7 @@ class EngineStallRecoveryWiringTest {
             GoCoachScreenStateAssembler.Input(
                 controller = context.holder.current,
                 uxOptions = KaTrainUxOptions(),
+                paidDisplays = PaidDisplays(eval = true, topMoves = true, moveReview = true),
                 engineRuntime = GoCoachScreenStateAssembler.EngineRuntime(
                     name = context.currentEngineName,
                     diagnostic = context.currentEngineDiagnostic,

@@ -5,6 +5,9 @@ import com.worksoc.goaicoach.application.contract.GameSessionRuntimeState
 import com.worksoc.goaicoach.application.engine.EngineBenchmarkUiState
 import com.worksoc.goaicoach.application.engine.localScoreSnapshot
 import com.worksoc.goaicoach.application.engine.operation.EngineActivityIndicator
+import com.worksoc.goaicoach.application.movereview.MoveReviewMarker
+import com.worksoc.goaicoach.application.movereview.MoveReviewTone
+import com.worksoc.goaicoach.application.premium.state.PaidDisplays
 import com.worksoc.goaicoach.application.rankmeasure.rankMeasurePlayerSetup
 import com.worksoc.goaicoach.application.savedgame.SavedGameSnapshot
 import com.worksoc.goaicoach.application.savedgame.SavedSessionUiState
@@ -26,9 +29,12 @@ import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.domain.Ruleset
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.enginecontract.AnalysisPreset
+import com.worksoc.goaicoach.shared.enginecontract.CandidateMove
 import com.worksoc.goaicoach.shared.enginecontract.EngineProfile
+import com.worksoc.goaicoach.shared.enginecontract.EngineStatus
+import com.worksoc.goaicoach.shared.enginecontract.OwnershipEstimate
+import com.worksoc.goaicoach.shared.enginecontract.ScoreEstimate
 import com.worksoc.goaicoach.shared.policy.KgsRank
-import com.worksoc.goaicoach.shared.policy.MoveAnalysisSnapshot
 import com.worksoc.goaicoach.shared.policy.PlayLevelSetting
 import com.worksoc.goaicoach.shared.policy.SearchTimeLimit
 import com.worksoc.goaicoach.shared.policy.SearchTimeSettings
@@ -189,6 +195,52 @@ class GameScreenStateTest {
             assertTrue("$role stays as it was in a regular game", requireNotNull(regular[role]).enabled)
         }
         assertTrue("an ended rank-measure game shows its toggles as they are", requireNotNull(buttons(rankMeasure, isGameEnded = true)[GameActionButtonRole.TopMoves]).isFilled)
+    }
+
+    /**
+     * 백로그 #313 — **잠긴 값은 화면 상태에 실리지 않는다.** 새 화면이 확인을 빠뜨려도 새어 나갈 것이 없다. 점수 그래프의 승률은
+     * 유료가 아니라 누구에게나 실린다. 승급 대국은 열려 있어도 끝날 때까지 영역과 점수가 없다(#219).
+     */
+    @Test
+    fun lockedDisplaysNeverReachTheScreenState() {
+        val state = GameState.empty().play(Move.Play(StoneColor.Black, BoardCoordinate(2, 2)))
+        val ownership = OwnershipEstimate(blackLikelyPoints = 1, whiteLikelyPoints = 2, neutralOrUnclearPoints = 3, threshold = 0.5)
+        fun screen(paidDisplays: PaidDisplays, isOn: Boolean = true, isGameEnded: Boolean = false, playerSetup: PlayerSetup = PlayerSetup()) =
+            buildGameScreenState(
+                defaultInput(gameState = state, showOwnershipOverlay = isOn, isGameEnded = isGameEnded, playerSetup = playerSetup, paidDisplays = paidDisplays).copy(
+                    uxOptions = KaTrainUxOptions(showOwnershipOverlay = isOn, showMoveReview = true),
+                    candidateMoves = listOf(CandidateMove(Move.Pass(StoneColor.White))),
+                    moveReviews = listOf(MoveReviewMarker(BoardCoordinate(2, 2), moveNumber = 1, tone = MoveReviewTone.Good)),
+                    scoreEstimate = ScoreEstimate(EngineStatus.ready("ready"), whiteWinRate = 0.4, whiteScoreLead = -3.5, ownership = ownership, summary = ""),
+                ),
+            )
+        val locked = PaidDisplays(eval = false, topMoves = false, moveReview = false)
+
+        screen(locked).let { shown ->
+            assertTrue(shown.analysis.candidateMoves.isEmpty())
+            assertTrue(shown.analysis.moveReviews.isEmpty())
+            assertFalse(shown.analysis.showsMoveReview)
+            assertNull(shown.score.ownership)
+            assertNull(shown.score.whiteScoreLead)
+            assertEquals(0.4, shown.score.whiteWinRate)
+        }
+        screen(Unlocked).let { shown ->
+            assertEquals(1, shown.analysis.candidateMoves.size)
+            assertEquals(1, shown.analysis.moveReviews.size)
+            assertTrue(shown.analysis.showsMoveReview)
+            assertEquals(ownership, shown.score.ownership)
+            assertEquals(-3.5, shown.score.whiteScoreLead)
+        }
+        // 켜지 않았으면 대국 중에는 없고, 끝난 판의 영역은 켜지 않았어도 있다(단추의 점수는 켠 사람에게만).
+        assertNull(screen(Unlocked, isOn = false).score.ownership)
+        screen(Unlocked, isOn = false, isGameEnded = true).let { ended ->
+            assertEquals(ownership, ended.score.ownership)
+            assertNull(ended.score.whiteScoreLead)
+        }
+        val rankMeasure = rankMeasurePlayerSetup(StoneColor.Black, KgsRank.kyu(18))
+        assertNull(screen(Unlocked, playerSetup = rankMeasure).score.ownership)
+        assertNull(screen(Unlocked, playerSetup = rankMeasure).score.whiteScoreLead)
+        assertEquals(ownership, screen(Unlocked, playerSetup = rankMeasure, isGameEnded = true).score.ownership)
     }
 
     @Test
@@ -393,6 +445,7 @@ class GameScreenStateTest {
         val input = buildGameScreenStateInput(
             controller = controller,
             uxOptions = KaTrainUxOptions(showMoveNumbers = true),
+            paidDisplays = Unlocked,
             engineName = "KataGo",
             engineDiagnostic = "ready",
             isEngineReady = true,
@@ -409,9 +462,7 @@ class GameScreenStateTest {
         assertEquals(PlayLevelSetting(level = 3), input.playLevel)
         assertEquals(StoneColor.White, input.matchSeats.current.player)
         assertTrue(input.topMovesEnabled)
-        assertEquals("analysis", input.candidateText)
         assertEquals("score", input.scoreText)
-        assertEquals("review", input.moveReviewText)
         assertTrue(input.uxOptions.showMoveNumbers)
         assertFalse(input.isAwaitingEngineTimeoutChoice)
     }
@@ -459,6 +510,7 @@ class GameScreenStateTest {
                 GoCoachScreenStateAssembler.Input(
                     controller = controller,
                     uxOptions = KaTrainUxOptions(),
+                    paidDisplays = Unlocked,
                     engineRuntime = GoCoachScreenStateAssembler.EngineRuntime(
                         name = "KataGo",
                         diagnostic = "ready",
@@ -534,6 +586,7 @@ class GameScreenStateTest {
             buildGameScreenStateInput(
                 controller = controller,
                 uxOptions = KaTrainUxOptions(),
+                paidDisplays = Unlocked,
                 engineName = "KataGo",
                 engineDiagnostic = "ready",
                 isEngineReady = true,
@@ -594,6 +647,7 @@ class GameScreenStateTest {
             GoCoachScreenStateAssembler.Input(
                 controller = controller,
                 uxOptions = KaTrainUxOptions(showMoveNumbers = true),
+                paidDisplays = Unlocked,
                 engineRuntime = GoCoachScreenStateAssembler.EngineRuntime(
                     name = "KataGo",
                     diagnostic = "ready",
@@ -631,6 +685,7 @@ class GameScreenStateTest {
         isGameEnded: Boolean = false,
         showOwnershipOverlay: Boolean = true,
         playerSetup: PlayerSetup = PlayerSetup(),
+        paidDisplays: PaidDisplays = Unlocked,
     ): GameScreenStateInput =
         GameScreenStateInput(
             gameState = gameState,
@@ -645,6 +700,7 @@ class GameScreenStateTest {
                 isEngineBlockingBusy = isEngineBlockingBusy,
             ),
             uxOptions = KaTrainUxOptions(showOwnershipOverlay = showOwnershipOverlay),
+            paidDisplays = paidDisplays,
             engineName = "KataGo",
             engineDiagnostic = "ready",
             engineProfile = EngineProfile(),
@@ -655,12 +711,7 @@ class GameScreenStateTest {
             analysisCacheStats = "entries=0, hits=0, misses=0",
             topMovesEnabled = topMovesEnabled,
             candidateMoves = emptyList(),
-            candidateText = "none",
-            reviewAnalysis = MoveAnalysisSnapshot.empty(gameState),
-            reviewCandidateMoves = emptyList(),
             moveReviews = emptyList(),
-            moveReviewText = "none",
-            lastMoveText = "None",
             scoreText = "No score estimate yet.",
             scoreEstimate = null,
             scoreSnapshots = emptyList(),
@@ -677,4 +728,8 @@ class GameScreenStateTest {
             setupRuleset = gameState.ruleset,
             isEngineBlockingBusy = isEngineBlockingBusy,
         )
+
+    private companion object {
+        val Unlocked = PaidDisplays(eval = true, topMoves = true, moveReview = true)
+    }
 }

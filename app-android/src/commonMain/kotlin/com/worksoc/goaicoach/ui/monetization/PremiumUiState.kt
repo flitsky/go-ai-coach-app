@@ -185,7 +185,7 @@ internal fun buildPremiumUiState(
     isPurchased = premiumState.source == PremiumSource.Purchase,
     adGrantExpiresAtMillis = premiumState.adGrantStartedAtMillis?.plus(PremiumState.AdGrantDurationMillis),
     // 구매 특전(#18)을 **여기 한 곳에서** 접는다. 인게임 게이팅이 전부 이 람다를 지나므로
-    // (`GamePlaySection`의 형세 보기·추천 수), 호출부를 하나도 고치지 않고 "지금 상대가 내가 산
+    // (`PaidFeatureGate`의 형세 보기·추천 수), 호출부를 하나도 고치지 않고 "지금 상대가 내가 산
     // 캐릭터면 열린다"가 성립한다 — 8.3절 1번이 걱정하던 "호출부 전부가 바뀐다"를 피한 자리다.
     resolve = { featureId ->
         FeatureAccessPolicy.resolve(featureId, premiumState, currentEpochMillis(), characterPerkActive)
@@ -361,8 +361,8 @@ internal fun PremiumUpsellDialog(
 /**
  * [PremiumUpsellDialog]의 3가지 선택지가 실제로 무엇을 하는지(결제는 실제 Google Play Billing
  * 구매 플로우를 띄우고 완료 시에만 활성화, 광고 시청은 실제 AdMob 리워드 광고를 로드/노출하고
- * 시청 완료 시에만 활성화, 아니요는 그냥 닫기)를 한 곳에 모아, 3개 호출부(`GameSetupLobby.kt`/
- * `GamePlaySection.kt`/`KaTrainUxPanels.kt`)가 각자 복붙하지 않게 한다. 각 호출부는 `visible`
+ * 시청 완료 시에만 활성화, 아니요는 그냥 닫기)를 한 곳에 모아, 호출부(`GameSetupLobby.kt`/
+ * `PaidFeatureGate.kt`/`ReplayAnalysis.kt`/`BoardScanScreen.kt`)가 각자 복붙하지 않게 한다. 각 호출부는 `visible`
  * 표시 여부만 로컬 상태로 들고, 닫힘 처리만 [onDismiss]로 넘기면 된다. [onAnyChoice]는 홈
  * 화면처럼 선택과 무관하게 항상 다음 화면으로 진행해야 하는 경우에만 쓴다.
  */

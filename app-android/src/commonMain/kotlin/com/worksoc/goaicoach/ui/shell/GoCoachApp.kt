@@ -128,12 +128,15 @@ import com.worksoc.goaicoach.ui.monetization.LocalBotCharacterUiState
 import com.worksoc.goaicoach.ui.monetization.LocalConsumableUiState
 import com.worksoc.goaicoach.ui.monetization.LocalPremiumUiState
 import com.worksoc.goaicoach.ui.monetization.OneShotAnalysisAutoClear
+import com.worksoc.goaicoach.ui.monetization.PaidFeatureGateHost
 import com.worksoc.goaicoach.ui.monetization.PremiumExpiryAutoDisableEffect
 import com.worksoc.goaicoach.ui.monetization.PremiumPurchaseRestoreEffect
 import com.worksoc.goaicoach.ui.monetization.buildBotCharacterUiState
 import com.worksoc.goaicoach.ui.monetization.buildConsumableUiState
 import com.worksoc.goaicoach.ui.monetization.buildPremiumUiState
+import com.worksoc.goaicoach.ui.monetization.paidDisplaysOf
 import com.worksoc.goaicoach.ui.monetization.rememberAppMonetization
+import com.worksoc.goaicoach.ui.monetization.rememberPaidFeatureGate
 import com.worksoc.goaicoach.ui.play.FinishedGameFlow
 import com.worksoc.goaicoach.ui.play.GoCoachContent
 import com.worksoc.goaicoach.ui.play.ProvisionalScoreRefineEffect
@@ -349,6 +352,7 @@ private fun GoCoachScreen(
     fun clearUndoEngineInterventionQuietWindow() { undoEngineInterventionQuietUntil = 0L; cancelUndoSync() }
     // 형세보기는 프리미엄 전용이라, 대국 종료 등에서 자동으로 부르는 이 함수가 권한 없이
     // showOwnershipOverlay를 켜면 새 대국을 시작해도 안 꺼지는 버튼이 남는다.
+    // 사용자가 누른 요청이 아니라 유료 기능의 문(`PaidFeatureGate`)을 지나지 않는다 — 차감도 구매 안내도 없이, 구독·광고 1시간일 때만 켠다.
     fun activateEndgameJudgementReview() {
         if (FeatureAccessPolicy.resolve(FeatureId.Eval, premiumState, currentEpochMillis()) !is FeatureAccess.Allowed) return
         uxOptions = uxOptions.copy(showOwnershipOverlay = true)
@@ -627,10 +631,13 @@ private fun GoCoachScreen(
         controllers.settingsController.refreshNewGamePreview()
         currentDestination = ScreenDestination.Home
     }
+    // 유료 기능의 문(#313) — 확인·차감·알림·구매 안내의 본체는 ui/monetization/PaidFeatureGate.kt에 있다. 값은 아래 `PaidFeatureGateHost`가 채운다.
+    val paidFeatureGate = rememberPaidFeatureGate()
     fun dispatch(event: GameUiEvent) {
         dispatchGameUiEvent(
             event = event,
             handlers = buildGameUiEventHandlers(
+                runPaidFeature = paidFeatureGate::run,
                 currentPlayer = { gameState.nextPlayer },
                 isTopMovesEnabled = { topMovesEnabled },
                 startConfiguredGame = {
@@ -642,7 +649,6 @@ private fun GoCoachScreen(
                 },
                 copyDebugReport = controllers.debugReportController::copy,
                 showEngineBenchmark = controllers.benchmarkController::showResult,
-                requestScoreEstimate = controllers.scoreEstimateController::request,
                 toggleEvalWithGradient = { uxOptions = uxOptions.applyEvalActivation(onEvalGradientActivated = controllers.scoreEstimateController::request) },
                 showTopMoves = controllers.topMovesController::showForCurrentState,
                 hideTopMoves = controllers.topMovesController::hide,
@@ -662,7 +668,7 @@ private fun GoCoachScreen(
                 changeBoardSize = controllers.settingsController::changeBoardSize,
                 changeScoringRule = controllers.scoringRuleController::change,
                 changeKomi = controllers.settingsController::changeKomi,
-                changeUxOptions = { options -> uxOptions = options },
+                updateUxOptions = { change -> uxOptions = change(uxOptions) },
                 changeHandicapCount = controllers.settingsController::changeHandicapCount,
                 reportEngineTurnWatchdogTriggered = { elapsedMillis, thresholdMillis ->
                     diagnosticEventLog.append(
@@ -731,10 +737,31 @@ private fun GoCoachScreen(
         )
     }
 
+    // 봇 캐릭터 수집 상태 — #8이 배선을 남겨 둔 자리를 #10이 채운다(본체는 ui/monetization/BotCharacterUiState.kt).
+    // 프리미엄 배선보다 **먼저** 만드는 이유: 구매 특전(#18) 판정에 지금 상대와 컬렉션이 필요하다.
+    // 이 묶음 전체가 화면 상태보다 **먼저** 서는 이유: 잠긴 값은 화면 상태에 싣기 전에 거른다(`paidDisplays`, #313).
+    val monetization = rememberAppMonetization()
+    val botCharacterUiState = buildBotCharacterUiState(monetization)
+    val characterPerkActive = isBotCharacterPerkActive(matchOpponentCharacter(playerSetup), botCharacterUiState.collection)
+    // 프리미엄 배선(활성화 판정·저장·클레임 규칙)의 본체는 ui/monetization/PremiumUiState.kt의
+    // buildPremiumUiState에 있다 — PremiumPurchaseGlue.kt와 같은 이유로 이 셸 밖에 뒀다.
+    val premiumUiState = buildPremiumUiState(
+        premiumState = premiumState,
+        store = premiumStateStore,
+        monetization = monetization,
+        diagnosticEventLog = diagnosticEventLog,
+        characterPerkActive = characterPerkActive,
+        onStateChanged = { nextState -> premiumState = nextState },
+    )
+
+    // 소모품 재고/단발성 상태 배선의 본체는 ui/monetization/ConsumableUiState.kt에 있다(위와 같은 이유).
+    val consumableUiState = buildConsumableUiState(runtimeState.matchGeneration, isFreeUseMatch(playerSetup)) { next -> premiumState = next }
+
     val screenState = GoCoachScreenStateAssembler.assemble(
         GoCoachScreenStateAssembler.Input(
             controller = sessionSnapshot,
             uxOptions = uxOptions,
+            paidDisplays = paidDisplaysOf(premiumUiState, consumableUiState, gameState.moves.size, isGameEnded),
             engineRuntime = GoCoachScreenStateAssembler.EngineRuntime(
                 name = engineName,
                 diagnostic = engineDiagnostic,
@@ -820,28 +847,9 @@ private fun GoCoachScreen(
         )
     }
 
-    // 봇 캐릭터 수집 상태 — #8이 배선을 남겨 둔 자리를 #10이 채운다(본체는 ui/monetization/BotCharacterUiState.kt).
-    // 프리미엄 배선보다 **먼저** 만드는 이유: 구매 특전(#18) 판정에 지금 상대와 컬렉션이 필요하다.
-    val monetization = rememberAppMonetization()
-    val botCharacterUiState = buildBotCharacterUiState(monetization)
-    val characterPerkActive = isBotCharacterPerkActive(matchOpponentCharacter(playerSetup), botCharacterUiState.collection)
-    // 프리미엄 배선(활성화 판정·저장·클레임 규칙)의 본체는 ui/monetization/PremiumUiState.kt의
-    // buildPremiumUiState에 있다 — PremiumPurchaseGlue.kt와 같은 이유로 이 셸 밖에 뒀다.
-    val premiumUiState = buildPremiumUiState(
-        premiumState = premiumState,
-        store = premiumStateStore,
-        monetization = monetization,
-        diagnosticEventLog = diagnosticEventLog,
-        characterPerkActive = characterPerkActive,
-        onStateChanged = { nextState -> premiumState = nextState },
-    )
-
     PremiumPurchaseRestoreEffect(monetization, diagnosticEventLog, premiumState, MatchInPlay(runtimeState.matchGeneration, inProgress = (!isGameEnded && gameState.moves.isNotEmpty()) || currentDestination == ScreenDestination.InGame)) { nextState ->
         premiumState = premiumStateStore.saveMergingClaimedFeatures(nextState)
     }
-
-    // 소모품 재고/단발성 상태 배선의 본체는 ui/monetization/ConsumableUiState.kt에 있다(위와 같은 이유).
-    val consumableUiState = buildConsumableUiState(runtimeState.matchGeneration, isFreeUseMatch(playerSetup)) { next -> premiumState = next }
 
     // 프리미엄 만료/해제 시 형세보기·추천수 토글을 되끄는 효과 — 본체는 ui/monetization/PremiumUiState.kt에 있다(위와 같은 이유).
     PremiumExpiryAutoDisableEffect(premiumState, topMovesEnabled, uxOptions.showOwnershipOverlay, consumableUiState, diagnosticEventLog, characterPerkActive, controllers.topMovesController::hide) { uxOptions = uxOptions.copy(showOwnershipOverlay = false) }
@@ -879,6 +887,7 @@ private fun GoCoachScreen(
             },
         ),
     ) {
+    PaidFeatureGateHost(paidFeatureGate, screenState, runtimeState.matchGeneration)
     // 받아 가지 않은 출석 보상이 있으면 홈 위에 Claim 다이얼로그를 띄운다(킥오프 플랜 5.1절) —
     // 체크인/지급/상태는 전부 ui/monetization/AttendanceRewardClaimDialog.kt가 들고 있다(상태 훅 예산 절약).
     //

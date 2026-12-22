@@ -1,5 +1,7 @@
 package com.worksoc.goaicoach.presentation
 
+import com.worksoc.goaicoach.application.premium.state.FeatureId
+import com.worksoc.goaicoach.application.premium.state.PaidFeatureRequest
 import com.worksoc.goaicoach.application.savedgame.SavedGameSnapshot
 import com.worksoc.goaicoach.match.AutoPlayDelaySetting
 import com.worksoc.goaicoach.match.PlayerSetup
@@ -21,7 +23,7 @@ class GameUiEventDispatchTest {
     fun dispatchToggleTopMovesCallsShowOrHideFromCurrentState() {
         val calls = mutableListOf<String>()
         var enabled = false
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             isTopMovesEnabled = { enabled },
             showTopMoves = {
                 calls += "show"
@@ -43,7 +45,7 @@ class GameUiEventDispatchTest {
     @Test
     fun dispatchEngineStuckChoicesReachTheirOwnHandlers() {
         val calls = mutableListOf<String>()
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             forceResetEngine = { calls += "restart" },
             retryTimedOutAiTurn = { calls += "retry" },
         )
@@ -58,7 +60,7 @@ class GameUiEventDispatchTest {
     @Test
     fun dispatchAiResignationAnswersCarryTheChoice() {
         val answers = mutableListOf<Boolean>()
-        val handlers = handlers(answerAiResignation = { accepted -> answers += accepted })
+        val handlers = gameUiEventHandlers(answerAiResignation = { accepted -> answers += accepted })
 
         dispatchGameUiEvent(GameUiEvent.AnswerAiResignation(accepted = true), handlers)
         dispatchGameUiEvent(GameUiEvent.AnswerAiResignation(accepted = false), handlers)
@@ -70,7 +72,7 @@ class GameUiEventDispatchTest {
     @Test
     fun dispatchRestartTurnClockRoutesToHandler() {
         val calls = mutableListOf<String>()
-        val handlers = handlers(restartTurnClock = { calls += "restartClock" })
+        val handlers = gameUiEventHandlers(restartTurnClock = { calls += "restartClock" })
 
         dispatchGameUiEvent(GameUiEvent.RestartTurnClock, handlers)
 
@@ -81,7 +83,7 @@ class GameUiEventDispatchTest {
     fun dispatchPlayAtAndPassSubmitMoveForCurrentPlayer() {
         val submitted = mutableListOf<Move>()
         val coordinate = BoardCoordinate.fromLabel("E5", BoardSize.Nine)
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             currentPlayer = { StoneColor.White },
             submitMove = { move -> submitted += move },
         )
@@ -101,7 +103,7 @@ class GameUiEventDispatchTest {
     @Test
     fun dispatchResignRoutesToResignHandler() {
         val calls = mutableListOf<String>()
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             resignCurrentGame = { calls += "resign" },
         )
 
@@ -120,7 +122,7 @@ class GameUiEventDispatchTest {
             topMovesEnabled = true,
             savedAtMillis = 123L,
         )
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             dismissResumePrompt = { calls += "dismiss" },
             restoreSavedSession = { restored ->
                 calls += "restore:${restored.savedAtMillis}"
@@ -136,7 +138,7 @@ class GameUiEventDispatchTest {
     @Test
     fun dispatchChangeAutoPlayDelayRoutesToHandler() {
         var selected = AutoPlayDelaySetting.Default
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             changeAutoPlayDelay = { setting -> selected = setting },
         )
 
@@ -149,7 +151,7 @@ class GameUiEventDispatchTest {
     fun dispatchChangeSearchTimeSettingsRoutesToHandler() {
         var selected = SearchTimeSettings()
         val next = SearchTimeSettings(SearchTimeLimit.WithinThreeSeconds)
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             changeSearchTimeSettings = { settings -> selected = settings },
         )
 
@@ -161,7 +163,7 @@ class GameUiEventDispatchTest {
     @Test
     fun manualBenchmarkMenuEventRoutesToHandler() {
         val calls = mutableListOf<String>()
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             showEngineBenchmark = { calls += "benchmark" },
         )
 
@@ -174,7 +176,7 @@ class GameUiEventDispatchTest {
     @Test
     fun dispatchToggleEvalWithGradientRoutesToHandler() {
         val calls = mutableListOf<String>()
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             toggleEvalWithGradient = { calls += "evalWithGradient" },
         )
 
@@ -186,7 +188,7 @@ class GameUiEventDispatchTest {
     @Test
     fun dispatchChangeBoardSizeRoutesToHandler() {
         var selected = BoardSize.Nine
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             changeBoardSize = { boardSize -> selected = boardSize },
         )
 
@@ -203,7 +205,7 @@ class GameUiEventDispatchTest {
     @Test
     fun dispatchChangeHandicapCountRoutesToHandler() {
         var selected = 0
-        val handlers = handlers(
+        val handlers = gameUiEventHandlers(
             changeHandicapCount = { count -> selected = count },
         )
 
@@ -212,65 +214,55 @@ class GameUiEventDispatchTest {
         assertEquals(3, selected)
     }
 
-    private fun handlers(
-        currentPlayer: () -> StoneColor = { StoneColor.Black },
-        isTopMovesEnabled: () -> Boolean = { false },
-        startConfiguredGame: () -> Unit = {},
-        copyDebugReport: () -> Unit = {},
-        showEngineBenchmark: () -> Unit = {},
-        requestScoreEstimate: () -> Unit = {},
-        toggleEvalWithGradient: () -> Unit = {},
-        showTopMoves: () -> Unit = {},
-        hideTopMoves: () -> Unit = {},
-        undoLastTurn: () -> Unit = {},
-        submitMove: (Move) -> Unit = {},
-        resignCurrentGame: () -> Unit = {},
-        dismissResumePrompt: () -> Unit = {},
-        acceptCacheOptimizationPrompt: () -> Unit = {},
-        dismissCacheOptimizationPrompt: () -> Unit = {},
-        restoreSavedSession: (SavedGameSnapshot) -> Unit = {},
-        changePlayerSetup: (PlayerSetup) -> Unit = {},
-        changeAutoPlayDelay: (AutoPlayDelaySetting) -> Unit = {},
-        changeSearchTimeSettings: (SearchTimeSettings) -> Unit = {},
-        changeBoardSize: (BoardSize) -> Unit = {},
-        changeScoringRule: (Ruleset) -> Unit = {},
-        changeKomi: (Double) -> Unit = {},
-        changeUxOptions: (KaTrainUxOptions) -> Unit = {},
-        changeHandicapCount: (Int) -> Unit = {},
-        forceResetEngine: () -> Unit = {},
-        retryTimedOutAiTurn: () -> Unit = {},
-        answerAiResignation: (Boolean) -> Unit = {},
-        restartTurnClock: () -> Unit = {},
-    ): GameUiEventHandlers =
-        buildGameUiEventHandlers(
-            currentPlayer = currentPlayer,
-            isTopMovesEnabled = isTopMovesEnabled,
-            startConfiguredGame = startConfiguredGame,
-            copyDebugReport = copyDebugReport,
-            showEngineBenchmark = showEngineBenchmark,
-            requestScoreEstimate = requestScoreEstimate,
-            toggleEvalWithGradient = toggleEvalWithGradient,
-            showTopMoves = showTopMoves,
-            hideTopMoves = hideTopMoves,
-            undoLastTurn = undoLastTurn,
-            submitMove = submitMove,
-            resignCurrentGame = resignCurrentGame,
-            dismissResumePrompt = dismissResumePrompt,
-            acceptCacheOptimizationPrompt = acceptCacheOptimizationPrompt,
-            dismissCacheOptimizationPrompt = dismissCacheOptimizationPrompt,
-            restoreSavedSession = restoreSavedSession,
-            changePlayerSetup = changePlayerSetup,
-            changeAutoPlayDelay = changeAutoPlayDelay,
-            changeSearchTimeSettings = changeSearchTimeSettings,
-            changeBoardSize = changeBoardSize,
-            changeScoringRule = changeScoringRule,
-            changeKomi = changeKomi,
-            changeUxOptions = changeUxOptions,
-            changeHandicapCount = changeHandicapCount,
-            reportEngineTurnWatchdogTriggered = { _, _ -> },
-            forceResetEngine = forceResetEngine,
-            retryTimedOutAiTurn = retryTimedOutAiTurn,
-            answerAiResignation = answerAiResignation,
-            restartTurnClock = restartTurnClock,
+    /**
+     * 백로그 #313 — 유료 기능의 이벤트는 **문을 지나야만** 실행된다. 문이 받지 않으면 화면이 무엇을 보내든 아무 일도 없다.
+     * 어느 이벤트가 어느 요청이 되는지도 여기서 고정한다 — 「매 수마다」 스위치가 단추로 읽히면 1회권을 먹는다.
+     */
+    @Test
+    fun paidEventsRunOnlyThroughTheGate() {
+        val ran = mutableListOf<String>()
+        val asked = mutableListOf<PaidFeatureRequest>()
+        var isGateOpen = false
+        val handlers = gameUiEventHandlers(
+            runPaidFeature = { request, action -> asked += request; if (isGateOpen) action() },
+            toggleEvalWithGradient = { ran += "eval" },
+            showTopMoves = { ran += "showTopMoves" },
+            hideTopMoves = { ran += "hideTopMoves" },
+            undoLastTurn = { ran += "undo" },
+            updateUxOptions = { ran += "options" },
         )
+        val events = listOf(
+            GameUiEvent.ToggleEvalWithGradient to PaidFeatureRequest.ThisMove(FeatureId.Eval),
+            GameUiEvent.ToggleTopMoves to PaidFeatureRequest.ThisMove(FeatureId.TopMoves),
+            GameUiEvent.UndoLastTurn to PaidFeatureRequest.UndoOnce,
+            GameUiEvent.ChangeEveryMoveDisplay(EveryMoveDisplay.Eval, enabled = true) to PaidFeatureRequest.EveryMove(FeatureId.Eval, turningOn = true),
+            GameUiEvent.ChangeEveryMoveDisplay(EveryMoveDisplay.TopMoves, enabled = false) to PaidFeatureRequest.EveryMove(FeatureId.TopMoves, turningOn = false),
+            GameUiEvent.ChangeEveryMoveDisplay(EveryMoveDisplay.MoveReview, enabled = true) to PaidFeatureRequest.EveryMove(FeatureId.MoveReview, turningOn = true),
+        )
+
+        events.forEach { (event, _) -> dispatchGameUiEvent(event, handlers) }
+        assertEquals("문이 닫혔는데 유료 기능이 실행됐다.", emptyList<String>(), ran)
+        assertEquals(events.map { it.second }, asked)
+
+        isGateOpen = true
+        events.forEach { (event, _) -> dispatchGameUiEvent(event, handlers) }
+        assertEquals(listOf("eval", "showTopMoves", "undo", "options", "hideTopMoves", "options"), ran)
+    }
+
+    /** 표시 설정 이벤트로는 유료 표시 둘을 켤 수 없다(#313) — 나머지 설정은 보낸 대로 바뀐다. */
+    @Test
+    fun changingTheFreeOptionsNeverTurnsAPaidDisplayOn() {
+        var options = KaTrainUxOptions()
+        val handlers = gameUiEventHandlers(
+            runPaidFeature = { _, _ -> },
+            updateUxOptions = { change -> options = change(options) },
+        )
+
+        dispatchGameUiEvent(
+            GameUiEvent.ChangeUxOptions(KaTrainUxOptions(showCoordinates = true, showOwnershipOverlay = true, showMoveReview = true)),
+            handlers,
+        )
+
+        assertEquals(KaTrainUxOptions(showCoordinates = true), options)
+    }
 }

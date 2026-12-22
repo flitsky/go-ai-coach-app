@@ -18,10 +18,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.worksoc.goaicoach.application.premium.state.FeatureAccess
 import com.worksoc.goaicoach.application.premium.state.FeatureId
+import com.worksoc.goaicoach.presentation.EveryMoveDisplay
 import com.worksoc.goaicoach.presentation.KaTrainUxOptions
 import com.worksoc.goaicoach.ui.designsystem.AppElevation
 import com.worksoc.goaicoach.ui.designsystem.AppRadius
@@ -48,7 +46,6 @@ import com.worksoc.goaicoach.ui.l10n.gameMenuButtonLabelFor
 import com.worksoc.goaicoach.ui.l10n.largeHeldStoneLabelFor
 import com.worksoc.goaicoach.ui.l10n.menuSectionTitleFor
 import com.worksoc.goaicoach.ui.monetization.LocalPremiumUiState
-import com.worksoc.goaicoach.ui.monetization.PremiumUpsellDialogHost
 
 @Composable
 internal fun KaTrainUxMenuButton(
@@ -73,20 +70,15 @@ internal fun KaTrainUxMenuButton(
 internal fun KaTrainUxMenuPanel(
     options: KaTrainUxOptions,
     onOptionsChange: (KaTrainUxOptions) -> Unit,
-    isTopMovesEveryMove: Boolean = false,
-    onTopMovesEveryMoveChange: (Boolean) -> Unit = {},
+    isTopMovesEveryMove: Boolean,
+    /** 「매 수마다」 스위치 셋 — ⚠️ 여기서 권한을 확인하지 않는다. 잠겨 있으면 화면 밖의 문(`PaidFeatureGate`)이 구매 안내를 띄운다(#313). */
+    onEveryMoveDisplayChange: (EveryMoveDisplay, Boolean) -> Unit,
     settingsSectionHeader: (@Composable (MenuSection) -> Unit)? = null,
     afterAiCoach: @Composable () -> Unit = {},
 ) {
     val strings = LocalUiStrings.current
     val premium = LocalPremiumUiState.current
-    var showPremiumUpsellDialog by remember { mutableStateOf(false) }
     val columnGap = (screenWidthDp() * 0.05f).dp
-
-    PremiumUpsellDialogHost(
-        visible = showPremiumUpsellDialog,
-        onDismiss = { showPremiumUpsellDialog = false },
-    )
 
     // ## 묶음 셋을 두 모양으로 그린다(#261)
     // ☰ 대국 메뉴: 카드 **하나** 안에 소제목 셋(지금까지의 모양 그대로). 설정 화면: 묶음마다 **카드 밖 절 제목**([settingsSectionHeader]) +
@@ -222,13 +214,7 @@ internal fun KaTrainUxMenuPanel(
                     modifier = Modifier.weight(1f),
                     labelColor = PremiumGoldDeep,
                     switchAlpha = if (evalAllowed) 1f else 0.5f,
-                    onCheckedChange = {
-                        if (evalAllowed) {
-                            onOptionsChange(options.copy(showOwnershipOverlay = it))
-                        } else {
-                            showPremiumUpsellDialog = true
-                        }
-                    },
+                    onCheckedChange = { onEveryMoveDisplayChange(EveryMoveDisplay.Eval, it) },
                 )
                 Spacer(modifier = Modifier.width(columnGap))
                 OptionSwitchCell(
@@ -237,13 +223,7 @@ internal fun KaTrainUxMenuPanel(
                     modifier = Modifier.weight(1f),
                     labelColor = PremiumGoldDeep,
                     switchAlpha = if (topMovesAllowed) 1f else 0.5f,
-                    onCheckedChange = {
-                        if (topMovesAllowed) {
-                            onTopMovesEveryMoveChange(it)
-                        } else {
-                            showPremiumUpsellDialog = true
-                        }
-                    },
+                    onCheckedChange = { onEveryMoveDisplayChange(EveryMoveDisplay.TopMoves, it) },
                 )
             }
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -254,13 +234,7 @@ internal fun KaTrainUxMenuPanel(
                     modifier = Modifier.weight(1f),
                     labelColor = PremiumGoldDeep,
                     switchAlpha = if (moveReviewAllowed) 1f else 0.5f,
-                    onCheckedChange = {
-                        if (moveReviewAllowed) {
-                            onOptionsChange(options.copy(showMoveReview = it))
-                        } else {
-                            showPremiumUpsellDialog = true
-                        }
-                    },
+                    onCheckedChange = { onEveryMoveDisplayChange(EveryMoveDisplay.MoveReview, it) },
                 )
                 Spacer(modifier = Modifier.width(columnGap))
                 Spacer(modifier = Modifier.weight(1f))

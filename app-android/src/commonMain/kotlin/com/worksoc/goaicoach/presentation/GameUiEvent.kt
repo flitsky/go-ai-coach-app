@@ -1,5 +1,7 @@
 package com.worksoc.goaicoach.presentation
 
+import com.worksoc.goaicoach.application.premium.state.FeatureId
+import com.worksoc.goaicoach.application.premium.state.PaidFeatureRequest
 import com.worksoc.goaicoach.application.savedgame.SavedGameSnapshot
 import com.worksoc.goaicoach.match.AutoPlayDelaySetting
 import com.worksoc.goaicoach.match.PlayerSetup
@@ -10,13 +12,30 @@ import com.worksoc.goaicoach.shared.domain.Ruleset
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.policy.SearchTimeSettings
 
+/** 대국 메뉴·설정의 「매 수마다」 스위치 셋 — 저마다 유료 기능 하나에 묶인다(백로그 #313). */
+internal enum class EveryMoveDisplay(val featureId: FeatureId) {
+    Eval(FeatureId.Eval),
+    TopMoves(FeatureId.TopMoves),
+    MoveReview(FeatureId.MoveReview),
+}
+
 internal sealed interface GameUiEvent {
     data object StartConfiguredGame : GameUiEvent
     data object CopyDebugReport : GameUiEvent
     data object ShowEngineBenchmark : GameUiEvent
-    data object RequestScoreEstimate : GameUiEvent
+
+    /** 대국 화면의 「추천 수」 단추 — 이번 수 동안의 표시다. 상시 표시는 [ChangeEveryMoveDisplay]. */
     data object ToggleTopMoves : GameUiEvent
+
+    /** 대국 화면의 「형세 보기」 단추 — 위와 같다. */
     data object ToggleEvalWithGradient : GameUiEvent
+
+    /** 메뉴·설정의 「매 수마다」 스위치. 단추와 다른 이벤트인 것이 중요하다 — 값을 치르는 길이 다르다([PaidFeatureRequest]). */
+    data class ChangeEveryMoveDisplay(
+        val display: EveryMoveDisplay,
+        val enabled: Boolean,
+    ) : GameUiEvent
+
     data object UndoLastTurn : GameUiEvent
     data object Pass : GameUiEvent
     data object ResignCurrentGame : GameUiEvent
@@ -65,6 +84,7 @@ internal sealed interface GameUiEvent {
         val komi: Double,
     ) : GameUiEvent
 
+    /** 표시 설정을 바꾼다. ⚠️ 유료 표시(「매 수마다」 형세 · 착수 평가)는 이 이벤트로 켜지지 않는다 — [ChangeEveryMoveDisplay]뿐이다. */
     data class ChangeUxOptions(
         val options: KaTrainUxOptions,
     ) : GameUiEvent
@@ -92,12 +112,16 @@ internal sealed interface GameUiEvent {
 }
 
 internal data class GameUiEventHandlers(
+    /**
+     * **유료 기능의 문**(백로그 #313) — 형세 · 추천 수 · 무르기 · 「매 수마다」는 전부 이것을 지나야 실행된다. 넘긴 동작을 부를지, 값을
+     * 받고 부를지, 구매 안내를 띄울지는 문(`PaidFeatureGate`)이 정한다. ⚠️ **기본값을 두지 않는다** — 빠뜨리면 확인 없이 열린다.
+     */
+    val runPaidFeature: (request: PaidFeatureRequest, action: () -> Unit) -> Unit,
     val currentPlayer: () -> StoneColor,
     val isTopMovesEnabled: () -> Boolean,
     val startConfiguredGame: () -> Unit,
     val copyDebugReport: () -> Unit,
     val showEngineBenchmark: () -> Unit,
-    val requestScoreEstimate: () -> Unit,
     val toggleEvalWithGradient: () -> Unit,
     val showTopMoves: () -> Unit,
     val hideTopMoves: () -> Unit,
@@ -114,7 +138,8 @@ internal data class GameUiEventHandlers(
     val changeBoardSize: (BoardSize) -> Unit,
     val changeScoringRule: (Ruleset) -> Unit,
     val changeKomi: (Double) -> Unit,
-    val changeUxOptions: (KaTrainUxOptions) -> Unit,
+    /** 표시 설정을 고쳐 쓴다 — 무엇을 고칠 수 있는지는 [dispatchGameUiEvent]가 정하고, 셸은 받은 대로 적용만 한다. */
+    val updateUxOptions: ((KaTrainUxOptions) -> KaTrainUxOptions) -> Unit,
     val changeHandicapCount: (Int) -> Unit,
     val reportEngineTurnWatchdogTriggered: (elapsedMillis: Long, thresholdMillis: Long) -> Unit,
     val forceResetEngine: () -> Unit,
@@ -124,12 +149,12 @@ internal data class GameUiEventHandlers(
 )
 
 internal fun buildGameUiEventHandlers(
+    runPaidFeature: (request: PaidFeatureRequest, action: () -> Unit) -> Unit,
     currentPlayer: () -> StoneColor,
     isTopMovesEnabled: () -> Boolean,
     startConfiguredGame: () -> Unit,
     copyDebugReport: () -> Unit,
     showEngineBenchmark: () -> Unit,
-    requestScoreEstimate: () -> Unit,
     toggleEvalWithGradient: () -> Unit,
     showTopMoves: () -> Unit,
     hideTopMoves: () -> Unit,
@@ -146,7 +171,7 @@ internal fun buildGameUiEventHandlers(
     changeBoardSize: (BoardSize) -> Unit,
     changeScoringRule: (Ruleset) -> Unit,
     changeKomi: (Double) -> Unit,
-    changeUxOptions: (KaTrainUxOptions) -> Unit,
+    updateUxOptions: ((KaTrainUxOptions) -> KaTrainUxOptions) -> Unit,
     changeHandicapCount: (Int) -> Unit,
     reportEngineTurnWatchdogTriggered: (elapsedMillis: Long, thresholdMillis: Long) -> Unit,
     forceResetEngine: () -> Unit,
@@ -155,12 +180,12 @@ internal fun buildGameUiEventHandlers(
     restartTurnClock: () -> Unit = {},
 ): GameUiEventHandlers =
     GameUiEventHandlers(
+        runPaidFeature = runPaidFeature,
         currentPlayer = currentPlayer,
         isTopMovesEnabled = isTopMovesEnabled,
         startConfiguredGame = startConfiguredGame,
         copyDebugReport = copyDebugReport,
         showEngineBenchmark = showEngineBenchmark,
-        requestScoreEstimate = requestScoreEstimate,
         toggleEvalWithGradient = toggleEvalWithGradient,
         showTopMoves = showTopMoves,
         hideTopMoves = hideTopMoves,
@@ -177,7 +202,7 @@ internal fun buildGameUiEventHandlers(
         changeBoardSize = changeBoardSize,
         changeScoringRule = changeScoringRule,
         changeKomi = changeKomi,
-        changeUxOptions = changeUxOptions,
+        updateUxOptions = updateUxOptions,
         changeHandicapCount = changeHandicapCount,
         reportEngineTurnWatchdogTriggered = reportEngineTurnWatchdogTriggered,
         forceResetEngine = forceResetEngine,
@@ -194,16 +219,22 @@ internal fun dispatchGameUiEvent(
         GameUiEvent.StartConfiguredGame -> handlers.startConfiguredGame()
         GameUiEvent.CopyDebugReport -> handlers.copyDebugReport()
         GameUiEvent.ShowEngineBenchmark -> handlers.showEngineBenchmark()
-        GameUiEvent.RequestScoreEstimate -> handlers.requestScoreEstimate()
-        GameUiEvent.ToggleEvalWithGradient -> handlers.toggleEvalWithGradient()
-        GameUiEvent.ToggleTopMoves -> {
-            if (handlers.isTopMovesEnabled()) {
-                handlers.hideTopMoves()
-            } else {
-                handlers.showTopMoves()
+        GameUiEvent.ToggleEvalWithGradient ->
+            handlers.runPaidFeature(PaidFeatureRequest.ThisMove(FeatureId.Eval), handlers.toggleEvalWithGradient)
+        GameUiEvent.ToggleTopMoves ->
+            handlers.runPaidFeature(PaidFeatureRequest.ThisMove(FeatureId.TopMoves)) {
+                if (handlers.isTopMovesEnabled()) handlers.hideTopMoves() else handlers.showTopMoves()
             }
-        }
-        GameUiEvent.UndoLastTurn -> handlers.undoLastTurn()
+        is GameUiEvent.ChangeEveryMoveDisplay ->
+            handlers.runPaidFeature(PaidFeatureRequest.EveryMove(event.display.featureId, turningOn = event.enabled)) {
+                when (event.display) {
+                    // 추천 수는 표시 설정이 아니라 세션 설정에 있다.
+                    EveryMoveDisplay.TopMoves -> if (event.enabled) handlers.showTopMoves() else handlers.hideTopMoves()
+                    EveryMoveDisplay.Eval -> handlers.updateUxOptions { it.copy(showOwnershipOverlay = event.enabled) }
+                    EveryMoveDisplay.MoveReview -> handlers.updateUxOptions { it.copy(showMoveReview = event.enabled) }
+                }
+            }
+        GameUiEvent.UndoLastTurn -> handlers.runPaidFeature(PaidFeatureRequest.UndoOnce, handlers.undoLastTurn)
         GameUiEvent.Pass -> handlers.submitMove(Move.Pass(handlers.currentPlayer()))
         GameUiEvent.ResignCurrentGame -> handlers.resignCurrentGame()
         GameUiEvent.DismissResumePrompt -> handlers.dismissResumePrompt()
@@ -219,7 +250,7 @@ internal fun dispatchGameUiEvent(
         is GameUiEvent.ChangeBoardSize -> handlers.changeBoardSize(event.boardSize)
         is GameUiEvent.ChangeScoringRule -> handlers.changeScoringRule(event.ruleset)
         is GameUiEvent.ChangeKomi -> handlers.changeKomi(event.komi)
-        is GameUiEvent.ChangeUxOptions -> handlers.changeUxOptions(event.options)
+        is GameUiEvent.ChangeUxOptions -> handlers.updateUxOptions { it.withFreeOptionsOf(event.options) }
         is GameUiEvent.ChangeHandicapCount -> handlers.changeHandicapCount(event.count)
         is GameUiEvent.ReportEngineTurnWatchdogTriggered ->
             handlers.reportEngineTurnWatchdogTriggered(event.elapsedMillis, event.thresholdMillis)

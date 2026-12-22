@@ -1,12 +1,14 @@
 package com.worksoc.goaicoach.presentation
 
 import com.worksoc.goaicoach.application.engine.operation.EngineActivityIndicator
+import com.worksoc.goaicoach.application.premium.state.PaidDisplays
 import com.worksoc.goaicoach.application.session.GameSessionControllerState
 
 internal object GoCoachScreenStateAssembler {
     data class Input(
         val controller: GameSessionControllerState,
         val uxOptions: KaTrainUxOptions,
+        val paidDisplays: PaidDisplays,
         val engineRuntime: EngineRuntime,
         val displayRuntime: DisplayRuntime,
     )
@@ -33,6 +35,7 @@ internal object GoCoachScreenStateAssembler {
             buildGameScreenStateInput(
                 controller = input.controller,
                 uxOptions = input.uxOptions,
+                paidDisplays = input.paidDisplays,
                 engineName = input.engineRuntime.name,
                 engineDiagnostic = input.engineRuntime.diagnostic,
                 isEngineReady = input.engineRuntime.isReady,
