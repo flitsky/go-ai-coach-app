@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -89,6 +90,9 @@ internal fun GameRecordsScreen(
         }
     }
 
+    // ⚠️ 목록의 스크롤은 아래 `return`보다 **위에서** 든다 — 판을 연 동안 목록이 컴포지션을 떠나므로, 안에서 만들면 돌아왔을 때 맨 위로 튄다(#315).
+    val listState = rememberLazyListState()
+
     opened?.let { current ->
         GameRecordViewer(
             opened = current,
@@ -108,6 +112,7 @@ internal fun GameRecordsScreen(
     ) {
         StudyScreenHeader(title = gameRecordsTitleFor(language), onBackClick = onBackClick)
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding(),

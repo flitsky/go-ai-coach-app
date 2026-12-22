@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -161,6 +162,8 @@ internal fun GameHistoryScreen(
     val visibleEntries = visibleGameHistoryEntries(entries, hideShortGames)
     // 대국 화면에서 왔는가 — 다시보기의 **나가는 문**과 덮어쓰기 경고를 함께 가른다(백로그 #185).
     var cameFromGame by remember { mutableStateOf(false) }
+    // ⚠️ 목록의 스크롤은 아래 `return`보다 **위에서** 든다 — 다시보기를 연 동안 목록이 컴포지션을 떠나므로, 안에서 만들면 돌아왔을 때 맨 위로 튄다(#315).
+    val listState = rememberLazyListState()
     opened?.let { (entry, replay) ->
         // `hasResumableSession`이면 먼저 묻고, 아니면 곧바로 갈라진다 — 확인 팝업을 두 번
         // 겹치지 않는다(2026-09-20 결정: 버튼 라벨이 이미 "17수부터 새 대국"이라 말한다).
@@ -355,7 +358,7 @@ internal fun GameHistoryScreen(
                 )
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 items(visibleEntries) { entry ->
                     GameHistoryRow(
                         entry = entry,

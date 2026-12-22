@@ -90,6 +90,9 @@ internal fun LifeAndDeathTrackScreen(
     var opened by remember { mutableStateOf<OpenedProblem?>(null) }
     val units = remember(category) { lifeAndDeathUnitsFor(category) }
 
+    // ⚠️ 목록의 스크롤은 아래 `return`보다 **위에서** 든다 — 문제를 푸는 동안 목록이 컴포지션을 떠나므로, 안에서 만들면 돌아왔을 때 맨 위로 튄다(#315).
+    val listScroll = rememberScrollState()
+
     opened?.let { problem ->
         LifeAndDeathProblemScreen(
             units = units,
@@ -119,7 +122,7 @@ internal fun LifeAndDeathTrackScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(listScroll)
                 .navigationBarsPadding()
                 .padding(horizontal = AppSpacing.Space16),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Space12),

@@ -71,6 +71,9 @@ internal fun StudyLessonTrackScreen(
     // ⚠️ 갈래가 바뀌면 열려 있던 단원을 버린다 — 키가 없으면 다른 갈래의 단원이 그대로 열린다.
     var openedLesson by remember(track) { mutableStateOf<StudyLessonId?>(null) }
 
+    // ⚠️ 목록의 스크롤은 아래 `return`보다 **위에서** 든다 — 단원을 연 동안 목록이 컴포지션을 떠나므로, 안에서 만들면 돌아왔을 때 맨 위로 튄다(#315).
+    val listScroll = rememberScrollState()
+
     openedLesson?.let { lessonId ->
         StudyLessonScreen(
             lessons = lessons,
@@ -97,7 +100,7 @@ internal fun StudyLessonTrackScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(listScroll)
                 .navigationBarsPadding()
                 .padding(horizontal = AppSpacing.Space16),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Space12),
