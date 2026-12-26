@@ -21,6 +21,14 @@ import com.worksoc.goaicoach.ui.l10n.gameReplayScoreSectionFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayScoreSwingChipLabelFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayScoreSwingCriterionFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayScoreSwingSectionFor
+import com.worksoc.goaicoach.ui.l10n.gameReplayShareActionLabelFor
+import com.worksoc.goaicoach.ui.l10n.gameReplayShareCaptionFor
+import com.worksoc.goaicoach.ui.l10n.gameReplayShareCopiedNoticeFor
+import com.worksoc.goaicoach.ui.l10n.gameReplayShareCopyCtaFor
+import com.worksoc.goaicoach.ui.l10n.gameReplayShareDialogTitleFor
+import com.worksoc.goaicoach.ui.l10n.gameReplayShareOpenWebCtaFor
+import com.worksoc.goaicoach.ui.l10n.gameReplaySharePrimaryCtaFor
+import com.worksoc.goaicoach.ui.l10n.gameReplayShareSwingLineFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayShowMoveNumbersLabelFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayStartPositionFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayTitleFor
@@ -74,6 +82,23 @@ class UiStringsGameReplayTest {
                 "분석 — 답 없음(1회권 걸었음)" to gameReplayAnalysisFailedFor(language, ticketKept = true),
                 "분석 — 판에 올릴 추천 수 없음" to gameReplayNoTopMovesFor(language, ticketKept = false),
                 "분석 — 판에 올릴 추천 수 없음(1회권 걸었음)" to gameReplayNoTopMovesFor(language, ticketKept = true),
+                "공유 버튼 라벨" to gameReplayShareActionLabelFor(language),
+                "공유 창 제목" to gameReplayShareDialogTitleFor(language),
+                "공유 기본 버튼" to gameReplaySharePrimaryCtaFor(language),
+                "공유 링크 복사" to gameReplayShareCopyCtaFor(language),
+                "공유 웹 뷰어" to gameReplayShareOpenWebCtaFor(language),
+                "공유 복사 알림" to gameReplayShareCopiedNoticeFor(language),
+                "공유 최대 변곡점 줄" to gameReplayShareSwingLineFor(language, 48, -14.5),
+                "공유 본문 캡션" to gameReplayShareCaptionFor(
+                    language = language,
+                    boardSize = 19,
+                    blackName = "B",
+                    whiteName = "W",
+                    outcomeLabel = "B+R",
+                    moveCount = 120,
+                    swingLine = gameReplayShareSwingLineFor(language, 48, -14.5),
+                    shareUrl = "https://rezen.dev/g/#v1:test",
+                ),
             ).forEach { (what, text) ->
                 assertTrue("$language / $what 문구가 비었다", text.isNotBlank())
             }

@@ -404,3 +404,90 @@ internal fun gameReplayNoTopMovesFor(language: UiLanguage, ticketKept: Boolean):
         UiLanguage.ChineseSimplified ->
             if (ticketKept) "没有可显示的推荐着法，未消耗单次券。" else "此局面没有可显示的推荐着法。"
     }
+
+// ── 원탭 기보 공유 & 자랑 카드 (rezen.dev/g/) ───────────────────────
+
+internal fun gameReplayShareActionLabelFor(language: UiLanguage): String =
+    when (language) {
+        UiLanguage.Korean -> "기보 공유"
+        UiLanguage.English -> "Share game"
+        UiLanguage.Japanese -> "棋譜を共有"
+        UiLanguage.ChineseSimplified -> "分享棋谱"
+    }
+
+internal fun gameReplayShareDialogTitleFor(language: UiLanguage): String =
+    when (language) {
+        UiLanguage.Korean -> "원탭 기보 공유 · 자랑 카드"
+        UiLanguage.English -> "One-tap share & brag card"
+        UiLanguage.Japanese -> "ワンタップ棋譜共有・戦績カード"
+        UiLanguage.ChineseSimplified -> "一键分享棋谱 · 战绩卡"
+    }
+
+internal fun gameReplaySharePrimaryCtaFor(language: UiLanguage): String =
+    when (language) {
+        UiLanguage.Korean -> "원탭 기보 공유하기"
+        UiLanguage.English -> "Share game link"
+        UiLanguage.Japanese -> "棋譜リンクを共有"
+        UiLanguage.ChineseSimplified -> "一键分享棋谱链接"
+    }
+
+internal fun gameReplayShareCopyCtaFor(language: UiLanguage): String =
+    when (language) {
+        UiLanguage.Korean -> "웹 링크 복사"
+        UiLanguage.English -> "Copy link"
+        UiLanguage.Japanese -> "リンクをコピー"
+        UiLanguage.ChineseSimplified -> "复制链接"
+    }
+
+internal fun gameReplayShareOpenWebCtaFor(language: UiLanguage): String =
+    when (language) {
+        UiLanguage.Korean -> "웹 뷰어 · PNG 카드"
+        UiLanguage.English -> "Web viewer & PNG"
+        UiLanguage.Japanese -> "Webビューア・PNG"
+        UiLanguage.ChineseSimplified -> "网页回放 · PNG卡"
+    }
+
+internal fun gameReplayShareCopiedNoticeFor(language: UiLanguage): String =
+    when (language) {
+        UiLanguage.Korean -> "서버 저장 없는 웹 기보 링크를 복사했습니다."
+        UiLanguage.English -> "Serverless web replay link copied."
+        UiLanguage.Japanese -> "Web棋譜リンクをコピーしました。"
+        UiLanguage.ChineseSimplified -> "已复制网页棋谱回放链接。"
+    }
+
+internal fun gameReplayShareSwingLineFor(
+    language: UiLanguage,
+    moveNumber: Int,
+    swingPoints: Double,
+): String {
+    val pts = pointsText(abs(swingPoints))
+    return when (language) {
+        UiLanguage.Korean -> "최대 승부처: ${moveNumber}수 (${pts}집 변동)"
+        UiLanguage.English -> "Biggest swing: move $moveNumber ($pts pts)"
+        UiLanguage.Japanese -> "最大の勝負どころ: $moveNumber 手目 (${pts}目変動)"
+        UiLanguage.ChineseSimplified -> "最大转折点: 第 $moveNumber 手 (波动 ${pts} 目)"
+    }
+}
+
+internal fun gameReplayShareCaptionFor(
+    language: UiLanguage,
+    boardSize: Int,
+    blackName: String,
+    whiteName: String,
+    outcomeLabel: String,
+    moveCount: Int,
+    swingLine: String?,
+    shareUrl: String,
+): String {
+    val swingPart = if (swingLine != null) "\n$swingLine" else ""
+    return when (language) {
+        UiLanguage.Korean ->
+            "[포켓 바둑 코치 기보 공유]\n${boardSize}×$boardSize · $blackName(흑) vs $whiteName(백) · $outcomeLabel (${moveCount}수)$swingPart\n\n앱 없이 웹에서 수순 재생하기:\n$shareUrl"
+        UiLanguage.English ->
+            "[Pocket Go Coach Game Record]\n${boardSize}×$boardSize · $blackName (B) vs $whiteName (W) · $outcomeLabel ($moveCount moves)$swingPart\n\nReplay online without installing:\n$shareUrl"
+        UiLanguage.Japanese ->
+            "[ポケット囲碁AIコーチ 棋譜共有]\n${boardSize}×$boardSize · $blackName(黒) vs $whiteName(白) · $outcomeLabel (${moveCount}手)$swingPart\n\nブラウザで手順を再生:\n$shareUrl"
+        UiLanguage.ChineseSimplified ->
+            "[口袋围棋AI教练 棋谱分享]\n${boardSize}×$boardSize · $blackName(黑) vs $whiteName(白) · $outcomeLabel (共${moveCount}手)$swingPart\n\n浏览器直接打谱:\n$shareUrl"
+    }
+}

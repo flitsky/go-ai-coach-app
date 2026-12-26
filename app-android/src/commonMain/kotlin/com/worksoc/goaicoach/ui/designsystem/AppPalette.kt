@@ -210,3 +210,17 @@ internal object VisionPalette {
     val ShutterBusy = Color.Gray
     val ShutterProgress = Color.DarkGray
 }
+
+/**
+ * 원탭 기보 공유 & 자랑 카드 미리보기([GameShareCardDialog])의 전용 다크 에메랄드·골드 팔레트.
+ * `rezen.dev/g/` 웹 공유 카드와 동일한 톤을 유지하기 위해 테마 모드와 무관한 고정색으로 관리한다.
+ */
+internal object ShareCardPalette {
+    val Background = Color(0xFF14211D)
+    val Border = Color(0xFF2B4D42)
+    val BadgeBackground = Color(0xFFF2C879)
+    val BadgeInk = Color(0xFF1B1506)
+    val AccentInk = Color(0xFF7CD8CB)
+    val PrimaryInk = Color(0xFFF3F8F5)
+    val MutedInk = Color(0xFFAAC0B7)
+}

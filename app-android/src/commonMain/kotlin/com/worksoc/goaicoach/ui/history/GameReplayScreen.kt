@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -78,6 +79,7 @@ import com.worksoc.goaicoach.ui.l10n.gameReplayRemeasuringScoresFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayScoreSwingChipLabelFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayScoreSwingCriterionFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayScoreSwingSectionFor
+import com.worksoc.goaicoach.ui.l10n.gameReplayShareActionLabelFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayShowMoveNumbersLabelFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayStartPositionFor
 import com.worksoc.goaicoach.ui.l10n.gameReplayTitleFor
@@ -169,6 +171,7 @@ internal fun GameReplayScreen(
     // `ReplayScoreGraph.kt`). 「펼친 채로 먼저」(2026-09-19 — 위치를 한눈에 훑는 것은 이 그래프의 몫이다)는 그대로다.
     // ⚠️ 이 값은 **큰 그래프가 열려 있는가**다. 처음에는 기본을 요약 바만으로 뒀다가(스레드가 사용자의 말을 잘못 읽었다) 같은 날 바로잡았다.
     var isScoreExpanded by remember { mutableStateOf(false) }
+    var isShareDialogOpen by remember(entry.id) { mutableStateOf(false) }
 
     val state = timeline.stateAt(moveNumber)
     val analysis = rememberReplayAnalysis(
@@ -205,6 +208,15 @@ internal fun GameReplayScreen(
             title = gameReplayTitleFor(strings.language),
             subtitle = { GameHistorySummary(entry = entry, strings = strings, compact = true) },
             onBackClick = onBackClick,
+            extraActions = {
+                IconButton(onClick = { isShareDialogOpen = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = gameReplayShareActionLabelFor(strings.language),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
         )
 
         if (timeline.isTruncated) {
@@ -306,6 +318,19 @@ internal fun GameReplayScreen(
             )
         }
     }
+
+    if (isShareDialogOpen) {
+        GameShareCardDialog(
+            entry = entry,
+            replay = replay,
+            currentState = state,
+            moveNumber = moveNumber,
+            lastMoveNumber = timeline.lastMoveNumber,
+            scoreSwings = scoreSwings,
+            strings = strings,
+            onDismiss = { isShareDialogOpen = false },
+        )
+    }
 }
 
 /**
@@ -361,6 +386,7 @@ internal fun ReplayHeader(
     title: String,
     subtitle: @Composable () -> Unit,
     onBackClick: () -> Unit,
+    extraActions: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -398,6 +424,7 @@ internal fun ReplayHeader(
             // 다시보기는 기록 요약 두 줄(`GameHistorySummary`), 기보 보기는 글 한 줄([ReplayHeaderSubtitle]).
             subtitle()
         }
+        extraActions?.invoke()
         // 빠른 버튼 묶음(#270) — 다시보기와 기보 보기의 판이 이 머리말을 함께 쓴다.
         AppQuickActions()
     }
