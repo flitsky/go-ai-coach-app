@@ -20,18 +20,21 @@ plugins {
     alias(libs.plugins.google.services) apply false
 }
 
+val hasGoogleServicesJson = file("google-services.json").exists()
+val debugGoogleServicesSkipped = hasGoogleServicesJson &&
+    !file("src/debug/google-services.json").exists() &&
+    !file("google-services.json").readText().contains("com.zenit9hub.ai.baduk.debug")
+
 // google-services.json이 아직 없으면(Firebase 콘솔 설정 전) 플러그인을 적용하지 않는다 —
 // 이 플러그인은 그 파일이 없으면 빌드 자체를 실패시키므로, 설정 완료 전에도
 // make test/make dev가 계속 동작하도록 조건부로 켠다.
-if (file("google-services.json").exists()) {
+if (hasGoogleServicesJson) {
     apply(plugin = "com.google.gms.google-services")
     // debug 빌드타입은 스토어 릴리즈 앱과 병렬 설치하기 위해 `.debug` 접미사를 붙인다.
     // google-services.json에 `.debug` 클라이언트가 아직 등록되지 않은 환경에서도
     // debug 빌드가 막히지 않도록 processDebugGoogleServices만 건너뛴다
     // (playInternal/release는 접미사가 없어 그대로 google-services를 사용한다).
-    val debugGoogleServicesReady = file("src/debug/google-services.json").exists() ||
-        file("google-services.json").readText().contains("com.zenit9hub.ai.baduk.debug")
-    if (!debugGoogleServicesReady) {
+    if (debugGoogleServicesSkipped) {
         tasks.configureEach {
             if (name == "processDebugGoogleServices") {
                 enabled = false
@@ -404,6 +407,20 @@ androidComponents {
             manifest.srcFile("src/debug/AndroidManifest.xml")
             res.setSrcDirs(listOf("src/debug/res"))
             jniLibs.setSrcDirs(listOf("src/debug/jniLibs"))
+        }
+    }
+    // processDebugGoogleServices가 꺼진 로컬 debug 빌드에서는 R.string.default_web_client_id가
+    // 생성되지 않아 GoogleCredentialManagerClient 컴파일이 깨진다. debug 변형에만 한정해
+    // 플레이스홀더를 주입한다(playInternal은 debug에서 initWith하지만 변형 선택자가 달라 영향 없음).
+    if (debugGoogleServicesSkipped) {
+        onVariants(selector().withBuildType("debug")) { variant ->
+            variant.resValues.put(
+                variant.makeResValueKey("string", "default_web_client_id"),
+                com.android.build.api.variant.ResValue(
+                    value = "debug-placeholder-unconfigured",
+                    comment = "Fallback when processDebugGoogleServices is skipped for .debug suffix",
+                ),
+            )
         }
     }
 }
