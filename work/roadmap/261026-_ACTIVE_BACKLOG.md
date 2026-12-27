@@ -795,7 +795,7 @@ python3 scripts/check-backlog-done-lines.py  # 완료 줄을 적었으면
 
 | # | 무엇을 했는가 | 커밋 |
 | --- | --- | --- |
-| 316 | 엔진 층 재정립 — 제약 문서 `ENGINE_CONSTRAINTS.md`(실측) · 끊을 수 있는 탐색 · 판을 읽기 전에 늘 판부터 세우기 · 계가와 이어하기 · 기권 · 무르기의 경쟁 상태 결함 고침. GATE_MARK | COMMITS |
+| 316 | 엔진 층 재정립 — 제약 문서 `ENGINE_CONSTRAINTS.md`(실측) · 끊을 수 있는 탐색 · 판을 읽기 전에 늘 판부터 세우기 · 계가 · 이어하기 · 기권 · 무르기의 경쟁 상태 고침. iOS 컴파일 ✅ · ⏳ 에뮬레이터 · 폰 확인 전 | `03ae3247` · `15be26d6` · `4bb77924` |
 | 315 | 열었다 나오면 보던 자리 그대로 — 목록 다섯(명국 기보 · 대국 기록 · 규칙/행마 · 사활 · 바둑 배우기)과 홈 세 페이지(사용자 제보). 새 창은 맨 위부터. 검사 `ListScrollKeptContractTest` · `HomePagesContractTest` · 에뮬레이터 ✅ · iOS 컴파일 ✅ | `9adcc226` · `664b8634` |
 | 314 | 화면이 앱 뼈대 · 저장소를 거꾸로 부르던 줄 정리(`platform/` · `LocalAppPlatform`) + 어기면 빨개지는 검사(`LayeringContractTest` — 이름 적은 예외 11개, 줄이기만). iOS 컴파일 ✅ | `9bb8a5d5` |
 | 313 | 대국 화면 · 메뉴 · 설정의 유료 확인을 `PaidFeatureGate` 한 곳으로 — 무료 3번 → 1회권 → 구매 안내, 광고 1시간은 그대로. 검토 지적(광고 시간 만료 순간) 반영 · 에뮬레이터 ✅ · iOS 시뮬레이터 ✅ | `f8f5aee2` · `36a86ddd` |
