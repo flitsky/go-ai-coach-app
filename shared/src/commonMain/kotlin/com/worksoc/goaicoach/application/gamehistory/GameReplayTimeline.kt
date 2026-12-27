@@ -2,6 +2,7 @@ package com.worksoc.goaicoach.application.gamehistory
 
 import com.worksoc.goaicoach.application.movereview.MoveReviewMarker
 import com.worksoc.goaicoach.application.movereview.deriveMoveReviewMarkersFromScoreSwing
+import com.worksoc.goaicoach.application.movereview.networkScoreSwingByMoveNumber
 import com.worksoc.goaicoach.shared.domain.GameSetup
 import com.worksoc.goaicoach.shared.domain.GameState
 import com.worksoc.goaicoach.shared.domain.Move

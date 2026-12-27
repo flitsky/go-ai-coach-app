@@ -97,7 +97,9 @@ internal fun buildSavedGameRestoreRequestPlan(
     isEngineReady: Boolean,
     searchTimeSettings: SearchTimeSettings = SearchTimeSettings(),
 ): SavedGameRestoreRequestPlan {
-    if (isEngineBusy) {
+    // 준비 전의 바쁨은 엔진이 켜지는 중이라는 뜻이다 — 미루지 않고 판만 되살린다. 미루던 때는 앱을 켜자마자 누른
+    // 「이어하기」가 거절됐다. 엔진과는 켜진 뒤의 첫 수가 판 전체를 맞춘다.
+    if (isEngineBusy && isEngineReady) {
         return SavedGameRestoreRequestPlan.ShowMessage(
             "Engine is busy. Restore the saved game after the current action.",
         )

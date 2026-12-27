@@ -29,7 +29,11 @@ class SavedSessionController(
     private val applyScoreSyncCompletion: (ScoreSyncCompletionApplyPlan) -> GameState?,
     private val requestFollowUpAnalysis: (GameState) -> Unit,
 ) {
-    fun restore(snapshot: SavedGameSnapshot) {
+    /**
+     * 저장된 판을 되살린다. 되살렸으면 참 — 거짓이면(엔진이 다른 일을 하는 중) 아무것도 바뀌지 않았으니, 부른 쪽도 화면을
+     * 옮기거나 저장분을 지우면 안 된다. 결과를 안 보고 넘어가던 때는 빈 판이 열리고 저장된 판이 사라졌다.
+     */
+    fun restore(snapshot: SavedGameSnapshot): Boolean {
         val result = runSavedGameRestoreApplication(
             SavedGameRestoreRunRequest(
                 snapshot = snapshot,
@@ -42,9 +46,8 @@ class SavedSessionController(
                 applyRestore = applySavedGameRestorePlan,
             ),
         )
-        if (result !is SavedGameRestoreRunResult.Restored || !result.syncEngineAfterRestore) {
-            return
-        }
+        if (result !is SavedGameRestoreRunResult.Restored) return false
+        if (!result.syncEngineAfterRestore) return true
 
         runRestoredGameSyncApplication(
             RestoredGameSyncRunRequest(
@@ -62,5 +65,6 @@ class SavedSessionController(
                 scoreSnapshots = result.scoreSnapshots,
             ),
         )
+        return true
     }
 }

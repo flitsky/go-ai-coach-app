@@ -351,6 +351,29 @@ class UndoApplicationTest {
         assertFalse(plan.reviewAnalysis.hasEngineCandidates)
     }
 
+    /**
+     * 돌아간 국면은 이미 엔진이 잰 국면이다 — 그 값을 국소 계가로 덮으면, 재동기화 전에 다시 둔 판의 기록에 가짜 급변이
+     * 남고 그 수가 다시보기에서 큰 실수로 칠해진다.
+     */
+    @Test
+    fun buildUndoLocalStatePlanKeepsTheNetworkScoreOfThePositionItReturnsTo() {
+        val state = GameState.empty()
+            .play(Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)))
+            .play(Move.Play(StoneColor.White, BoardCoordinate.fromLabel("D5", BoardSize.Nine)))
+        val measured = listOf(0.5, -1.5, 2.0).mapIndexed { moveNumber, lead ->
+            ScoreSnapshot(moveNumber = moveNumber, whiteScoreLead = lead, source = ScoreSnapshotSource.EngineEstimate)
+        }
+
+        val plan = buildUndoLocalStatePlan(
+            currentState = state,
+            undoCount = 1,
+            previousMoveReviews = emptyList(),
+            scoreSnapshots = measured,
+        )
+
+        assertEquals(measured.take(2), plan.scoreSnapshots)
+    }
+
     @Test
     fun undoLastTurnRunnerDispatchesApplyLocalUndoPlan() {
         val state = GameState.empty().play(Move.Pass(StoneColor.Black))

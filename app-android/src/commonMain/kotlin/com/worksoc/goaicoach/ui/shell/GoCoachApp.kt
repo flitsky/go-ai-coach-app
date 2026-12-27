@@ -120,6 +120,7 @@ import com.worksoc.goaicoach.ui.home.prepareNextRankMeasureGame
 import com.worksoc.goaicoach.ui.l10n.LocalUiStrings
 import com.worksoc.goaicoach.ui.l10n.ProvideUiLanguage
 import com.worksoc.goaicoach.ui.l10n.UiLanguage
+import com.worksoc.goaicoach.ui.l10n.UiStrings
 import com.worksoc.goaicoach.ui.l10n.leaveGameConfirmBodyFor
 import com.worksoc.goaicoach.ui.l10n.leaveGameConfirmTitleFor
 import com.worksoc.goaicoach.ui.l10n.resumeSummaryFor
@@ -653,15 +654,21 @@ private fun GoCoachScreen(
                 showTopMoves = controllers.topMovesController::showForCurrentState,
                 hideTopMoves = controllers.topMovesController::hide,
                 undoLastTurn = controllers.undoController::undoLastTurn,
-                submitMove = controllers.humanMoveController::submitMove,
-                resignCurrentGame = { resignCurrentGameIfAllowed(isGameEnded, isEngineBusy, gameState.nextPlayer, controllers.humanMoveController::submitMove) { isGameEnded = true } },
+                submitMove = { move -> controllers.humanMoveController.submitMove(move) },
+                resignCurrentGame = { resignCurrentGameIfAllowed(isGameEnded, gameState.nextPlayer, controllers.humanMoveController::submitMove) { isGameEnded = true } },
                 dismissResumePrompt = { sessionStore.clear(); savedSessionUiState = savedSessionUiState.dismiss() },
                 acceptCacheOptimizationPrompt = controllers.cacheOptController::accept,
                 dismissCacheOptimizationPrompt = controllers.cacheOptController::dismiss,
+                // 이어하기·사진·분기 대국이 모두 여기를 지난다. **되살린 뒤에만** 슬롯을 이 판으로 바꾸고 옮긴다 — 거절됐는데
+                // 넘어가면 빈 판이 열리고, 저장된 판은 끝난 판으로 읽혀 지워진다.
                 restoreSavedSession = { snap ->
-                    controllers.savedSessionController.restore(snap)
-                    savedSessionUiState = savedSessionUiState.dismiss()
-                    currentDestination = ScreenDestination.InGame
+                    if (controllers.savedSessionController.restore(snap)) {
+                        sessionStore.save(snap)
+                        savedSessionUiState = savedSessionUiState.dismiss()
+                        currentDestination = ScreenDestination.InGame
+                    } else {
+                        platform.notice.show(UiStrings.forLanguage(selectedLanguage).engineNotReadyToStart)
+                    }
                 },
                 changePlayerSetup = controllers.settingsController::changePlayerSetup, changeAutoPlayDelay = controllers.settingsController::changeAutoPlayDelay,
                 changeSearchTimeSettings = controllers.settingsController::changeSearchTimeSettings,
@@ -982,10 +989,7 @@ private fun GoCoachScreen(
             BoardScanSlot(
                 engineClient = engineClient,
                 onBackClick = exitToHome,
-                onStartGameWithState = { scannedState ->
-                    sessionStore.clear()
-                    dispatch(GameUiEvent.ResumeSavedSession(snapshotStartingFrom(scannedState, screenState, topMovesEnabled)))
-                },
+                onStartGameWithState = { scannedState -> dispatch(GameUiEvent.ResumeSavedSession(snapshotStartingFrom(scannedState, screenState, topMovesEnabled))) },
             )
         }
         ScreenDestination.GameHistory -> {
@@ -999,12 +1003,11 @@ private fun GoCoachScreen(
                 // ⚠️ **분기 대국은 「이어하기」와 같은 길을 탄다**(백로그 #172). 필요한 것
                 //   (수순이 실린 국면에서 시작 · 엔진을 그 자리로 동기화 · 좌석 설정 복원)이
                 //   `SavedSessionController.restore`에 이미 전부 있다 — 새 진입점을 파면
-                //   검증된 경로가 둘로 갈린다. 목적지 전환도 그 핸들러가 한다.
+                //   검증된 경로가 둘로 갈린다. 저장 슬롯을 바꾸는 것도 목적지 전환도 그 핸들러가 한다.
                 // ⚠️ `topMovesEnabled`만 여기서 덮는다 — 대국 기록 화면은 지금 설정을 모르는데,
                 //   복원 경로가 스냅샷의 값을 설정에 되쓰므로 그대로 두면 사용자의 설정이
                 //   조용히 꺼진다(함정 2와 같은 모양).
                 onStartBranchedGame = { snapshot ->
-                    sessionStore.clear()
                     dispatch(GameUiEvent.ResumeSavedSession(snapshot.copy(topMovesEnabled = topMovesEnabled)))
                 },
                 engineScoring = engineClient, engineAnalysis = engineClient, // 지나간 국면의 형세·추천 수(백로그 #218)

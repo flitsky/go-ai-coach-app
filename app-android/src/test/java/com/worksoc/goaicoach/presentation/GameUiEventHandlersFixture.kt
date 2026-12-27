@@ -19,7 +19,7 @@ internal fun gameUiEventHandlers(
     copyDebugReport: () -> Unit = {},
     showEngineBenchmark: () -> Unit = {},
     toggleEvalWithGradient: () -> Unit = {},
-    showTopMoves: () -> Unit = {},
+    showTopMoves: (everyMove: Boolean) -> Unit = {},
     hideTopMoves: () -> Unit = {},
     undoLastTurn: () -> Unit = {},
     submitMove: (Move) -> Unit = {},

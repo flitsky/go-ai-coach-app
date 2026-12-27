@@ -2,6 +2,9 @@ package com.worksoc.goaicoach.ui
 
 import com.worksoc.goaicoach.architecture.RepoPaths
 import com.worksoc.goaicoach.architecture.readContractSource
+import com.worksoc.goaicoach.shared.domain.StoneColor
+import com.worksoc.goaicoach.ui.play.resignCurrentGameIfAllowed
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -66,6 +69,17 @@ class GameExitRecordingContractTest {
             "뒤로 가기 기권이 판을 끝낸 뒤에도 무조건 메인으로 나간다 — 기권 버튼과 동작이 갈리고 기력 변동 팝업을 못 본다.",
             confirm.contains("if (!isGameEnded) exitToHome()") && confirm.lines().none { it.trim() == "exitToHome()" },
         )
+    }
+
+    /** 거절된 기권이 판을 끝내면 안 된다 — 결과 없는 끝난 판에 갇히고, 저장된 판이 기록 없이 지워진다. */
+    @Test
+    fun aRefusedResignationDoesNotEndTheGame() {
+        var ended = 0
+        resignCurrentGameIfAllowed(isGameEnded = false, StoneColor.Black, submitMove = { false }) { ended++ }
+        assertEquals(0, ended)
+
+        resignCurrentGameIfAllowed(isGameEnded = false, StoneColor.Black, submitMove = { true }) { ended++ }
+        assertEquals(1, ended)
     }
 
     /** 주석을 걷어낸 코드만 남긴다 — 처방이 KDoc에도 적혀 있어 걷어내지 않으면 거짓 통과한다. */

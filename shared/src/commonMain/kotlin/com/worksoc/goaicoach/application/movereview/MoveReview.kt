@@ -113,6 +113,9 @@ internal fun buildMoveReview(
  *
  * ⚠️ **AI끼리 둔 수는 절대 포함하지 않는다** — [humanColors]에 없는 진영의 수는 건너뛴다.
  * 사람이 두 진영 다(로컬 2인 대국) 두면 둘 다 포함된다.
+ *
+ * ⚠️ 형세 차이는 [networkScoreSwingByMoveNumber]에서만 읽는다 — 국소 계가를 신경망 값에서 빼면 멀쩡한 수가 큰 실수로
+ * 칠해진다. 그래서 국소 계가만 쌓인 판(엔진 없이 둔 판)에는 색이 없다.
  */
 fun deriveMoveReviewMarkersFromScoreSwing(
     moves: List<Move>,
@@ -120,23 +123,14 @@ fun deriveMoveReviewMarkersFromScoreSwing(
     humanColors: Set<StoneColor>,
 ): List<MoveReviewMarker> {
     if (humanColors.isEmpty() || scoreSnapshots.isEmpty()) return emptyList()
-    val snapshotByMoveNumber = scoreSnapshots
-        .filter { snapshot -> snapshot.whiteScoreLead != null }
-        .associateBy { snapshot -> snapshot.moveNumber }
+    val swingByMoveNumber = networkScoreSwingByMoveNumber(scoreSnapshots)
 
     val markers = mutableListOf<MoveReviewMarker>()
     moves.forEachIndexed { index, move ->
         val play = move as? Move.Play ?: return@forEachIndexed
         if (move.player !in humanColors) return@forEachIndexed
         val moveNumber = index + 1
-        val before = snapshotByMoveNumber[moveNumber - 1] ?: return@forEachIndexed
-        val after = snapshotByMoveNumber[moveNumber] ?: return@forEachIndexed
-        // 주 모델 값과 사람 모델의 임시 값은 섞어 빼지 않는다(백로그 #215) — 급수 캐릭터와 두는 판에서 형세 보기를 누른 수만
-        // 주 모델 값이라, 섞으면 그 앞뒤 수가 가짜 큰 실수가 된다(두 망은 같은 국면을 평균 2집 넘게 다르게 본다).
-        if (before.source.isNetworkEstimate && after.source.isNetworkEstimate && before.source != after.source) return@forEachIndexed
-        val beforeLead = before.whiteScoreLead ?: return@forEachIndexed
-        val afterLead = after.whiteScoreLead ?: return@forEachIndexed
-        val swingForWhite = afterLead - beforeLead
+        val swingForWhite = swingByMoveNumber[moveNumber] ?: return@forEachIndexed
         val swingForMover = if (move.player == StoneColor.White) swingForWhite else -swingForWhite
         // ⚠️ `(-swingForMover).coerceAtLeast(0.0)`이면 안 된다 — swingForMover가 정확히
         // 0.0일 때 음수 0.0(`-0.0`)이 나오는데, IEEE754에서 `-0.0 < 0.0`은 거짓이라
@@ -150,6 +144,28 @@ fun deriveMoveReviewMarkersFromScoreSwing(
         )
     }
     return markers
+}
+
+/**
+ * `수순 번호 k → k번째 수가 바꾼 백 리드`(k의 형세 − k-1의 형세) — 착수 평가 색([deriveMoveReviewMarkersFromScoreSwing])과
+ * 「복기하기」 추천·다시보기 「변곡점」(`gamehistory`)이 **같은 거름망**을 쓴다(백로그 #200). 여기 있는 이유는 의존 방향이다 —
+ * `gamehistory`가 이 패키지를 쓰므로 반대로 두면 패키지 사이클이 된다.
+ *
+ * 앞뒤 스냅샷이 **둘 다 신경망 평가이고 같은 망이 본 값**일 때만 잰다(`isNetworkEstimate`).
+ * ⚠️ **주 모델과 사람 모델의 값도 섞어 빼지 않는다**(백로그 #215) — 급수 캐릭터와 두는 동안의 수마다 기록은 사람 모델의
+ * 임시 값(`HumanNetworkEstimate`)이고, 사용자가 형세 보기를 누른 수만 주 모델 값이다. 두 망은
+ * 같은 국면을 평균 2집 넘게 다르게 본다(실험실 E6) — 섞어 빼면 누른 자리마다 가짜 변곡점이 생긴다.
+ */
+internal fun networkScoreSwingByMoveNumber(scoreSnapshots: List<ScoreSnapshot>): Map<Int, Double> {
+    val estimateByMoveNumber = scoreSnapshots
+        .filter { snapshot -> snapshot.source.isNetworkEstimate && snapshot.whiteScoreLead != null }
+        .associateBy { snapshot -> snapshot.moveNumber }
+    return estimateByMoveNumber.mapNotNull { (moveNumber, after) ->
+        val before = estimateByMoveNumber[moveNumber - 1]?.takeIf { it.source == after.source } ?: return@mapNotNull null
+        val whiteLeadBefore = before.whiteScoreLead ?: return@mapNotNull null
+        val whiteLeadAfter = after.whiteScoreLead ?: return@mapNotNull null
+        moveNumber to (whiteLeadAfter - whiteLeadBefore)
+    }.toMap()
 }
 
 internal fun List<MoveReviewMarker>.withReviewMarker(

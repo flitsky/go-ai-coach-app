@@ -36,7 +36,15 @@ class ProvisionalScoreRefineTest {
     @Test
     fun aValueFromTheMainNetworkIsLeftAlone() {
         assertFalse(shouldRefineProvisionalScore(provisionalOnMyTurn.copy(shownEstimateNetwork = EngineNetwork.Main), lastAttempt = null))
-        assertFalse(shouldRefineProvisionalScore(provisionalOnMyTurn.copy(shownEstimateNetwork = null), lastAttempt = null))
+    }
+
+    /** 엔진이 켜지는 중에 이어 연 판에는 형세가 없다 — 켜 둔 형세 보기가 다음 수까지 빈 채로 있지 않게 한 번 잰다. */
+    @Test
+    fun aMissingValueIsMeasuredOnceTheEngineIsReady() {
+        val missing = provisionalOnMyTurn.copy(shownEstimateNetwork = null)
+
+        assertTrue(shouldRefineProvisionalScore(missing, lastAttempt = null))
+        assertFalse(shouldRefineProvisionalScore(missing.copy(attempt = missing.attempt.copy(moveNumber = 0)), lastAttempt = null), "빈 판")
     }
 
     /** AI 차례에는 그 차례가 곧 엔진을 쓴다 — 끼어들면 수마다 갈아 올리기만 두 번 는다. AI끼리 두는 판이 그렇다. */

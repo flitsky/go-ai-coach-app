@@ -39,17 +39,6 @@ internal data class RestoredGameSyncExecutionContext(
     val profile: EngineProfile,
 )
 
-internal data class RestoredGameSyncEffectLaunchRequest(
-    val effect: GameSessionEffect.SyncRestoredGame,
-    val context: RestoredGameSyncExecutionContext,
-    val operation: EngineOperationRequest,
-    val currentState: GameState,
-    val currentSessionGeneration: Long,
-    val followUpAnalysisState: GameState,
-    val scoreSnapshots: List<ScoreSnapshot>,
-    val fallbackMessage: String,
-)
-
 data class RestoredGameSyncRunRequest(
     val engineClient: EngineScoringClient,
     val state: GameState,
@@ -60,7 +49,7 @@ data class RestoredGameSyncRunRequest(
     val currentState: () -> GameState,
     val currentSessionGeneration: () -> Long,
     val runEngineOperation: (EngineOperationRequest, suspend () -> Unit) -> Unit,
-    val runEngineWork: suspend (suspend () -> ScoreSyncCompletionApplyPlan) -> ScoreSyncCompletionApplyPlan =
+    val runEngineWork: suspend (suspend () -> Result<ScoreEstimateDisplayPlan>) -> Result<ScoreEstimateDisplayPlan> =
         { block -> runEngineIo { block() } },
     val applyCompletion: (ScoreSyncCompletionApplyPlan) -> GameState?,
     val requestFollowUpAnalysis: (GameState) -> Unit,
@@ -83,60 +72,24 @@ internal suspend fun EngineScoringClient.runRestoredGameSyncEffect(
         diagnosticEventLog = diagnosticEventLog,
     )
 
-internal suspend fun EngineScoringClient.runRestoredGameSyncCompletionPlan(
-    request: RestoredGameSyncEffectLaunchRequest,
-    diagnosticEventLog: DiagnosticEventLogPort = NoopDiagnosticEventLog,
-): ScoreSyncCompletionPlan =
-    runScoreSyncWorkflowCompletionPlan(
-        operation = request.operation,
-        currentState = request.currentState,
-        currentSessionGeneration = request.currentSessionGeneration,
-        followUpAnalysisState = request.followUpAnalysisState,
-        fallbackMessage = request.fallbackMessage,
-    ) {
-        runRestoredGameSyncEffect(
-            effect = request.effect,
-            context = request.context,
-            operationRequest = request.operation,
-            scoreSnapshots = request.scoreSnapshots,
-            diagnosticEventLog = diagnosticEventLog,
-        )
-    }
-
-internal suspend fun EngineScoringClient.runRestoredGameSyncApplyPlan(
-    request: RestoredGameSyncEffectLaunchRequest,
-    diagnosticEventLog: DiagnosticEventLogPort = NoopDiagnosticEventLog,
-): ScoreSyncCompletionApplyPlan =
-    runRestoredGameSyncCompletionPlan(
-        request = request,
-        diagnosticEventLog = diagnosticEventLog,
-    ).toApplyPlan()
-
 fun runRestoredGameSyncApplication(request: RestoredGameSyncRunRequest) {
     ScoreSyncFlow(
         kind = EngineOperationKind.RestoredGameSync,
         state = request.state,
         sessionGeneration = request.sessionGeneration,
         timeoutPolicy = request.timeoutPolicy,
+        fallbackMessage = request.fallbackMessage,
         currentState = request.currentState,
         currentSessionGeneration = request.currentSessionGeneration,
         runEngineWork = request.runEngineWork,
         applyCompletion = request.applyCompletion,
         requestFollowUpAnalysis = request.requestFollowUpAnalysis,
-    ) { operation, currentState, currentSessionGeneration ->
-        request.engineClient.runRestoredGameSyncApplyPlan(
-            request = RestoredGameSyncEffectLaunchRequest(
-                effect = GameSessionEffect.SyncRestoredGame(request.state),
-                context = RestoredGameSyncExecutionContext(
-                    profile = request.profile,
-                ),
-                operation = operation,
-                currentState = currentState,
-                currentSessionGeneration = currentSessionGeneration,
-                followUpAnalysisState = request.state,
-                scoreSnapshots = request.scoreSnapshots,
-                fallbackMessage = request.fallbackMessage,
-            ),
+    ) { operation ->
+        request.engineClient.runRestoredGameSyncEffect(
+            effect = GameSessionEffect.SyncRestoredGame(request.state),
+            context = RestoredGameSyncExecutionContext(profile = request.profile),
+            operationRequest = operation,
+            scoreSnapshots = request.scoreSnapshots,
             diagnosticEventLog = request.diagnosticEventLog,
         )
     }.launchFollowingUpInside(request.runEngineOperation)

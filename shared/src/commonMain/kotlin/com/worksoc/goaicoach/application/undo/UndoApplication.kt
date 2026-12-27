@@ -125,15 +125,17 @@ internal fun buildUndoLocalStatePlan(
     scoreSnapshots: List<ScoreSnapshot>,
 ): UndoLocalStatePlan {
     val nextState = currentState.replayWithoutLastMoves(undoCount)
+    val keptSnapshots = ScoreTimeline.trimAfter(scoreSnapshots, nextState.moves.size)
+    // 돌아갈 국면은 이미 잰 그 국면이다 — 신경망이 잰 값을 국소 계가로 덮으면, 재동기화 전에 다시 둔 판의 기록에 가짜 급변이 영영 남는다.
+    val isAlreadyMeasured = keptSnapshots.any { snapshot ->
+        snapshot.moveNumber == nextState.moves.size && snapshot.source.isNetworkEstimate && snapshot.hasScoreData
+    }
     return UndoLocalStatePlan(
         gameState = nextState,
         candidateText = "Undo cleared current Top Moves.",
         reviewAnalysis = MoveAnalysisSnapshot.empty(nextState),
         scoreText = "Score estimate not current.",
-        scoreSnapshots = ScoreTimeline.record(
-            ScoreTimeline.trimAfter(scoreSnapshots, nextState.moves.size),
-            localScoreSnapshot(nextState),
-        ),
+        scoreSnapshots = if (isAlreadyMeasured) keptSnapshots else ScoreTimeline.record(keptSnapshots, localScoreSnapshot(nextState)),
         moveReviewText = "Move review cleared by undo.",
         moveReviews = previousMoveReviews.filter { marker -> marker.moveNumber <= nextState.moves.size },
         lastMoveText = nextState.moves.lastOrNull()?.describe(nextState.boardSize) ?: "None",

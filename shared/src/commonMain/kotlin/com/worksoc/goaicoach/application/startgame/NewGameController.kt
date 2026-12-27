@@ -65,6 +65,7 @@ class NewGameController(
                 engineClient = engineClient,
                 currentState = targetState,
                 sessionGeneration = currentSessionGeneration(),
+                currentSessionGeneration = currentSessionGeneration,
                 runtimeContextProvider = currentRuntimeLogContext,
                 runtimeEventLog = runtimeEventLog,
                 diagnosticEventLog = diagnosticEventLog,

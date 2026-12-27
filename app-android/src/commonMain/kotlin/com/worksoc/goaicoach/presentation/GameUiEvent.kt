@@ -123,7 +123,8 @@ internal data class GameUiEventHandlers(
     val copyDebugReport: () -> Unit,
     val showEngineBenchmark: () -> Unit,
     val toggleEvalWithGradient: () -> Unit,
-    val showTopMoves: () -> Unit,
+    /** `everyMove` — 「매 수 추천」 스위치가 켠 것인가. 참이면 지금 못 물어보는 때에도 설정은 켜진다. */
+    val showTopMoves: (everyMove: Boolean) -> Unit,
     val hideTopMoves: () -> Unit,
     val undoLastTurn: () -> Unit,
     val submitMove: (Move) -> Unit,
@@ -156,7 +157,7 @@ internal fun buildGameUiEventHandlers(
     copyDebugReport: () -> Unit,
     showEngineBenchmark: () -> Unit,
     toggleEvalWithGradient: () -> Unit,
-    showTopMoves: () -> Unit,
+    showTopMoves: (everyMove: Boolean) -> Unit,
     hideTopMoves: () -> Unit,
     undoLastTurn: () -> Unit,
     submitMove: (Move) -> Unit,
@@ -223,13 +224,13 @@ internal fun dispatchGameUiEvent(
             handlers.runPaidFeature(PaidFeatureRequest.ThisMove(FeatureId.Eval), handlers.toggleEvalWithGradient)
         GameUiEvent.ToggleTopMoves ->
             handlers.runPaidFeature(PaidFeatureRequest.ThisMove(FeatureId.TopMoves)) {
-                if (handlers.isTopMovesEnabled()) handlers.hideTopMoves() else handlers.showTopMoves()
+                if (handlers.isTopMovesEnabled()) handlers.hideTopMoves() else handlers.showTopMoves(false)
             }
         is GameUiEvent.ChangeEveryMoveDisplay ->
             handlers.runPaidFeature(PaidFeatureRequest.EveryMove(event.display.featureId, turningOn = event.enabled)) {
                 when (event.display) {
                     // 추천 수는 표시 설정이 아니라 세션 설정에 있다.
-                    EveryMoveDisplay.TopMoves -> if (event.enabled) handlers.showTopMoves() else handlers.hideTopMoves()
+                    EveryMoveDisplay.TopMoves -> if (event.enabled) handlers.showTopMoves(true) else handlers.hideTopMoves()
                     EveryMoveDisplay.Eval -> handlers.updateUxOptions { it.copy(showOwnershipOverlay = event.enabled) }
                     EveryMoveDisplay.MoveReview -> handlers.updateUxOptions { it.copy(showMoveReview = event.enabled) }
                 }

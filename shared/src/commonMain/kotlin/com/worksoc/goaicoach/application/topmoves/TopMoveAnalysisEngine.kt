@@ -147,20 +147,3 @@ internal suspend fun EngineAnalysisClient.runTopMoveAnalysisWorkflowResult(
             if (error is EngineOperationBusy) TopMoveAnalysisWorkflowResult.Busy(error) else TopMoveAnalysisWorkflowResult.Failure(error)
         },
     )
-
-internal suspend fun EngineAnalysisClient.runTopMoveAnalysisEffectApplyPlan(
-    request: TopMoveAnalysisEffectLaunchRequest,
-): TopMoveAnalysisCompletionApplyPlan =
-    buildTopMoveAnalysisCompletionPlan(
-        result = runTopMoveAnalysisWorkflowResult(
-            effect = request.effect,
-            context = request.context,
-        ),
-        token = request.token,
-        currentState = request.currentState,
-        currentAnalysisKey = request.currentAnalysisKey,
-        currentSessionGeneration = request.currentSessionGeneration,
-        targetState = request.targetState,
-        topMovesEnabled = request.topMovesEnabled,
-        deep = request.effect.deep,
-    ).toApplyPlan()

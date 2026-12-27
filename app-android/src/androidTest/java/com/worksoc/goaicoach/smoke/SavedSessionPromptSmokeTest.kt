@@ -32,6 +32,7 @@ import com.worksoc.goaicoach.ui.l10n.UiLanguage
 import com.worksoc.goaicoach.ui.l10n.UiStrings
 import com.worksoc.goaicoach.ui.l10n.backNavigationLabelFor
 import com.worksoc.goaicoach.ui.shell.GoCoachApp
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Rule
@@ -98,6 +99,23 @@ class SavedSessionPromptSmokeTest {
             .assertIsDisplayed()
     }
 
+    /**
+     * 엔진이 **켜지는 중**에 누른 「이어하기」도 저장된 판을 연다 — 예전엔 복원이 거절됐는데 빈 대국 화면이 열리고 저장된 판이 지워졌다.
+     */
+    @Test
+    fun resumingWhileTheEngineIsStillStartingOpensAndKeepsTheSavedGame() {
+        setApp(engineClient = FakeStillStartingEngineSessionClient())
+
+        composeRule.onNodeWithText("▶ " + strings.resumeTitle).performClick()
+        composeRule.onNodeWithText(strings.yes).performClick()
+
+        composeRule.onNodeWithTag(TestTags.GoBoard).assertIsDisplayed()
+        composeRule.onNodeWithText("${strings.moveCountPrefix} 1${strings.moveCountSuffix}")
+            .assertIsDisplayed()
+        composeRule.waitForIdle()
+        assertNotNull("엔진이 켜지는 중에 이어했을 뿐인데 저장된 판이 지워졌다", savedSnapshot())
+    }
+
     /** QA-02(2026-11-22) — 이어하기 창을 닫는 것(「아니요」 · 뒤로 · 바깥)은 저장된 판을 지우지 않는다. 예전엔 셋 다 `sessionStore.clear()`였다. */
     @Test
     fun closingResumeDialogKeepsSavedGame() {
@@ -136,10 +154,10 @@ class SavedSessionPromptSmokeTest {
     private fun savedSnapshot(): SavedGameSnapshot? =
         GameSessionStore(InstrumentationRegistry.getInstrumentation().targetContext).load()
 
-    private fun setApp() {
+    private fun setApp(engineClient: FakeEngineSessionClient = FakeNeverReadyEngineSessionClient()) {
         composeRule.setContent {
             GoCoachApp(
-                engineClient = FakeNeverReadyEngineSessionClient(),
+                engineClient = engineClient,
                 // ⚠️ 이 화면이 쓰는 엔진은 **가짜**다 — 진단 리포트가 로컬 프로세스를 사칭하지
                 // 않도록 스텁이라고 명시한다(`EngineModels.kt`의 `EngineMode` 머리말 참고).
                 engineIdentity = {
@@ -159,4 +177,10 @@ class SavedSessionPromptSmokeTest {
 private class FakeNeverReadyEngineSessionClient : FakeEngineSessionClient() {
     override suspend fun startSession(profile: EngineProfile, state: GameState): EngineStartupResult =
         error("fake engine unavailable in smoke test")
+}
+
+/** 끝까지 **켜지는 중**인 가짜 엔진 — 실패도 준비도 아니라, 바쁜 채로 머문다. */
+private class FakeStillStartingEngineSessionClient : FakeEngineSessionClient() {
+    override suspend fun startSession(profile: EngineProfile, state: GameState): EngineStartupResult =
+        awaitCancellation()
 }

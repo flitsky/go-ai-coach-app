@@ -139,23 +139,22 @@ fun buildScoreSyncFailureCompletionPlan(
             ScoreSyncCompletionPlan.Discard(applyPlan.discard)
     }
 
-suspend fun runScoreSyncWorkflowCompletionPlan(
+/** 엔진이 돌려준 결과([display])를 판정한다. 현재 국면·세대는 엔진이 답한 **뒤에** 읽은 값이어야 낡은 결과를 버린다. */
+fun buildScoreSyncCompletionPlan(
     operation: EngineOperationRequest,
     currentState: GameState,
     currentSessionGeneration: Long,
-    followUpAnalysisState: GameState,
+    display: Result<ScoreEstimateDisplayPlan>,
     fallbackMessage: String,
-    runDisplay: suspend () -> ScoreEstimateDisplayPlan,
+    followUpAnalysisState: GameState,
 ): ScoreSyncCompletionPlan =
-    runCatching {
-        runDisplay()
-    }.fold(
-        onSuccess = { display ->
+    display.fold(
+        onSuccess = { plan ->
             buildScoreSyncSuccessCompletionPlan(
                 operation = operation,
                 currentState = currentState,
                 currentSessionGeneration = currentSessionGeneration,
-                display = display,
+                display = plan,
                 followUpAnalysisState = followUpAnalysisState,
             )
         },

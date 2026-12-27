@@ -889,8 +889,8 @@ private fun playConfirmSlot(
 private val WideBoardInset = 16.dp
 
 /**
- * 추천수(Top Moves) 또는 형세보기(Eval) 오버레이가 켜져 있을 때 노출되는
- * 착수 품질 색상 범례. GoBoard의 candidateToneColor와 동일한 색상을 사용한다.
+ * 「착수 평가」가 켜져 있을 때 보이는 착수 품질 색상 범례. GoBoard의 candidateToneColor와 같은 색이다.
+ * 평가하지 못한 수에는 판에 아무 점도 없다 — 그래서 그 칸도 없다.
  */
 @Composable
 private fun MoveQualityLegend() {

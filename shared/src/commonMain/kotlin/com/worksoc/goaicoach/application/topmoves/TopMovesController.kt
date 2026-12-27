@@ -79,6 +79,7 @@ class TopMovesController(
                 applyFailureDisplay = applyFailureDisplay,
                 appendEngineOperationDiscardLog = appendEngineOperationDiscardLog,
                 deferAfterBusy = ::deferAfterBusy,
+                releaseDiscardedAnalysisKey = ::releaseDiscardedAnalysisKey,
             ),
         )
     }
@@ -100,6 +101,13 @@ class TopMovesController(
         )
     }
 
+    /** 버린 분석이 걸어 둔 키를 푼다. 그사이 다른 분석이 제 키를 걸었으면 그대로 둔다 — 풀면 같은 분석이 두 번 돈다. */
+    private fun releaseDiscardedAnalysisKey(analysisKey: AnalysisCacheKey) {
+        val analysisState = currentControllerState().core.analysisState
+        if (analysisState.lastAnalysisKey != analysisKey) return
+        applyLaunchUpdate(TopMoveAnalysisLaunchStateUpdate(analysisState = analysisState.releaseDeferredTopMoveAnalysisKey()))
+    }
+
     fun resumeDeferredAnalysisIfIdle(): Boolean {
         val request = deferredAutomaticAnalysis.takeWhenIdle(isEngineBusy() || isEngineOperationInFlight()) ?: return false
         requestAnalysis(
@@ -110,7 +118,11 @@ class TopMovesController(
         return true
     }
 
-    fun showForCurrentState() {
+    /**
+     * 추천 수를 켠다. [everyMove]는 메뉴·설정의 「매 수 추천」 스위치다 — 대국 화면의 「추천 수」 단추와 달리 지금 못 물어보는
+     * 때에도 설정은 켜진다([toShowTopMovesApplicationPlan]).
+     */
+    fun showForCurrentState(everyMove: Boolean = false) {
         runShowTopMovesApplication(
             ShowTopMovesRunRequest(
                 controllerState = currentControllerState(),
@@ -119,6 +131,7 @@ class TopMovesController(
                 isEngineBusy = isEngineBusy(),
                 shouldShowResumePrompt = shouldShowResumePrompt(),
                 playerSetup = currentPlayerSetup(),
+                everyMove = everyMove,
                 applyUpdate = applyShowTopMovesStateUpdate,
                 requestAnalysis = { analysisRequest ->
                     requestAnalysis(

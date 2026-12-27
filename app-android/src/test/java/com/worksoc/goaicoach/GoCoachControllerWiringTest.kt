@@ -15,8 +15,11 @@ import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.domain.Ruleset
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.domain.analysisFingerprint
+import com.worksoc.goaicoach.shared.enginecontract.AnalysisLimit
+import com.worksoc.goaicoach.shared.enginecontract.AnalysisResult
 import com.worksoc.goaicoach.shared.enginecontract.CandidateMove
 import com.worksoc.goaicoach.shared.enginecontract.EngineProfile
+import com.worksoc.goaicoach.shared.enginecontract.EngineSearchMode
 import com.worksoc.goaicoach.shared.enginecontract.EngineStatus
 import com.worksoc.goaicoach.shared.enginecontract.ScoreEstimate
 import com.worksoc.goaicoach.shared.policy.EngineOperationBlockReason
@@ -26,6 +29,9 @@ import com.worksoc.goaicoach.shared.policy.SearchTimeLimit
 import com.worksoc.goaicoach.shared.policy.SearchTimeSettings
 import com.worksoc.goaicoach.testsupport.FakeEngineSessionClient
 import java.lang.reflect.Modifier
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -465,6 +471,22 @@ class GoCoachControllerWiringTest {
     }
 
     /**
+     * 기권 — 엔진이 바빠도 받는다. 엔진에 보낼 것이 없는데 막던 때는, 앱을 켜자마자 이어 연 판을 기권하고 나가면 판이 기록 없이
+     * 사라졌다. 착수는 그대로 막는다.
+     */
+    @Test
+    fun aResignationIsAcceptedWhileTheEngineIsBusy() {
+        val context = FakeGoCoachAppWiringContext(inGameSession(playerSetup = HumanBlackAiWhite))
+        val controllers = wireGoCoachControllers(context)
+        context.engineIsBlockingBusy = true
+
+        assertFalse(controllers.humanMoveController.submitMove(BlackAtThreeThree))
+        assertTrue(controllers.humanMoveController.submitMove(Move.Resign(StoneColor.Black)))
+
+        assertEquals(listOf<Move>(Move.Resign(StoneColor.Black)), context.holder.current.gameState.moves)
+    }
+
+    /**
      * 사람 착수 — `isEngineReady()`(와 `gameState()`). 2인 대국에서 준비 전의 흑 한 수는 엔진 없이 받고,
      * 준비된 뒤의 백 한 수는 엔진 동기화를 건다. 백 수는 **첫 수가 쓴 판** 위에서만 차례가 맞는다.
      */
@@ -491,6 +513,36 @@ class GoCoachControllerWiringTest {
             context.holder.current.gameState.moves,
         )
         assertEquals("착수 뒤 엔진 동기화가 한 번 걸려야 한다(#43).", 1, context.dispatcher.queuedCount)
+    }
+
+    /**
+     * 사람 착수 — **둘 수 없는 자리**(이미 돌이 있는 점)를 누른 것은 수가 아니다. 돌고 있던 추천 수 분석도, 무르기 뒤
+     * 재동기화를 기다리는 조용한 구간도 그대로 둔다 — 취소하면 켜 둔 추천 수가 빈 채로 남는다. 받은 수는 둘 다 정리한다.
+     */
+    @Test
+    fun anIllegalTapLeavesTheRunningAnalysisAndTheQuietWindowAlone() {
+        val engine = ParkedAnalysisEngineClient()
+        val context = FakeGoCoachAppWiringContext(inGameSession(playerSetup = HumanBlackAiWhite), engineClient = engine)
+        context.changeCore { it.copy(gameState = it.gameState.play(BlackAtThreeThree).play(WhiteAtFourFour)) }
+        context.engineIsReady = true
+        val controllers = wireGoCoachControllers(context)
+        controllers.topMovesController.showForCurrentState()
+        assertTrue(context.dispatcher.runNext())
+        assertTrue("추천 수 분석이 엔진 호출에 들어가야 한다.", engine.analysisStarted.await(2, TimeUnit.SECONDS))
+
+        controllers.humanMoveController.submitMove(BlackAtThreeThree)
+
+        assertFalse(
+            "둘 수 없는 자리를 눌렀을 뿐인데 돌고 있던 추천 수 분석을 취소했다.",
+            context.diagnosticLog.events.any { it.code == "engine_operation_cancelled" },
+        )
+        assertEquals("둘 수 없는 자리를 눌렀을 뿐인데 무르기 조용한 구간을 닫았다.", 0, context.quietWindowClears)
+        assertTrue("거절된 수는 판을 바꾸지 않는다.", context.coreWrites.isEmpty())
+
+        controllers.humanMoveController.submitMove(Move.Play(StoneColor.Black, BoardCoordinate(row = 4, column = 4)))
+
+        assertTrue("받은 수는 돌고 있던 분석을 취소한다.", engine.analysisCancelled.await(2, TimeUnit.SECONDS))
+        assertEquals("받은 수는 무르기 조용한 구간을 닫는다.", 1, context.quietWindowClears)
     }
 
     /**
@@ -635,15 +687,16 @@ class GoCoachControllerWiringTest {
      * 이어하기 — `isEngineBusy()`와 복원 람다 안의 `settingsState()`. 이 컨트롤러는 playerSetup을
      * **읽지 않는다**(복원할 설정은 저장본이 가져온다). 바쁠 때 한 번 거절되고, 풀린 뒤에는 그 순간의
      * 설정 위에 저장본을 덮는다 — 13줄 설정에서 한 번(설정의 첫 읽기), 19줄로 바꾼 뒤 한 번. 복원은 매번
-     * 무르기 조용한 구간과 무르기 복원 캐시를 비운다.
+     * 무르기 조용한 구간과 무르기 복원 캐시를 비운다. 거절은 **준비된** 엔진이 바쁠 때만이다 — 켜지는 중은 아래 테스트가 본다.
      */
     @Test
     fun savedSessionSeesEngineBusyAndSettingsChangedAfterWiring() {
         val context = FakeGoCoachAppWiringContext(inGameSession())
+        context.engineIsReady = true
         context.engineIsBusy = true
         val controllers = wireGoCoachControllers(context)
 
-        controllers.savedSessionController.restore(SavedGameWithOneMove)
+        assertFalse("거절한 복원은 거짓을 돌려준다 — 셸이 화면을 옮기거나 저장분을 바꾸지 않는다.", controllers.savedSessionController.restore(SavedGameWithOneMove))
         assertEquals("엔진이 바쁘면 복원을 미룬다(첫 호출).", listOf(RestoreWhileBusy), context.engineMessages)
         assertTrue(context.settingsWrites.isEmpty())
 
@@ -675,18 +728,24 @@ class GoCoachControllerWiringTest {
         )
         assertEquals(2, context.quietWindowClears)
         assertEquals(0, context.undoRestoreEntries())
-        assertEquals("엔진이 준비 전이면 동기화를 걸지 않는다(#43).", 0, context.dispatcher.queuedCount)
+        assertEquals("거절한 복원은 동기화를 걸지 않고, 되살린 두 번은 한 번씩 건다(#43).", 2, context.dispatcher.queuedCount)
     }
 
-    /** 이어하기 — `isEngineReady()`. 준비 전에는 로컬로만 복원하고, 준비된 뒤의 복원은 엔진과 맞춘다. */
+    /**
+     * 이어하기 — `isEngineReady()`. 준비 전에는 로컬로만 복원하고, 준비된 뒤의 복원은 엔진과 맞춘다.
+     * 준비 전의 **바쁨**은 엔진이 켜지는 중이라는 뜻이라 거절하지 않는다 — 거절하던 때는 앱을 켜자마자 누른 「이어하기」가 저장된 판을 지웠다.
+     */
     @Test
     fun savedSessionSeesEngineReadyRaisedAfterWiring() {
         val context = FakeGoCoachAppWiringContext(inGameSession())
+        context.engineIsBusy = true
         val controllers = wireGoCoachControllers(context)
 
-        controllers.savedSessionController.restore(SavedGameWithOneMove)
+        assertTrue("엔진이 켜지는 중이라고 이어하기를 거절했다.", controllers.savedSessionController.restore(SavedGameWithOneMove))
+        assertEquals("켜지는 중에도 판은 되살아나야 한다.", listOf<Move>(BlackAtThreeThree), context.coreWrites.single().gameState.moves)
         assertEquals("엔진이 준비 전이면 동기화를 걸지 않는다(첫 호출).", 0, context.dispatcher.queuedCount)
 
+        context.engineIsBusy = false
         context.engineIsReady = true
         controllers.savedSessionController.restore(SavedGameWithOneMove)
 
@@ -1396,6 +1455,25 @@ class GoCoachControllerWiringTest {
         override fun positionAnalysisCacheStatsText(nowMillis: Long): String = statsText
     }
 
+    /** 추천 수 분석이 취소될 때까지 끝나지 않는 엔진. */
+    private class ParkedAnalysisEngineClient : FakeEngineSessionClient() {
+        val analysisStarted = CountDownLatch(1)
+        val analysisCancelled = CountDownLatch(1)
+
+        override suspend fun analyzePosition(
+            state: GameState,
+            limit: AnalysisLimit,
+            searchMode: EngineSearchMode,
+        ): AnalysisResult {
+            analysisStarted.countDown()
+            try {
+                awaitCancellation()
+            } finally {
+                analysisCancelled.countDown()
+            }
+        }
+    }
+
     /** 착수·복원·채점 규칙의 엔진 동기화가 성공하는 엔진. */
     private class SyncingEngineClient : FakeEngineSessionClient() {
         private val estimate = ScoreEstimate(
@@ -1440,6 +1518,7 @@ class GoCoachControllerWiringTest {
                 "humanMoveSeesEngineBlockingBusyRaisedAfterWiring",
                 "humanMoveSeesEngineReadyRaisedAfterWiring",
                 "humanMoveEngineSyncHandsItsFollowUpToTopMoves",
+                "anIllegalTapLeavesTheRunningAnalysisAndTheQuietWindowAlone",
             ),
             "newGameController" to listOf(
                 "newGameSeesPlayerSetupAndBoardSizeChangedAfterWiring",

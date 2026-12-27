@@ -48,12 +48,18 @@ internal fun GameSessionControllerState.toShowTopMovesPlan(
         isEngineBusy = isEngineBusy,
     )
 
+/**
+ * 지금 못 물어보는 때(상대 차례 · 엔진이 바쁨 · 대국 밖)의 답은 누른 것에 따라 갈린다. 「추천 수」 단추는 이번 수의 표시라 도로 끄고,
+ * 「매 수 추천」 스위치([everyMove])는 설정이라 **값만 켜 둔다** — 여기서 끄면 누른 스위치가 말없이 되돌아간다. 분석은 다음 사람
+ * 차례의 자동 요청이 건다.
+ */
 fun GameSessionControllerState.toShowTopMovesApplicationPlan(
     isGameEnded: Boolean,
     isEngineReady: Boolean,
     isEngineBusy: Boolean,
     shouldShowResumePrompt: Boolean,
     playerSetup: PlayerSetup,
+    everyMove: Boolean = false,
 ): ShowTopMovesApplicationPlan {
     if (
         !shouldRequestTopMoveAnalysis(
@@ -66,11 +72,19 @@ fun GameSessionControllerState.toShowTopMovesApplicationPlan(
         )
     ) {
         return ShowTopMovesApplicationPlan(
-            update = ShowTopMovesStateUpdate(
-                settingsState = settings.hideTopMoves(),
-                analysisState = core.analysisState.clearTopMoveSpots(),
-                engineMessage = "Top Moves is available only on human turns.",
-            ),
+            update = if (everyMove) {
+                ShowTopMovesStateUpdate(
+                    settingsState = settings.showTopMoves(),
+                    analysisState = core.analysisState,
+                    engineMessage = null,
+                )
+            } else {
+                ShowTopMovesStateUpdate(
+                    settingsState = settings.hideTopMoves(),
+                    analysisState = core.analysisState.clearTopMoveSpots(),
+                    engineMessage = "Top Moves is available only on human turns.",
+                )
+            },
         )
     }
 
@@ -106,6 +120,7 @@ internal fun runShowTopMovesApplication(request: ShowTopMovesRunRequest) {
         isEngineBusy = request.isEngineBusy,
         shouldShowResumePrompt = request.shouldShowResumePrompt,
         playerSetup = request.playerSetup,
+        everyMove = request.everyMove,
     )
     request.applyUpdate(plan.update)
     plan.analysisRequest?.let(request.requestAnalysis)

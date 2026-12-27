@@ -78,6 +78,7 @@ class StartEngineBackedGameRunnerTest {
                 engineClient = client,
                 currentState = initialState,
                 sessionGeneration = 12L,
+                currentSessionGeneration = { 12L },
                 runtimeContextProvider = { runtimeContext(initialState, runtime) },
                 runtimeEventLog = runtimeLog,
                 diagnosticEventLog = NoopDiagnosticEventLog,
@@ -146,6 +147,7 @@ class StartEngineBackedGameRunnerTest {
                 engineClient = client,
                 currentState = initialState,
                 sessionGeneration = 3L,
+                currentSessionGeneration = { 3L },
                 runtimeContextProvider = { runtimeContext(initialState, runtime) },
                 runtimeEventLog = runtimeLog,
                 diagnosticEventLog = NoopDiagnosticEventLog,
@@ -173,6 +175,53 @@ class StartEngineBackedGameRunnerTest {
         assertEquals(currentState, followUpState)
         assertNotNull(scoreState.scoreSnapshots.singleOrNull())
         assertTrue(runtimeLog.events.any { it.contains("event=engine_game_start_failure") })
+    }
+
+    /**
+     * 「준비 중」에 나가면(엔진이 답하기 전에 세대가 바뀌면) 답은 버려진다 — **성공이든 실패든**. 적용하던 때는 홈에 있는데
+     * 대국이 저 혼자 시작됐고, 그 사이 이어한 판이 빈 판이 됐다.
+     */
+    @Test
+    fun runnerDiscardsTheAnswerWhenTheSessionMovedOnWhileTheEngineWasStarting() {
+        listOf(null, IllegalStateException("engine failed")).forEach { newGameError ->
+            val runtime = runtimeSelection()
+            val runtimeLog = RecordingRuntimeEventLog()
+            var currentGeneration = 3L
+            val applied = mutableListOf<String>()
+
+            runStartEngineBackedGameApplication(
+                StartEngineBackedGameRunRequest(
+                    plan = StartConfiguredGamePlan.StartEngineGame(
+                        ruleset = Ruleset.Japanese,
+                        boardSize = BoardSize.Nine,
+                        runtime = runtime,
+                    ),
+                    engineClient = RunnerFakeStartGameEngineClient(
+                        newGameError = newGameError,
+                        whileStarting = { currentGeneration += 1 },
+                    ),
+                    currentState = GameState.empty(),
+                    sessionGeneration = 3L,
+                    currentSessionGeneration = { currentGeneration },
+                    runtimeContextProvider = { runtimeContext(GameState.empty(), runtime) },
+                    runtimeEventLog = runtimeLog,
+                    diagnosticEventLog = NoopDiagnosticEventLog,
+                    applyRuntime = {},
+                    launchEngineOperation = { _, block -> runBlocking { block() } },
+                    resetLocalGame = { _, _, _ -> applied += "reset" },
+                    currentScoreStateProvider = {
+                        GameSessionScoreState.reset(scoreText = "", scoreSnapshots = emptyList(), endgameLog = "")
+                    },
+                    replaceScoreState = { applied += "score" },
+                    currentStateProvider = { GameState.empty() },
+                    requestFollowUpAnalysis = { applied += "follow-up" },
+                    nowMillis = fixedNowMillis(200L, 260L),
+                ),
+            )
+
+            assertEquals(emptyList(), applied, "떠난 뒤에 온 답이 대국에 적용됐다(엔진 오류: $newGameError)")
+            assertTrue(runtimeLog.events.any { it.contains("event=engine_operation_discarded") })
+        }
     }
 
     private fun runtimeSelection(): RuntimePlayLevelSelection =
@@ -222,6 +271,8 @@ class StartEngineBackedGameRunnerTest {
 
 private class RunnerFakeStartGameEngineClient(
     private val newGameError: Throwable? = null,
+    /** 엔진이 새 대국을 준비하는 **동안** 일어나는 일 — 그 사이 사용자가 나간 것을 흉내 낸다. */
+    private val whileStarting: () -> Unit = {},
 ) : FakeEngineSessionClient() {
     var newGameProfile: EngineProfile? = null
         private set
@@ -245,6 +296,7 @@ private class RunnerFakeStartGameEngineClient(
         newGameProfile = profile
         newGameBoardSize = boardSize
         newGameRuleset = ruleset
+        whileStarting()
         newGameError?.let { throw it }
         return EngineStartupResult(
             message = "new-game",

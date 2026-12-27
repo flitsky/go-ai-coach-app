@@ -1186,9 +1186,9 @@ class LayeringContractTest {
 
         val commonText = codeOnly(common.readContractSource())
         val forbiddenCommonFragments = listOf(
-            "ScoringRuleSyncEffectLaunchRequest",
-            "PostUndoScoreSyncEffectLaunchRequest",
-            "RestoredGameSyncEffectLaunchRequest",
+            "ScoringRuleSyncRunRequest",
+            "PostUndoScoreSyncRunRequest",
+            "RestoredGameSyncRunRequest",
             "runScoringRuleSyncApplication(",
             "runPostUndoScoreSyncApplication(",
             "runRestoredGameSyncApplication(",

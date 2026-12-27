@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.application.score
 
+import com.worksoc.goaicoach.application.contract.ScoreEstimateDisplayPlan
 import com.worksoc.goaicoach.application.diagnostic.engineOperationSlowDiagnosticEvent
 import com.worksoc.goaicoach.application.diagnostic.engineOperationTimeoutDiagnosticEvent
 import com.worksoc.goaicoach.shared.diagnostic.DiagnosticEvent
@@ -40,7 +41,7 @@ import kotlinx.coroutines.withTimeout
  * 순서대로 적고, 세 벌을 하나로 합친 뒤에도 같은 사건이 같은 순서로 나오는지 본다:
  *
  * - 엔진 작업 요청(`EngineOperationRequest`) — 종류·세대·수순·지문·시간 정책·폴백 정책까지 전부
- * - 현재 국면·세대를 **언제** 읽는가 — 엔진 작업 안에서, 엔진 호출 직전에, 국면 먼저
+ * - 현재 국면·세대를 **언제** 읽는가 — 엔진이 답한 **뒤에**, 적용 직전에, 국면 먼저(엔진 호출 전에 읽어 두면 낡은 결과를 못 버린다)
  * - 어느 엔진 호출을 어떤 인자로 부르는가(`syncAndEstimateGraphScore` vs `configureSyncAndEstimateGraphScore`)
  * - 적용 계획(성공 표시 계획·실패 메시지·버림 사유) — 값 전체
  * - 진단 이벤트(시간 초과·지연) — 이벤트 전체
@@ -113,6 +114,7 @@ class ScoreSyncTriggerFlowTest {
         }
     }
 
+    /** 국면이나 세대가 **엔진이 재는 동안** 바뀐 경우다 — 시작할 때 읽어 둔 값과 견주면 이 결과가 그대로 화면에 오른다. */
     @Test
     fun staleResultIsDiscardedAfterTheEngineRanAndNeverFollowsUp() {
         val staleCases = listOf(
@@ -123,8 +125,8 @@ class ScoreSyncTriggerFlowTest {
             staleCases.forEach { (currentState, currentGeneration) ->
                 val scenario = Scenario(
                     trigger,
-                    currentState = currentState,
-                    currentGeneration = currentGeneration,
+                    stateAfterEngineCall = currentState,
+                    generationAfterEngineCall = currentGeneration,
                 ).also { it.run() }
                 val expectedDiscard = buildEngineOperationApplyPlan(
                     request = expectedOperation(trigger),
@@ -238,10 +240,10 @@ class ScoreSyncTriggerFlowTest {
                 listOf(
                     "operation.start $operationId",
                     "work.start",
+                    expectedEngineCall(trigger),
+                    "work.end",
                     "read currentState",
                     "read currentSessionGeneration",
-                    expectedEngineCall(trigger),
-                    "work.end ApplySuccess",
                     "apply ApplySuccess",
                 ) + if (followsUpInsideBlock) listOf("followUp m=${STATE.moves.size}") else emptyList(),
                 scenario.trace,
@@ -303,6 +305,8 @@ class ScoreSyncTriggerFlowTest {
     ) : FakeEngineSessionClient() {
         var thrown: Throwable? = null
             private set
+        var wasCalled = false
+            private set
 
         override suspend fun syncAndEstimateGraphScore(
             state: GameState,
@@ -321,6 +325,7 @@ class ScoreSyncTriggerFlowTest {
         }
 
         private suspend fun respond(): ScoreEstimate {
+            wasCalled = true
             when (outcome) {
                 EngineOutcome.Success -> Unit
                 is EngineOutcome.Failure -> throw IllegalStateException(outcome.message).also { thrown = it }
@@ -340,8 +345,8 @@ class ScoreSyncTriggerFlowTest {
     private class Scenario(
         val trigger: Trigger,
         outcome: EngineOutcome = EngineOutcome.Success,
-        private val currentState: GameState = STATE,
-        private val currentGeneration: Long = GENERATION,
+        private val stateAfterEngineCall: GameState = STATE,
+        private val generationAfterEngineCall: Long = GENERATION,
         private val timeoutPolicy: EngineTimeoutPolicy = GENEROUS_TIMEOUT,
         private val deferLaunch: Boolean = false,
         private val useDefaultEngineWork: Boolean = false,
@@ -357,16 +362,16 @@ class ScoreSyncTriggerFlowTest {
 
         private val readCurrentState: () -> GameState = {
             trace += "read currentState"
-            currentState
+            if (engine.wasCalled) stateAfterEngineCall else STATE
         }
         private val readCurrentGeneration: () -> Long = {
             trace += "read currentSessionGeneration"
-            currentGeneration
+            if (engine.wasCalled) generationAfterEngineCall else GENERATION
         }
         private val tracingEngineWork:
-            suspend (suspend () -> ScoreSyncCompletionApplyPlan) -> ScoreSyncCompletionApplyPlan = { block ->
+            suspend (suspend () -> Result<ScoreEstimateDisplayPlan>) -> Result<ScoreEstimateDisplayPlan> = { block ->
                 trace += "work.start"
-                block().also { plan -> trace += "work.end ${plan.label()}" }
+                block().also { trace += "work.end" }
             }
 
         /** 프로덕션 `GameSessionDisplayStateApplier.applyScoreSyncCompletion`과 같은 반환 규칙. */
@@ -556,10 +561,10 @@ class ScoreSyncTriggerFlowTest {
             val body = listOf(
                 "operation.start ${expectedOperation(trigger).operationId}",
                 "work.start",
+                expectedEngineCall(trigger),
+                "work.end",
                 "read currentState",
                 "read currentSessionGeneration",
-                expectedEngineCall(trigger),
-                "work.end $planLabel",
                 "apply $planLabel",
             )
             val followUpLine = if (followUp) listOf("followUp m=${STATE.moves.size}") else emptyList()

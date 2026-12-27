@@ -5,6 +5,7 @@ import com.worksoc.goaicoach.application.contract.RuntimePlayLevelSelection
 import com.worksoc.goaicoach.application.diagnostic.DiagnosticEventLogPort
 import com.worksoc.goaicoach.application.engine.EngineLifecycleClient
 import com.worksoc.goaicoach.application.engine.EngineStartupWorkflowResult
+import com.worksoc.goaicoach.application.engine.operation.recordEngineOperationDiscardLog
 import com.worksoc.goaicoach.application.engine.runEngineBackedNewGameWorkflowResult
 import com.worksoc.goaicoach.application.engine.runEngineIo
 import com.worksoc.goaicoach.application.runtime.RuntimeEventLogPort
@@ -19,14 +20,18 @@ import com.worksoc.goaicoach.shared.domain.Ruleset
 import com.worksoc.goaicoach.shared.policy.EngineFallbackPolicy
 import com.worksoc.goaicoach.shared.policy.EngineOperationKind
 import com.worksoc.goaicoach.shared.policy.EngineOperationRequest
+import com.worksoc.goaicoach.shared.policy.EngineOperationResultGuard
 import com.worksoc.goaicoach.shared.policy.EngineTimeoutPolicy
 import com.worksoc.goaicoach.shared.policy.engineOperationRequest
+import com.worksoc.goaicoach.shared.policy.evaluateEngineOperationResultGuard
 
 internal data class StartEngineBackedGameRunRequest(
     val plan: StartConfiguredGamePlan.StartEngineGame,
     val engineClient: EngineLifecycleClient,
     val currentState: GameState,
     val sessionGeneration: Long,
+    /** 엔진이 답한 **뒤에** 묻는 지금 세대 — [sessionGeneration]과 다르면 그 사이 판을 떠난 것이다. */
+    val currentSessionGeneration: () -> Long,
     val runtimeContextProvider: () -> RuntimeLogContext,
     val runtimeEventLog: RuntimeEventLogPort,
     val diagnosticEventLog: DiagnosticEventLogPort,
@@ -75,6 +80,24 @@ internal fun runStartEngineBackedGameApplication(
                     diagnosticEventLog = request.diagnosticEventLog,
                 )
             }
+        // 「준비 중」에 나갔거나 다른 판을 열었으면 답을 버린다 — 적용하면 홈에서 대국이 저 혼자 시작되고, 방금 이어한 판이 빈 판이 된다.
+        // 세대만 견준다: 새 판은 이 답이 와야 깔리므로 국면은 요청한 것 그대로 넘긴다.
+        val guard = evaluateEngineOperationResultGuard(
+            request = operation,
+            currentState = request.currentState,
+            currentSessionGeneration = request.currentSessionGeneration(),
+        )
+        if (guard is EngineOperationResultGuard.Discard) {
+            val context = request.runtimeContextProvider()
+            recordEngineOperationDiscardLog(
+                context = context,
+                discard = guard,
+                currentState = context.gameState,
+                runtimeEventLog = request.runtimeEventLog,
+                diagnosticEventLog = request.diagnosticEventLog,
+            )
+            return@launchEngineOperation
+        }
         val nextAnalysisState = when (result) {
             is EngineStartupWorkflowResult.Success -> {
                 request.runtimeEventLog.append(

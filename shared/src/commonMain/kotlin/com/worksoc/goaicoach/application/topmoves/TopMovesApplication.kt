@@ -212,26 +212,29 @@ internal fun runTopMoveAnalysisApplication(request: TopMoveAnalysisRunRequest) {
     )
 
     request.launchEngineOperation(operationToken.operation) {
-        val applyPlan = request.runEngineWork {
-            request.engineClient.runTopMoveAnalysisEffectApplyPlan(
-                request = TopMoveAnalysisEffectLaunchRequest(
-                    effect = effect,
-                    context = TopMoveAnalysisExecutionContext(
-                        targetState = request.targetState,
-                        engineProfile = request.controllerState.core.runtimeState.engineProfile,
-                        analysisPreset = request.controllerState.core.runtimeState.analysisPreset,
-                        topMovesEnabled = request.controllerState.settings.topMovesEnabled,
-                        cacheEnabled = request.analysisCacheEnabled,
-                    ),
-                    token = operationToken,
-                    currentState = request.currentState(),
-                    currentAnalysisKey = request.currentAnalysisKey(),
-                    currentSessionGeneration = request.currentSessionGeneration(),
+        val result = request.runEngineWork {
+            request.engineClient.runTopMoveAnalysisWorkflowResult(
+                effect = effect,
+                context = TopMoveAnalysisExecutionContext(
                     targetState = request.targetState,
+                    engineProfile = request.controllerState.core.runtimeState.engineProfile,
+                    analysisPreset = request.controllerState.core.runtimeState.analysisPreset,
                     topMovesEnabled = request.controllerState.settings.topMovesEnabled,
+                    cacheEnabled = request.analysisCacheEnabled,
                 ),
             )
         }
+        // 엔진이 답한 **뒤에** 읽는다 — 먼저 읽어 두면 그사이 바뀐 국면·세대를 못 보고 낡은 추천 수를 판에 올린다.
+        val applyPlan = buildTopMoveAnalysisCompletionPlan(
+            result = result,
+            token = operationToken,
+            currentState = request.currentState(),
+            currentAnalysisKey = request.currentAnalysisKey(),
+            currentSessionGeneration = request.currentSessionGeneration(),
+            targetState = request.targetState,
+            topMovesEnabled = request.controllerState.settings.topMovesEnabled,
+            deep = effect.deep,
+        ).toApplyPlan()
         applyTopMoveAnalysisCompletionApplication(
             TopMoveAnalysisCompletionApplyRunRequest(
                 applyPlan = applyPlan,
@@ -241,6 +244,7 @@ internal fun runTopMoveAnalysisApplication(request: TopMoveAnalysisRunRequest) {
                 applyFailureDisplay = request.applyFailureDisplay,
                 appendEngineOperationDiscardLog = request.appendEngineOperationDiscardLog,
                 deferAfterBusy = request.deferAfterBusy,
+                releaseDiscardedAnalysisKey = { request.releaseDiscardedAnalysisKey(operationToken.analysisKey) },
             ),
         )
     }

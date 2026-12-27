@@ -19,14 +19,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GameUiEventDispatchTest {
+    /** 「추천 수」 단추와 「매 수 추천」 스위치는 같은 핸들러로 가되 **무엇이 켰는지**를 싣는다 — 스위치만 지금 못 물어보는 때에도 켜진 채 남는다. */
     @Test
     fun dispatchToggleTopMovesCallsShowOrHideFromCurrentState() {
         val calls = mutableListOf<String>()
         var enabled = false
         val handlers = gameUiEventHandlers(
             isTopMovesEnabled = { enabled },
-            showTopMoves = {
-                calls += "show"
+            showTopMoves = { everyMove ->
+                calls += if (everyMove) "show every move" else "show"
                 enabled = true
             },
             hideTopMoves = {
@@ -37,8 +38,9 @@ class GameUiEventDispatchTest {
 
         dispatchGameUiEvent(GameUiEvent.ToggleTopMoves, handlers)
         dispatchGameUiEvent(GameUiEvent.ToggleTopMoves, handlers)
+        dispatchGameUiEvent(GameUiEvent.ChangeEveryMoveDisplay(EveryMoveDisplay.TopMoves, enabled = true), handlers)
 
-        assertEquals(listOf("show", "hide"), calls)
+        assertEquals(listOf("show", "hide", "show every move"), calls)
     }
 
     /** 「엔진 응답 지연」 팝업의 두 버튼(refactor backlog #74) — 각자 자기 핸들러로만 간다. */

@@ -169,6 +169,28 @@ class TopMovesApplicationTest {
         assertEquals(listOf(EngineOperationKind.TopMoves), launched)
     }
 
+    /**
+     * 분석이 도는 **동안** 세대가 바뀌었다 — 그 결과는 버린다(시작할 때 읽어 둔 세대와 견주면 그대로 판에 오른다). 걸어 둔 키까지
+     * 풀어야 같은 국면의 자동 요청이 다시 걸린다 — 안 풀면 추천 수를 켰는데 판이 빈 채로 남는다.
+     */
+    @Test
+    fun topMovesThatWentStaleWhileTheEngineRanAreDiscardedAndCanBeAskedAgain() {
+        val state = GameState.empty()
+        lateinit var game: TopMovesGame
+        game = TopMovesGame(state, onAnalyze = { if (game.launched.size == 1) game.sessionGeneration += 1 })
+
+        game.controller.requestAnalysis(state, automatic = true)
+
+        assertNull(game.appliedUpdate, "a result of the previous session must not reach the board")
+        assertEquals(1, game.discards.size)
+        assertNull(game.controllerState.core.analysisState.lastAnalysisKey, "the key set at launch must be released")
+
+        game.controller.requestAnalysis(state, automatic = true)
+
+        assertEquals(listOf(EngineOperationKind.TopMoves, EngineOperationKind.TopMoves), game.launched)
+        assertEquals(1, game.appliedUpdate?.candidateMoves?.size, "the second run brings the analysis")
+    }
+
     @Test
     fun deferredTopMoveRequestWaitsForEngineIdleAndKeepsLatestPosition() {
         val deferral = TopMoveAnalysisDeferral()
@@ -629,7 +651,7 @@ class TopMovesApplicationTest {
     }
 
     @Test
-    fun runTopMoveAnalysisEffectApplyPlanBuildsApplyDisposition() = runBlocking {
+    fun topMoveAnalysisWorkflowResultBuildsApplyDisposition() = runBlocking {
         val state = GameState.empty()
         val candidate = CandidateMove(
             move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)),
@@ -658,27 +680,28 @@ class TopMovesApplicationTest {
             plan = plan,
             sessionGeneration = 3L,
         )
-        val request = TopMoveAnalysisEffectLaunchRequest(
-            effect = effect,
-            context = context,
-            token = token,
-            currentState = state,
-            currentAnalysisKey = plan.analysisKey,
-            currentSessionGeneration = 3L,
-            targetState = state,
-            topMovesEnabled = true,
-        )
+        suspend fun applyPlanOf(client: FakeTopMoveEngineSessionClient): TopMoveAnalysisCompletionApplyPlan =
+            buildTopMoveAnalysisCompletionPlan(
+                result = client.runTopMoveAnalysisWorkflowResult(effect, context),
+                token = token,
+                currentState = state,
+                currentAnalysisKey = plan.analysisKey,
+                currentSessionGeneration = 3L,
+                targetState = state,
+                topMovesEnabled = true,
+                deep = false,
+            ).toApplyPlan()
 
-        val success = FakeTopMoveEngineSessionClient(
-            result = AnalysisResult(
-                status = EngineStatus.ready("analysis ready"),
-                candidates = listOf(candidate),
-                summary = "summary",
+        val success = applyPlanOf(
+            FakeTopMoveEngineSessionClient(
+                result = AnalysisResult(
+                    status = EngineStatus.ready("analysis ready"),
+                    candidates = listOf(candidate),
+                    summary = "summary",
+                ),
             ),
-        ).runTopMoveAnalysisEffectApplyPlan(request)
-        val failure = FakeTopMoveEngineSessionClient(
-            failure = IllegalStateException("engine failed"),
-        ).runTopMoveAnalysisEffectApplyPlan(request)
+        )
+        val failure = applyPlanOf(FakeTopMoveEngineSessionClient(failure = IllegalStateException("engine failed")))
 
         assertTrue(success is TopMoveAnalysisCompletionApplyPlan.ApplySuccess)
         assertEquals(
@@ -1123,6 +1146,7 @@ class TopMovesApplicationTest {
                 applyFailureDisplay = { failureDisplay = it },
                 appendEngineOperationDiscardLog = { discardLog = it },
                 deferAfterBusy = { error("an idle engine must not defer the analysis") },
+                releaseDiscardedAnalysisKey = { error("nothing was discarded") },
             ),
         )
 
@@ -1183,6 +1207,7 @@ class TopMovesApplicationTest {
                     applyFailureDisplay = { },
                     appendEngineOperationDiscardLog = { },
                     deferAfterBusy = { error("an idle engine must not defer the analysis") },
+                    releaseDiscardedAnalysisKey = { error("nothing was discarded") },
                 ),
             )
             return operations
@@ -1246,6 +1271,7 @@ class TopMovesApplicationTest {
         var appliedFailure: TopMoveAnalysisFailureDisplayPlan? = null
         var appendedDiscard: EngineOperationResultGuard.Discard? = null
         var deferred: TopMoveAnalysisCompletionApplyPlan.Defer? = null
+        var releasedKeys = 0
         val deferral = TopMoveAnalysisCompletionApplyPlan.Defer(targetState = GameState.empty(), deep = true)
 
         fun apply(plan: TopMoveAnalysisCompletionApplyPlan) {
@@ -1261,6 +1287,7 @@ class TopMovesApplicationTest {
                     applyFailureDisplay = { appliedFailure = it },
                     appendEngineOperationDiscardLog = { appendedDiscard = it },
                     deferAfterBusy = { deferred = it },
+                    releaseDiscardedAnalysisKey = { releasedKeys += 1 },
                 ),
             )
         }
@@ -1277,6 +1304,7 @@ class TopMovesApplicationTest {
         assertEquals(failure, appliedFailure)
         assertEquals(discard, appendedDiscard)
         assertEquals(deferral, deferred)
+        assertEquals(1, releasedKeys, "only the discarded result releases its key here")
     }
 
     @Test
@@ -1505,6 +1533,33 @@ class TopMovesApplicationTest {
         assertNull(plan.analysisRequest)
     }
 
+    /**
+     * 「매 수 추천」 스위치는 설정이다 — 엔진이 바쁘거나 상대 차례여도 켜진 채 남고(전에는 누른 스위치가 말없이 도로 꺼졌다), 보이던
+     * 후보도 지우지 않는다. 분석은 다음 자동 요청이 건다.
+     */
+    @Test
+    fun theEveryMoveSwitchStoresTheSettingWhileTheEngineIsBusyAndTheNextRequestRuns() {
+        val state = GameState.empty()
+        val shown = CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("C3", BoardSize.Nine)), pointLoss = 0.0)
+        val game = TopMovesGame(
+            state,
+            topMovesEnabled = false,
+            analysisState = GameSessionAnalysisState.empty(state).copy(candidateMoves = listOf(shown)),
+        )
+        game.isEngineBusy = true
+
+        game.controller.showForCurrentState(everyMove = true)
+
+        assertTrue(game.controllerState.settings.topMovesEnabled, "the switch must stay on")
+        assertEquals(listOf(shown), game.controllerState.core.analysisState.candidateMoves)
+        assertEquals(emptyList<EngineOperationKind>(), game.launched, "a busy engine must not be asked")
+
+        game.isEngineBusy = false
+        game.controller.requestAnalysis(state, automatic = true)
+
+        assertEquals(listOf(EngineOperationKind.TopMoves), game.launched)
+    }
+
     @Test
     fun runShowTopMovesApplicationAppliesUpdateBeforeRequestingAnalysis() {
         val state = GameState.empty()
@@ -1523,6 +1578,7 @@ class TopMovesApplicationTest {
                 isEngineBusy = false,
                 shouldShowResumePrompt = false,
                 playerSetup = PlayerSetup(),
+                everyMove = false,
                 applyUpdate = { update -> applied = update },
                 requestAnalysis = { request -> requested = request },
             ),
@@ -1647,6 +1703,68 @@ private fun topMoveControllerState(
         autoAiTurn = AutoAiTurnUiState(),
         positionCacheOptimization = PositionAnalysisCacheOptimizationUiState(),
     )
+
+/** [TopMovesController]를 앱의 배선처럼 묶은 시험용 대국 — 컨트롤러가 쓴 상태를 다음 읽기가 그대로 본다. */
+private class TopMovesGame(
+    state: GameState,
+    topMovesEnabled: Boolean = true,
+    analysisState: GameSessionAnalysisState = GameSessionAnalysisState.empty(state),
+    onAnalyze: () -> Unit = {},
+) {
+    var controllerState = topMoveControllerState(state, analysisState, topMovesEnabled)
+    var sessionGeneration = 1L
+    var isEngineBusy = false
+    val launched = mutableListOf<EngineOperationKind>()
+    val discards = mutableListOf<EngineOperationResultGuard.Discard>()
+    var appliedUpdate: TopMoveAnalysisUpdate? = null
+
+    val controller = TopMovesController(
+        engineClient = object : FakeEngineSessionClient() {
+            override suspend fun analyzePosition(
+                state: GameState,
+                limit: AnalysisLimit,
+                searchMode: EngineSearchMode,
+            ): AnalysisResult {
+                onAnalyze()
+                return AnalysisResult(
+                    status = EngineStatus.ready("analysis complete"),
+                    candidates = listOf(CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)), pointLoss = 0.0)),
+                    summary = "raw",
+                )
+            }
+        },
+        currentControllerState = { controllerState },
+        isGameEnded = { false },
+        isEngineReady = { true },
+        isEngineBusy = { isEngineBusy },
+        isEngineOperationInFlight = { false },
+        shouldShowResumePrompt = { false },
+        currentPlayerSetup = { PlayerSetup() },
+        showMoveReviewEnabled = { false },
+        pendingPostUndoEngineSync = { false },
+        analysisCacheEnabled = { false },
+        cachedResultFor = { null },
+        currentGameState = { state },
+        currentAnalysisKey = { controllerState.core.analysisState.lastAnalysisKey },
+        currentSessionGeneration = { sessionGeneration },
+        launchEngineOperation = { operation, block ->
+            launched += operation.kind
+            runBlocking { block() }
+        },
+        applyLaunchUpdate = { update -> controllerState = controllerState.withCore(controllerState.core.copy(analysisState = update.analysisState)) },
+        applyTopMoveAnalysisUpdate = { update, _ -> appliedUpdate = update },
+        putUndoRestoreCache = { _, _ -> },
+        putAnalysisCache = { _, _ -> },
+        applyFailureDisplay = { failure -> error("not a failure: $failure") },
+        appendEngineOperationDiscardLog = { discard -> discards += discard },
+        applyShowTopMovesStateUpdate = { update ->
+            controllerState = controllerState
+                .withCore(controllerState.core.copy(analysisState = update.analysisState))
+                .copy(settings = update.settingsState)
+        },
+        deferredAutomaticAnalysis = TopMoveAnalysisDeferral(),
+    )
+}
 
 private class FakeTopMoveEngineSessionClient(
     private val result: AnalysisResult? = null,

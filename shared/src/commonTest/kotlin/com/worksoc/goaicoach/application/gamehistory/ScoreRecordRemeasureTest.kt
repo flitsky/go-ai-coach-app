@@ -246,5 +246,5 @@ private class RemeasuringEngine : EngineScoringClient {
 
     override suspend fun configureSyncAndEstimateGraphScore(state: GameState, profile: EngineProfile): ScoreEstimate = error("not used")
 
-    override suspend fun estimateScoreForState(state: GameState, profile: EngineProfile, syncFirst: Boolean): ScoreEstimate = error("not used")
+    override suspend fun estimateScoreForState(state: GameState, profile: EngineProfile): ScoreEstimate = error("not used")
 }

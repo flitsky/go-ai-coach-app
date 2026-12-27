@@ -447,4 +447,27 @@ class GameReplayContractTest {
         assertTrue("큰 그래프의 높이가 화면의 1/3이 아니다(#226).", graph.contains("const val ReplayScoreGraphScreenShare: Float = 1f / 3f"))
         assertTrue("큰 그래프가 가로로 넘겨지지 않는다(#226).", graph.contains("horizontalScroll(scrollState)"))
     }
+
+    /**
+     * ⚠️ **형세 재측정은 앱이 앞에 있을 때만 돈다** — 뒤에서 앱이 얼어 있는 동안 평가의 마감이 지나면 깨어나자마자 멀쩡한 엔진이
+     * 죽는다. 돌아오면 멈춘 데서 잇고, 「다시 재는 중」은 **정말 재는 동안만** 뜬다(전에는 재측정이 죽어도 끝없이 떠 있었다).
+     */
+    @Test
+    fun theScoreRemeasureRunsOnlyInTheForegroundAndTheLabelFollowsTheLoop() {
+        val replayLoop = source(RepoPaths.uiFile("ReplayScoreRemeasure.kt").path)
+        val afterGameLoop = source(RepoPaths.uiFile("ScoreRecordRemeasureEffect.kt").path)
+        listOf("다시보기" to replayLoop, "대국 직후" to afterGameLoop).forEach { (where, effect) ->
+            assertTrue("$where 재측정이 `remeasureScoreRecord(`를 부르지 않는다 — 이 계약이 볼 것이 없다.", effect.contains("remeasureScoreRecord("))
+            assertFalse(
+                "$where 재측정이 앱이 뒤에 있어도 돈다 — `repeatOnLifecycle(Lifecycle.State.STARTED)` 안에서만 재야 한다.",
+                effect.substringBefore("lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {").contains("remeasureScoreRecord("),
+            )
+        }
+        assertTrue("다시보기 재측정이 멈춘 데서 잇지 않는다 — 돌아올 때마다 처음 기록부터 다시 잰다.", replayLoop.contains("record = measured"))
+        assertTrue(
+            "「다시 재는 중」 표시가 재측정 루프를 따라 켜지고 꺼지지 않는다.",
+            Regex("""isRemeasuring = true\s+try \{[\s\S]*remeasureScoreRecord\([\s\S]*\} finally \{\s+isRemeasuring = false""")
+                .containsMatchIn(replayLoop) && replayLoop.contains("return isRemeasuring"),
+        )
+    }
 }
