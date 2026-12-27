@@ -8,8 +8,14 @@ import com.worksoc.goaicoach.ui.vision.BoardScanScreen
 @Composable
 internal actual fun BoardScanSlot(
     engineClient: EngineSessionClient,
+    hasResumableSession: Boolean,
     onBackClick: () -> Unit,
     onStartGameWithState: (GameState) -> Unit,
 ) {
-    BoardScanScreen(engineClient = engineClient, onBackClick = onBackClick, onStartGameWithState = onStartGameWithState)
+    BoardScanScreen(
+        engineClient = engineClient,
+        hasResumableSession = hasResumableSession,
+        onBackClick = onBackClick,
+        onStartGameWithState = onStartGameWithState,
+    )
 }

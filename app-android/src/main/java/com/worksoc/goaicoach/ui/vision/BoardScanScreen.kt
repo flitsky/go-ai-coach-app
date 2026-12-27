@@ -89,6 +89,7 @@ internal enum class ScanStep {
 @Composable
 internal fun BoardScanScreen(
     engineClient: EngineSessionClient,
+    hasResumableSession: Boolean,
     onBackClick: () -> Unit,
     onStartGameWithState: (GameState) -> Unit,
     modifier: Modifier = Modifier,
@@ -112,6 +113,8 @@ internal fun BoardScanScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var showPremiumUpsellDialog by remember { mutableStateOf(false) }
+    // 이어 둘 판이 있으면 시작하기 전에 묻는다 — 시작하면 그 판은 이 국면으로 바뀐다. 묻는 동안 시작할 국면을 든다.
+    var pendingStart by remember { mutableStateOf<GameState?>(null) }
 
     val premiumUiState = LocalPremiumUiState.current
     val strings = LocalUiStrings.current
@@ -316,7 +319,7 @@ internal fun BoardScanScreen(
                             }
                         },
                         onPlayFromHere = { stateToPlay ->
-                            onStartGameWithState(stateToPlay)
+                            if (hasResumableSession) pendingStart = stateToPlay else onStartGameWithState(stateToPlay)
                         },
                         onExportSgf = { stateToSend ->
                             runCatching {
@@ -340,6 +343,29 @@ internal fun BoardScanScreen(
             visible = showPremiumUpsellDialog,
             onDismiss = { showPremiumUpsellDialog = false },
         )
+
+        pendingStart?.let { state ->
+            AlertDialog(
+                onDismissRequest = { pendingStart = null },
+                title = { Text(strings.overwriteWarningTitle, fontWeight = FontWeight.Bold) },
+                text = { Text(text.overwriteWarning) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            pendingStart = null
+                            onStartGameWithState(state)
+                        },
+                    ) {
+                        Text(strings.confirm)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingStart = null }) {
+                        Text(strings.cancel)
+                    }
+                },
+            )
+        }
 
         // 에러 알림 다이얼로그
         errorMessage?.let { msg ->

@@ -8,6 +8,7 @@ import com.worksoc.goaicoach.shared.domain.GameState
 @Composable
 internal actual fun BoardScanSlot(
     engineClient: EngineSessionClient,
+    hasResumableSession: Boolean,
     onBackClick: () -> Unit,
     onStartGameWithState: (GameState) -> Unit,
 ) {

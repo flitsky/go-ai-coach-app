@@ -993,6 +993,7 @@ private fun GoCoachScreen(
             )
         }
         ScreenDestination.GameHistory -> {
+                hasResumableSession = savedSessionToPrompt != null,
             GameHistoryScreen(
                 onBackClick = { currentDestination = ScreenDestination.Home },
                 // 대국 화면에서 「복기하기」로 들어온 다시보기의 **나가는 문**(백로그 #185).
