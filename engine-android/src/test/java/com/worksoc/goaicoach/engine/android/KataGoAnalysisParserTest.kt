@@ -49,6 +49,7 @@ class KataGoAnalysisParserTest {
         )
 
         assertEquals(0.5234, candidates.single().winRate)
+        assertEquals(-1.5, candidates.single().scoreLead, "Black leads by 1.5 — the contract is White-positive")
     }
 
     @Test
@@ -119,16 +120,16 @@ class KataGoAnalysisParserTest {
         assertEquals(2, candidates.size)
         assertEquals("E5", (candidates[0].move as Move.Play).coordinate.label(BoardSize.Nine))
         assertEquals(8, candidates[0].visits)
-        assertEquals(0.3, candidates[0].scoreLead)
+        assertEquals(-0.3, candidates[0].scoreLead)
         assertEquals("D5", (candidates[1].move as Move.Play).coordinate.label(BoardSize.Nine))
     }
 
     @Test
     fun attachesPointLossFromTopCandidateForPlayerPerspective() {
         val blackCandidates = listOf(
-            CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("F6", BoardSize.Nine)), scoreLead = 2.0),
-            CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)), scoreLead = 0.5),
-            CandidateMove(move = Move.Pass(StoneColor.Black), scoreLead = -9.0),
+            CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("F6", BoardSize.Nine)), scoreLead = -2.0),
+            CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)), scoreLead = -0.5),
+            CandidateMove(move = Move.Pass(StoneColor.Black), scoreLead = 9.0),
         )
         val whiteCandidates = listOf(
             CandidateMove(move = Move.Play(StoneColor.White, BoardCoordinate.fromLabel("D5", BoardSize.Nine)), scoreLead = 12.0),
@@ -148,8 +149,8 @@ class KataGoAnalysisParserTest {
     @Test
     fun attachPointLossClampsNegativeRawLossToZero() {
         val candidates = listOf(
-            CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("F6", BoardSize.Nine)), scoreLead = 1.0),
-            CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)), scoreLead = 1.5),
+            CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("F6", BoardSize.Nine)), scoreLead = -1.0),
+            CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)), scoreLead = -1.5),
         )
 
         val withLoss = KataGoAnalysisParser.attachPointLoss(candidates)

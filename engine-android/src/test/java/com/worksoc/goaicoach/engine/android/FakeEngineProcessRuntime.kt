@@ -69,7 +69,10 @@ internal class FakeEngineProcessRuntime : EngineProcessRuntime {
     /** 이제부터 뜨는 프로세스는 SIGKILL을 받아도 stdout이 닫히지 않는다 — 죽였는데 읽기가 안 풀리는 경우. */
     @Volatile var ignoreSigkill: Boolean = false
 
-    /** 줄마다 부른다. `null`이면 기본 답(GTP `=`·`genmove`는 `= pass`, analysis는 후보 없는 최소 응답). */
+    /**
+     * 줄마다 부른다. `null`이면 기본 답(GTP `=`·`genmove`는 `= pass`, analysis는 후보 없는 최소 응답).
+     * 빈 줄에는 답이 없다 — 진짜 KataGo도 탐색 중이면 멈추기만 하고, 쉬는 중이면 무시한다.
+     */
     @Volatile var responder: (FakeEngineProcess, String) -> Reply? = { _, _ -> null }
 
     private val started = CopyOnWriteArrayList<FakeEngineProcess>()
@@ -235,7 +238,7 @@ internal class FakeEngineProcess(
     }
 
     private fun defaultReply(line: String): FakeEngineProcessRuntime.Reply =
-        FakeEngineProcessRuntime.Reply.Now(
+        if (line.isEmpty()) FakeEngineProcessRuntime.Reply.Never else FakeEngineProcessRuntime.Reply.Now(
             when (kind) {
                 FakeEngineProcessRuntime.Kind.Gtp -> if (line.startsWith("genmove")) "= pass\n\n" else "=\n\n"
                 FakeEngineProcessRuntime.Kind.Analysis ->

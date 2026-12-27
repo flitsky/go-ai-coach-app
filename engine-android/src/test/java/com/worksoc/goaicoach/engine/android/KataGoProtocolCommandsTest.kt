@@ -37,14 +37,14 @@ class KataGoProtocolCommandsTest {
     @Test
     fun buildsSearchCommandsWithAndWithoutTimeCap() {
         assertEquals(
-            "kata-search_analyze B",
+            "kata-search_analyze_cancellable B",
             KataGoProtocolCommands.searchAnalyze(
                 StoneColor.Black,
                 AnalysisLimit(visits = 16, timeMillis = null),
             ),
         )
         assertEquals(
-            "kata-search_analyze W 25",
+            "kata-search_analyze_cancellable W 25",
             KataGoProtocolCommands.searchAnalyze(
                 StoneColor.White,
                 AnalysisLimit(visits = 16, timeMillis = 250),

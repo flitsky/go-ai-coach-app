@@ -32,6 +32,9 @@ import org.junit.Test
  * 엉뚱한 점을 가리키거나 **아무 데서도 실패하지 않고 전부 미스**가 된다. `JsonPositionAnalysisCacheStoreTest`는
  * 왕복만 보므로 둘 다 못 잡는다. 여기서는 기기에 쓰인 모양을 리터럴 JSON으로 두고, 지금 코드가 같은
  * 국면에서 **같은 키를 다시 만드는지**까지 본다. 국면과 후보는 정수 좌표로 만든다.
+ *
+ * 2026-12-27에 지문에 덤(`komi=`)이 들어갔다 — 덤만 다른 두 판이 같은 답을 나눠 쓰던 것을 막는다. 그 전에 저장된 항목은 일부러
+ * 못 맞게 두었다(다시 계산하면 그만이고, 그 안에는 흑 차례의 집 차 부호가 뒤집힌 값이 섞여 있다).
  */
 class PositionAnalysisCacheCoordinateGoldenTest {
 
@@ -101,7 +104,7 @@ class PositionAnalysisCacheCoordinateGoldenTest {
             .play(Move.Pass(StoneColor.White))
 
         const val StoredFingerprint =
-            "size=19|rules=Japanese|next=Black|capturedB=0|capturedW=0|ko=none|koFor=none|stones=Q4:B,|moves=Black Q4;White pass;"
+            "size=19|rules=Japanese|komi=6.5|next=Black|capturedB=0|capturedW=0|ko=none|koFor=none|stones=Q4:B,|moves=Black Q4;White pass;"
 
         val GoldenLimit = AnalysisLimit(
             visits = 32,

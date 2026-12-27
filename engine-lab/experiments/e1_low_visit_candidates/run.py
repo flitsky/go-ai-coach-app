@@ -110,7 +110,7 @@ def main() -> int:
             results = []
             for visits, time_ms in conditions:
                 for repeat in range(args.repeats):
-                    gtp.clear_cache()  # 매번 새 탐색(앱의 AI 대 AI와 같다 — 사람 대 AI는 직전 트리를 이어 쓴다)
+                    gtp.clear_cache()  # 매번 새 탐색(앱의 AI 대 AI와 같다 — 사람 대 AI는 신경망 평가 캐시만 남는다)
                     result = gtp.search_analyze(
                         position.next_player,
                         visits=visits,

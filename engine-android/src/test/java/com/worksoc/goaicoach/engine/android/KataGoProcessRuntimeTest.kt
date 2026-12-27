@@ -145,6 +145,15 @@ class KataGoProcessRuntimeTest {
         )
     }
 
+    /** 상대가 통과한 뒤에도 요청한 방문 수를 다 돈다 — 우리 cfg는 그때 탐색을 반(두 번이면 반의 반)으로 줄인다. */
+    @Test
+    fun gtpSearchKeepsItsVisitsAfterAPass() {
+        val overrides = plainConfig().buildGtpCommand(EngineProfile()).overrideEntries()
+
+        assertTrue(overrides.contains("searchFactorAfterOnePass" to "1.0"))
+        assertTrue(overrides.contains("searchFactorAfterTwoPass" to "1.0"))
+    }
+
     /** analysis 쪽은 `AnalysisStartupOverrideAllowList`가 호출자 값을 거르므로 따로 확인한다. */
     @Test
     fun analysisCommandTurnsOffHandicapGuessFromLeadingBlackMoves() {

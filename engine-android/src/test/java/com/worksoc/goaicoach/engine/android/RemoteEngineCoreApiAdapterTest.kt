@@ -84,7 +84,7 @@ class RemoteEngineCoreApiAdapterTest {
     }
 
     @Test
-    fun genMoveWithoutRemoteMoveReturnsErrorStatusWithoutAdvancingHistory() = runBlocking {
+    fun genMoveWithoutARemoteMoveFailsInsteadOfPassing() = runBlocking {
         val recorded = mutableListOf<RemoteEngineOperationRequest>()
         val transport = RecordingTransport(recorded) {
             RemoteEngineOperationResponse(status = EngineStatus.error("no move"), summary = "no move")
@@ -92,9 +92,9 @@ class RemoteEngineCoreApiAdapterTest {
         val adapter = RemoteEngineCoreApiAdapter(transport)
         adapter.newGame(BoardSize.Nine, Ruleset.Japanese)
 
-        val result = adapter.genMove(StoneColor.Black)
+        val outcome = runCatching { adapter.genMove(StoneColor.Black) }
 
-        assertEquals(EngineState.Error, result.status.state)
+        assertTrue("$outcome", outcome.exceptionOrNull() is IllegalStateException)
 
         adapter.analyze(AnalysisLimit(visits = 16))
         assertTrue(recorded[1].state.moves.isEmpty())

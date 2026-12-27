@@ -12,6 +12,7 @@ import com.worksoc.goaicoach.shared.enginecontract.AnalysisLimit
 import com.worksoc.goaicoach.shared.enginecontract.AnalysisResult
 import com.worksoc.goaicoach.shared.enginecontract.DeadStonesResult
 import com.worksoc.goaicoach.shared.enginecontract.DefaultCommandTimeoutMillis
+import com.worksoc.goaicoach.shared.enginecontract.EngineBoardLostException
 import com.worksoc.goaicoach.shared.enginecontract.EngineCoreApi
 import com.worksoc.goaicoach.shared.enginecontract.EngineMode
 import com.worksoc.goaicoach.shared.enginecontract.EngineNetwork
@@ -55,13 +56,14 @@ import kotlinx.serialization.json.jsonPrimitive
  *   첫 명령의 마감을 먹지 않게(refactor backlog #17). SIGKILL·세대 규칙은 같다: 그 예산도 넘기면 그 핸들만 내린다.
  * - 취소된 호출자는 답을 기다리지 않고 곧바로 돌아간다 — 답은 뒤에 남은 배수가 받아 스트림을 맞추고, 그동안 그
  *   프로세스의 왕복 락을 쥔다(refactor backlog #15, [roundTrip]). 그래야 호출자가 쥔 오퍼레이션 락이 곧바로 풀린다.
- *   JSON 분석이면 배수가 먼저 그 쿼리에 `terminate`를 보내 탐색 끝까지 기다리지 않는다(refactor backlog #17).
- * - 재시작 뒤의 재동기화는 지금처럼 호출자 몫이다. 이 어댑터는 새 프로세스에 명령을 스스로 더 보내지 않는다.
+ *   탐색이면 배수가 먼저 그것을 끊는다 — JSON은 `terminate`(refactor backlog #17), GTP는 빈 줄 하나([sendSearch]).
+ *   그래서 다음 명령이 버려진 탐색의 남은 시간을 기다리지 않는다.
+ * - 재시작 뒤의 재동기화는 호출자 몫이다. 이 어댑터는 새 프로세스에 명령을 스스로 더 보내지 않는다 — 대신 **판을 잃은 것을
+ *   안다**([EngineBoardSeat]): 판을 세운 프로세스가 아니면 판에 기대는 호출은 새 프로세스의 빈 판으로 답하지 않고
+ *   [EngineBoardLostException]으로 실패한다.
  * - 여러 호출로 된 오퍼레이션(동기화 + 분석)이 **다른 오퍼레이션과 섞이지 않게** 하는 것은 이 층이 아니라 3계층의
  *   오퍼레이션 락이다(refactor backlog #15, `LocalEngineSessionClient`). 이 층의 판 거울(`playedMoves` 등)도 그 락이
- *   지킨다 — 한 번에 한 오퍼레이션만 쓴다. ⚠️ 한 오퍼레이션이 **도중에** 프로세스를 잃었을 때(시간 초과·리셋) 그 뒤의
- *   호출이 새(빈 판의) 프로세스로 가는 것은 아직 막지 않는다 — 예: 종국 판정이 삼킨 시간 초과 뒤의 형세 추정.
- *   실패의 종류(판을 잃었는가)를 가르는 일과 함께 #17로 넘겼다.
+ *   지킨다 — 한 번에 한 오퍼레이션만 쓴다.
  *
  * @param runtime 1계층 — 프로세스를 띄우는 자리(refactor backlog #14). 이 어댑터는 프로세스를 직접 만들지 않는다.
  * @param deadlineMillis 명령마다 정해진 마감(ms)과 기동 예산([EngineStartupBudgetMillis])을 실제로 기다릴 마감으로
@@ -89,6 +91,9 @@ internal class KataGoProcessEngineAdapter(
     private var staticStartPlayer: StoneColor = StoneColor.Black
     private val playedMoves = mutableListOf<Move>()
 
+    /** 위의 판 거울이 올라가 있는 프로세스 — 판에 기대는 호출은 [gtpWithBoard]로만 프로세스를 얻는다. */
+    private val board = EngineBoardSeat()
+
     /**
      * GTP 프로세스가 올리는(또는 다음에 뜰 때 올릴) 신경망(백로그 #215) — **한 번에 하나**다.
      * 바꾸는 곳은 [useNetwork] 하나뿐이고, 그때 떠 있던 프로세스를 내린다. 3계층의 오퍼레이션 락이 지킨다(판 거울과 같다).
@@ -98,8 +103,9 @@ internal class KataGoProcessEngineAdapter(
     /**
      * 사람 모델 프로세스에 지금 걸려 있는 프로필과 **그 프로세스**. 프로세스가 바뀌었으면(재시작·갈아 올리기) 새 프로세스는
      * 띄울 때의 기본값([HumanNetworkJudgeProfile])이다 — 그래서 핸들과 짝지어 든다([ensureHumanProfile]).
+     * 프로필이 `null`이면 **모른다** — 바꾸라는 명령을 보내고 답을 듣기 전에 끊겼다.
      */
-    private var humanProfileOn: Pair<EngineProcessHandle, String>? = null
+    private var humanProfileOn: Pair<EngineProcessHandle, String?>? = null
 
     /**
      * 다음에 GTP 프로세스를 띄울 때의 판 크기 — 대국이 정해진 뒤에만 안다([expectBoardSize]·[newGame]·[syncStaticPosition]).
@@ -143,6 +149,7 @@ internal class KataGoProcessEngineAdapter(
     ): EngineStatus {
         startupBoardSize = boardSize
         val gtp = acquireGtp()
+        board.unsettle()
         this.boardSize = boardSize
         this.ruleset = ruleset
         this.handicapCount = handicapCount
@@ -158,12 +165,14 @@ internal class KataGoProcessEngineAdapter(
             val positions = boardSize.handicapStonePositions(handicapCount)
             sendCommand(gtp, KataGoProtocolCommands.setFreeHandicap(positions, boardSize))
         }
+        board.placedOn(gtp)
         return EngineStatus.ready("KataGo new ${boardSize.value}x${boardSize.value} ${ruleset.scoringLabel} game")
     }
 
     override suspend fun syncStaticPosition(state: GameState): EngineStatus {
         startupBoardSize = state.boardSize
         val gtp = acquireGtp()
+        board.unsettle()
         this.boardSize = state.boardSize
         this.ruleset = state.ruleset
         this.handicapCount = state.handicapCount
@@ -182,12 +191,13 @@ internal class KataGoProcessEngineAdapter(
         val path = runtime.writeStaticPosition(KataGoProtocolCommands.staticPositionSgf(state))
         sendCommand(gtp, KataGoProtocolCommands.loadSgf(path))
         state.moves.forEach { move -> sendCommand(gtp, KataGoProtocolCommands.play(move, boardSize)) }
+        board.placedOn(gtp)
         return EngineStatus.ready("KataGo static position synced: ${state.stones.size} stone(s), ${state.nextPlayer} turn")
     }
 
     override suspend fun playMove(move: Move): EngineStatus {
-        val gtp = acquireGtp()
-        sendCommand(gtp, KataGoProtocolCommands.play(move, boardSize))
+        val gtp = gtpWithBoard("play")
+        changeBoard { sendCommand(gtp, KataGoProtocolCommands.play(move, boardSize)) }
         playedMoves += move
         if (move is Move.Play || move is Move.Pass) {
             nextPlayer = move.player.opponent
@@ -196,12 +206,14 @@ internal class KataGoProcessEngineAdapter(
     }
 
     override suspend fun genMove(player: StoneColor): MoveResult {
-        val gtp = acquireGtp()
-        val response = sendCommand(
-            gtp = gtp,
-            command = KataGoProtocolCommands.genMove(player),
-            timeoutMillis = searchTimeoutMillisFor(profile.analysisLimit.timeMillis),
-        )
+        val gtp = gtpWithBoard("genmove")
+        val response = changeBoard {
+            sendCommand(
+                gtp = gtp,
+                command = KataGoProtocolCommands.genMove(player),
+                timeoutMillis = searchTimeoutMillisFor(profile.analysisLimit.timeMillis),
+            )
+        }
         val move = response.toGtpMove(player, boardSize)
         playedMoves += move
         if (move is Move.Play || move is Move.Pass) {
@@ -215,8 +227,8 @@ internal class KataGoProcessEngineAdapter(
     }
 
     override suspend fun undoMove(): EngineStatus {
-        val gtp = acquireGtp()
-        sendCommand(gtp, KataGoProtocolCommands.undo())
+        val gtp = gtpWithBoard("undo")
+        changeBoard { sendCommand(gtp, KataGoProtocolCommands.undo()) }
         val removed = playedMoves.removeLastOrNull()
         if (removed != null) {
             nextPlayer = removed.player
@@ -226,14 +238,15 @@ internal class KataGoProcessEngineAdapter(
 
     override suspend fun clearSearchCache(): EngineStatus {
         val gtp = acquireGtp()
-        // Used only when shared-process AI-vs-AI play must prevent one side's
-        // deeper search tree from becoming the other side's effective budget.
+        // Used only when shared-process AI-vs-AI play must prevent one side from
+        // reusing the neural-net evaluations of the other side's deeper search.
         sendCommand(gtp, KataGoProtocolCommands.clearSearchCache())
         return EngineStatus.ready("KataGo search cache cleared")
     }
 
     override suspend fun analyze(limit: AnalysisLimit): AnalysisResult {
-        val gtp = acquireGtp()
+        // JSON 분석은 판 거울을 쿼리에 실어 보내므로 GTP 프로세스가 바뀌었어도 맞다 — 거울만 온전하면 된다.
+        board.requireSettled("analyze")
         val effectiveLimit = limit.effectiveAnalysisLimit()
         // ⚠️ 폴백 판정은 [attemptJsonAnalysis]가 한다 — 취소/타임아웃을 삼키지 않기 위해서다.
         // 여기서 runCatching으로 되돌리지 마라(refactor backlog #16ⓐ, 그 함수의 KDoc 참고).
@@ -250,6 +263,7 @@ internal class KataGoProcessEngineAdapter(
         }
         attempt.result?.let { jsonResult -> return jsonResult }
 
+        val gtp = gtpWithBoard("analyze")
         val gtpResult = gtpAnalysisClient(gtp).analyze(
             effectiveLimit = effectiveLimit,
             requestedLimit = limit,
@@ -258,7 +272,7 @@ internal class KataGoProcessEngineAdapter(
     }
 
     override suspend fun estimateScore(limit: AnalysisLimit): ScoreEstimate {
-        val gtp = acquireGtp()
+        val gtp = gtpWithBoard("estimateScore")
         // 사람 모델만 올라가 있으면 **가장 센 프로필**의 눈으로 본다 — 착수에 쓰던 급수 프로필이 걸린 채로 재면
         // 그 급수끼리의 예상 결과가 나온다(20급 프로필은 같은 판을 10집 넘게 다르게 본다). 임시 값이라고 표시해 돌려준다.
         if (gtpNetwork == EngineNetwork.Human) ensureHumanProfile(gtp, HumanNetworkJudgeProfile)
@@ -278,7 +292,7 @@ internal class KataGoProcessEngineAdapter(
      *
      * - **JSON analysis 프로세스도 같이 내린다.** 그 프로세스는 주 모델을 쥐고 있다 — 사람 모델로 갈 때 남겨 두면 둘이
      *   같이 올라가 있고, 주 모델로 돌아올 때는 어차피 필요하면 다시 뜬다. 「한 번에 하나」가 이 함수의 약속이다.
-     * - 새 프로세스의 판은 비어 있다. 이 어댑터는 판을 스스로 다시 두지 않는다 — 재시작 뒤의 재동기화는 지금처럼 호출자 몫이다.
+     * - 새 프로세스의 판은 비어 있다 — 판부터 다시 세우지 않으면 판에 기대는 호출이 실패한다([EngineBoardSeat]).
      * - 사람 모델 파일이 없으면 던진다. 부르는 쪽이 [supportsHumanNetwork]를 먼저 본다.
      */
     override suspend fun useNetwork(network: EngineNetwork): Boolean {
@@ -292,7 +306,7 @@ internal class KataGoProcessEngineAdapter(
 
     override suspend fun humanPolicy(profile: String): HumanPolicy {
         check(gtpNetwork == EngineNetwork.Human) { "The human network is not loaded — call useNetwork(Human) first." }
-        val gtp = acquireGtp()
+        val gtp = gtpWithBoard("humanPolicy")
         ensureHumanProfile(gtp, profile)
         val response = sendCommand(gtp, KataGoProtocolCommands.rawNn())
         return checkNotNull(KataGoAnalysisParser.parseRawPolicy(response, boardSize, profile)) {
@@ -300,22 +314,28 @@ internal class KataGoProcessEngineAdapter(
         }
     }
 
-    /** [gtp]에 걸린 프로필이 [profile]이 아니면 바꾼다. 같은 프로필을 잇달아 물으면 명령을 다시 보내지 않는다. */
+    /**
+     * [gtp]에 걸린 프로필이 [profile]이 아니면 바꾼다. 같은 프로필을 잇달아 물으면 명령을 다시 보내지 않는다.
+     * 보내기 **전에** 모른다고 적는다 — 답을 듣기 전에 취소되면(무르기) KataGo만 바뀌어 있고, 예전 기록을 믿으면 다음 형세가
+     * 15급의 눈으로 나온다.
+     */
     private suspend fun ensureHumanProfile(gtp: EngineProcessHandle, profile: String) {
-        val current = humanProfileOn?.takeIf { (handle, _) -> handle === gtp }?.second ?: HumanNetworkJudgeProfile
+        val known = humanProfileOn?.takeIf { (handle, _) -> handle === gtp }
+        val current = if (known == null) HumanNetworkJudgeProfile else known.second
         if (current == profile) return
+        humanProfileOn = gtp to null
         sendCommand(gtp, KataGoProtocolCommands.humanProfile(profile))
         humanProfileOn = gtp to profile
     }
 
     override suspend fun scoreFinal(): FinalScoreResult {
-        val gtp = acquireGtp()
+        val gtp = gtpWithBoard("final_score")
         val response = sendCommand(gtp, KataGoProtocolCommands.finalScore())
         return KataGoAnalysisParser.parseFinalScore(response)
     }
 
     override suspend fun deadStones(): DeadStonesResult {
-        val gtp = acquireGtp()
+        val gtp = gtpWithBoard("final_status_list")
         val response = sendCommand(gtp, KataGoProtocolCommands.finalStatusList("dead"))
         val coordinates = KataGoAnalysisParser.parseFinalStatusList(response, boardSize)
         return DeadStonesResult(
@@ -366,12 +386,48 @@ internal class KataGoProcessEngineAdapter(
     private suspend fun acquireGtp(): EngineProcessHandle =
         gtpSlot.acquire { runtime.startGtp(profile, gtpNetwork, startupBoardSize) }
 
+    /** 판이 올라가 있는 GTP 프로세스 — 판을 읽거나 바꾸는 명령은 모두 이것으로 얻는다. 판을 잃었으면 던진다([EngineBoardSeat]). */
+    private suspend fun gtpWithBoard(operation: String): EngineProcessHandle =
+        acquireGtp().also { gtp -> board.requireOn(gtp, operation) }
+
+    /**
+     * 판을 바꾸는 명령 하나. 답을 듣기 전에 끊기면(취소·마감) **엔진만 그 수를 뒀을 수 있다** — 그때부터 판은 모른다.
+     * KataGo가 거절한 것(불법 수)은 판을 바꾸지 않았으니 그대로 믿는다.
+     */
+    private suspend fun changeBoard(command: suspend () -> String): String =
+        try {
+            command()
+        } catch (cancellation: CancellationException) {
+            board.unsettle()
+            throw cancellation
+        }
+
     private suspend fun sendCommand(
         gtp: EngineProcessHandle,
         command: String,
         timeoutMillis: Long = DefaultCommandTimeoutMillis,
     ): String =
         roundTrip(gtpSlot, gtp, label = command, timeoutMillis = timeoutMillis) { writer, reader ->
+            exchangeGtpCommand(writer, reader, command)
+        }
+
+    /**
+     * 끊을 수 있는 GTP 탐색(`kata-search_analyze_cancellable`) — 호출자가 취소되면 빈 줄 하나로 끊는다. KataGo는 탐색 중에
+     * 아무 줄이나 오면 멈추고 그때까지의 답을 낸다(출하 바이너리로 확인 — 150방문 탐색에서 85초 → 0.7초). 예전 명령은 끝까지
+     * 돌아, 추천 수가 도는 동안 둔 사람의 AI 응수가 남은 탐색만큼 늦었다.
+     */
+    private suspend fun sendSearch(
+        gtp: EngineProcessHandle,
+        command: String,
+        timeoutMillis: Long,
+    ): String =
+        roundTrip(
+            slot = gtpSlot,
+            handle = gtp,
+            label = command,
+            timeoutMillis = timeoutMillis,
+            abandon = { writer -> writer.writeLine("") },
+        ) { writer, reader ->
             exchangeGtpCommand(writer, reader, command)
         }
 
@@ -417,8 +473,8 @@ internal class KataGoProcessEngineAdapter(
      * 제 답으로 읽지 않는다. forceReset(EOF)도 지금처럼 배수를 끝낸다.
      * ⚠️ 왕복 락을 `withLock`으로 되돌리지 말 것 — 락을 넘길 수 없어 호출자가 다시 답을 기다리게 된다.
      *
-     * [abandon]이 있으면 호출자가 취소됐을 때 배수가 먼저 그것을 보낸다 — JSON 분석의 `terminate`(refactor backlog #17).
-     * 그러면 KataGo가 탐색을 멈추고 곧바로 끝 답을 내, 배수가 탐색이 끝날 때까지 왕복 락을 쥐지 않는다.
+     * [abandon]이 있으면 호출자가 취소됐을 때 배수가 먼저 그것을 보낸다 — JSON 분석의 `terminate`(refactor backlog #17),
+     * GTP 탐색의 빈 줄. 그러면 KataGo가 탐색을 멈추고 곧바로 끝 답을 내, 배수가 탐색이 끝날 때까지 왕복 락을 쥐지 않는다.
      */
     private suspend fun <T> roundTrip(
         slot: EngineProcessSlot,
@@ -495,10 +551,15 @@ internal class KataGoProcessEngineAdapter(
     ) {
         // 따로 띄운다 — 블로킹 쓰기가 멈춰도(프로세스가 stdin을 안 읽는다) 아래 마감이 그대로 돌아 프로세스를 내리고,
         // 그러면 그 쓰기도 풀린다. 줄 하나를 한 번에 쓰므로 다음 명령의 줄과 섞이지 않는다([writeLine]).
-        abandon?.let { stop -> pipeIo.async { stop(handle.writer) } }
+        // 명령을 보내기도 전에 취소되면 끊는 줄이 먼저 나갈 수 있다(아주 짧은 틈) — 그때는 탐색이 끝까지 돌 뿐 어긋나는 것은 없다.
+        val stopSent = abandon?.let { stop -> pipeIo.async { stop(handle.writer) } }
         pipeIo.async {
             try {
-                val replied = withTimeoutOrNull(remainingMillis.coerceAtLeast(1)) { work.join() } != null
+                val replied = withTimeoutOrNull(remainingMillis.coerceAtLeast(1)) {
+                    // ⚠️ 끊는 줄이 **다 나간 뒤에** 락을 푼다. 탐색이 저절로 먼저 끝나 락이 풀리면, 늦게 나간 빈 줄이 다음 명령의 탐색을 끊는다.
+                    stopSent?.join()
+                    work.join()
+                } != null
                 if (!replied) slot.retire(handle, EngineProcessRetireReason.Timeout)
             } finally {
                 handle.roundTripMutex.unlock()
@@ -574,6 +635,7 @@ internal class KataGoProcessEngineAdapter(
     private fun gtpAnalysisClient(gtp: EngineProcessHandle): KataGoGtpAnalysisClient =
         KataGoGtpAnalysisClient(
             sendCommand = { command, timeoutMillis -> sendCommand(gtp, command, timeoutMillis) },
+            sendSearch = { command, timeoutMillis -> sendSearch(gtp, command, timeoutMillis) },
             applySearchLimit = { limit -> applySearchLimit(gtp, limit) },
             restoreSearchLimit = { profile.analysisLimit },
             contextProvider = ::analysisContext,

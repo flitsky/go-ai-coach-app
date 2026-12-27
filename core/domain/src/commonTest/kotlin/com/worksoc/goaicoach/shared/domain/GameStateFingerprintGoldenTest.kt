@@ -49,7 +49,7 @@ class GameStateFingerprintGoldenTest {
     @Test
     fun emptyBoardHasAGoldenFingerprint() {
         assertEquals(
-            "size=9|rules=Chinese|next=Black|capturedB=0|capturedW=0|ko=none|koFor=none|stones=|moves=",
+            "size=9|rules=Chinese|komi=6.5|next=Black|capturedB=0|capturedW=0|ko=none|koFor=none|stones=|moves=",
             GameState.empty(BoardSize.Nine, Ruleset.Chinese).analysisFingerprint(),
         )
     }
@@ -62,7 +62,7 @@ class GameStateFingerprintGoldenTest {
             .play(Move.Resign(StoneColor.White))
 
         assertEquals(
-            "size=19|rules=Japanese|next=White|capturedB=0|capturedW=0|ko=none|koFor=none" +
+            "size=19|rules=Japanese|komi=6.5|next=White|capturedB=0|capturedW=0|ko=none|koFor=none" +
                 "|stones=Q16:B,|moves=Black Q16;White resign;",
             state.analysisFingerprint(),
         )
@@ -70,7 +70,7 @@ class GameStateFingerprintGoldenTest {
 
     private companion object {
         const val GoldenFingerprint =
-            "size=13|rules=Japanese|next=White|capturedB=2|capturedW=1|ko=G7|koFor=White" +
+            "size=13|rules=Japanese|komi=6.5|next=White|capturedB=2|capturedW=1|ko=G7|koFor=White" +
                 "|stones=B13:B,A12:B,K10:B,G8:B,H8:W,F7:B,H7:B,J7:W,G6:B,H6:W,D4:B,N2:W,M1:W," +
                 "|moves=White A13;Black B13;White M1;Black A12;White pass;Black N1;White N2;Black G8;" +
                 "White H8;Black F7;White G7;Black G6;White J7;Black pass;White H6;Black H7;"

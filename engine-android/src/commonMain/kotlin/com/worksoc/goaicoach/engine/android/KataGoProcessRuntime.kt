@@ -116,6 +116,7 @@ internal fun KataGoProcessConfig.buildGtpCommand(
 ): KataGoProcessCommand {
     val overrides = startupOverrides +
         EngineBehaviorOverrides +
+        GtpSearchBudgetOverrides +
         mapOf(
             "maxVisits" to profile.analysisLimit.visits.toString(),
             "logToStderr" to "false",
@@ -192,6 +193,17 @@ internal fun KataGoProcessConfig.buildAnalysisCommand(
  */
 private val EngineBehaviorOverrides = mapOf(
     "assumeMultipleStartingBlackMovesAreHandicap" to "false",
+)
+
+/**
+ * GTP 탐색이 **요청한 방문 수를 그대로** 돌게 한다. 우리 cfg는 상대가 통과한 뒤의 탐색을 0.5배(두 번이면 0.25배)로 줄인다 —
+ * 16방문을 부탁한 추천 수가 8방문으로 답했다(KataGo 1.16.4로 확인, 2026-12-27). 얼마나 읽을지는 앱이 정한다.
+ * cfg의 「이기고 있으면 0.4배」(`searchFactorWhenWinning`)는 여기 없다 — 탐색 결과 셋이 쌓여야 걸리는데 앱은 판을 맞출 때마다
+ * 그 기록을 지운다(같은 확인에서 16방문 그대로였다). cfg에 두지 않는 이유는 [EngineBehaviorOverrides]와 같다.
+ */
+private val GtpSearchBudgetOverrides = mapOf(
+    "searchFactorAfterOnePass" to "1.0",
+    "searchFactorAfterTwoPass" to "1.0",
 )
 
 internal fun Map<String, String>.toOverrideText(): String =

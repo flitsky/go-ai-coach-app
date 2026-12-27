@@ -14,6 +14,17 @@ import com.worksoc.goaicoach.shared.enginecontract.OwnershipEstimate
 import com.worksoc.goaicoach.shared.enginecontract.ScoreEstimate
 import com.worksoc.goaicoach.shared.enginecontract.ownershipEstimateOf
 
+/**
+ * [player]가 이 결과(백 기준 집 차)로 [referenceWhiteLead]보다 잃은 집 — 0 이상. 두 엔진 경로(GTP·JSON)가 **이 한 함수**로 센다.
+ */
+internal fun Double.pointLossFrom(referenceWhiteLead: Double, player: StoneColor): Double {
+    val rawLoss = when (player) {
+        StoneColor.Black -> this - referenceWhiteLead
+        StoneColor.White -> referenceWhiteLead - this
+    }
+    return if (kotlin.math.abs(rawLoss) < 0.000001) 0.0 else rawLoss.coerceAtLeast(0.0)
+}
+
 internal object KataGoAnalysisParser {
     private val whitespace = Regex("\\s+")
     private val infoBoundary = Regex("(?=\\binfo move\\s)")
@@ -92,6 +103,7 @@ internal object KataGoAnalysisParser {
     /** 루트 노드를 펼치는 첫 방문 — 어느 자식에도 붙지 않는다([parseRootVisitsEstimate]). */
     private const val RootOwnVisit = 1
 
+    /** 첫 후보보다 둘 쪽이 몇 집 손해인가 — `CandidateMove.scoreLead`는 백 기준이라 [pointLossFrom]이 둘 쪽으로 돌려 센다. */
     fun attachPointLoss(
         candidates: List<CandidateMove>,
     ): List<CandidateMove> {
@@ -100,13 +112,7 @@ internal object KataGoAnalysisParser {
 
         return candidates.map { candidate ->
             val scoreLead = candidate.scoreLead ?: return@map candidate
-            val rawPointLoss = topScoreLead - scoreLead
-            val pointLoss = if (kotlin.math.abs(rawPointLoss) < 0.000001) {
-                0.0
-            } else {
-                rawPointLoss.coerceAtLeast(0.0)
-            }
-            candidate.copy(pointLoss = pointLoss)
+            candidate.copy(pointLoss = scoreLead.pointLossFrom(topScoreLead, candidate.move.player))
         }
     }
 
@@ -140,7 +146,8 @@ internal object KataGoAnalysisParser {
             candidate = CandidateMove(
                 move = move,
                 winRate = fields["winrate"]?.toDoubleOrNull()?.normalizeWinRate(),
-                scoreLead = fields["scoreLead"]?.toDoubleOrNull(),
+                // GTP는 **둘 쪽** 기준으로 낸다(cfg가 `reportAnalysisWinratesAs`를 정하지 않는다) — 계약대로 백 기준으로 돌린다.
+                scoreLead = fields["scoreLead"]?.toDoubleOrNull()?.let { lead -> if (player == StoneColor.White) lead else -lead },
                 visits = visits,
                 policyPrior = fields["prior"]?.toDoubleOrNull(),
                 engineOrder = fields["order"]?.toIntOrNull(),

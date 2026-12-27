@@ -14,6 +14,8 @@ import kotlin.time.TimeSource
 
 internal class KataGoGtpAnalysisClient(
     private val sendCommand: suspend (command: String, timeoutMillis: Long) -> String,
+    /** 탐색 명령 — 호출자가 취소되면 도중에 끊긴다(그래서 [sendCommand]와 따로다). */
+    private val sendSearch: suspend (command: String, timeoutMillis: Long) -> String,
     private val applySearchLimit: suspend (AnalysisLimit) -> Unit,
     private val restoreSearchLimit: () -> AnalysisLimit,
     private val contextProvider: () -> KataGoAnalysisContext,
@@ -50,8 +52,8 @@ internal class KataGoGtpAnalysisClient(
 
     /**
      * ⚠️ **`finally`의 되돌리기가 원래 예외를 가리면 안 된다**(refactor backlog #74, 설계 F1). 탐색이 시간 초과로
-     * 끝나면 `sendCommand`가 프로세스를 내린 뒤(`input = null`) 그 시간 초과를 던진다. 그 직후 되돌리기
-     * (`kata-set-param`)는 내려간 프로세스에 가서 `IllegalArgumentException`을 내는데, 평범한 `finally`에서는
+     * 끝나면 `sendSearch`가 프로세스를 내린 뒤 그 시간 초과를 던진다. 그 직후 되돌리기
+     * (`kata-set-param`)는 내려간 프로세스에 가서 `IllegalStateException`을 내는데, 평범한 `finally`에서는
      * 그것이 시간 초과를 **대신했다** — 5계층은 GTP 경로의 시간 초과를 실패로 보고 같은 예산으로 `genMove`를
      * 또 태웠다. 그래서 원래 예외가 있으면 되돌리기 실패는 그 예외의 suppressed로만 남긴다. 탐색이 성공한
      * 뒤의 되돌리기 실패는 지금처럼 그대로 올라간다.
@@ -88,7 +90,7 @@ internal class KataGoGtpAnalysisClient(
         applySearchLimit(effectiveLimit)
         val context = contextProvider()
         val startedAt = TimeSource.Monotonic.markNow()
-        val response = sendCommand(
+        val response = sendSearch(
             KataGoProtocolCommands.searchAnalyze(context.nextPlayer, effectiveLimit),
             searchTimeoutMillisFor(effectiveLimit.timeMillis),
         )

@@ -11,18 +11,21 @@ import com.worksoc.goaicoach.shared.domain.StoneColor
 /**
  * Core boundary for all Go engine implementations.
  *
- * The app owns canonical game state and replays it into this adapter. Engine
- * implementations may keep internal search trees, NN caches, or transport
- * sessions, so callers must not infer that `newGame()` or `playMove()` also
- * isolates search history. Reusing prior tree work is valuable in human-vs-AI
- * play because the same AI is continuing its reading. It can contaminate
- * visit-calibrated play levels only when multiple AI seats share one process.
- * Use `clearSearchCache()` before AI-vs-AI move selection when fair per-seat
- * search is more important than reuse.
+ * The app owns canonical game state and replays it into this adapter. Setting a
+ * board always drops KataGo's search tree (`clear_board`), so no search
+ * continues an earlier one. Only the neural-net evaluation cache survives, which
+ * makes a repeated search of the same position fast. `clearSearchCache()` drops
+ * that cache too — AI-vs-AI uses it so one seat cannot profit from the other's work.
  *
- * Keep this interface as the 1:1 layer for raw engine capabilities. Higher
- * middleware APIs may compose these calls, but should not hide or drop engine
- * primitives that a local process, JNI runtime, or remote server can provide.
+ * Every member maps to one engine primitive. Which primitives are left out, and
+ * why, is the table in `docs/architecture/LAYER_2_MIDDLEWARE_BRIDGE.md`.
+ *
+ * ## 판에 대한 약속
+ * - 판을 세우는 것은 [newGame]·[syncStaticPosition] 둘이고, 그 위에 [playMove]·[genMove]·[undoMove]가 쌓는다.
+ * - **판을 읽거나 바꾸는 호출은 그 판이 그대로 있을 때만 답한다.** 판을 세운 엔진이 그사이 내려갔거나(시간 초과·강제
+ *   재시작·신경망 교체·OS가 죽임) 판을 세우다 끊겼으면 [EngineBoardLostException]이다. 새로 뜬 엔진의 **빈 판**으로 답하면
+ *   멀쩡한 숫자처럼 보여, 이긴 판이 진 판으로 기록된다.
+ * - 되살리는 것은 부르는 쪽이다 — 판부터 다시 세우고 처음부터 묻는다. 3계층은 오퍼레이션마다 늘 그렇게 한다.
  */
 interface EngineCoreApi {
     suspend fun initialize(profile: EngineProfile): EngineStatus
@@ -69,18 +72,19 @@ interface EngineCoreApi {
     /**
      * Clears engine-side search state without changing the board.
      *
-     * This is intentionally separate from app-level analysis caching. KataGo
-     * can count reusable tree visits from previous turns and can also retain
-     * enough state across repeated games to replay moves nearly instantly.
-     * Random seeds may diversify search, but they are not a correctness
-     * substitute for cache isolation. The current app calls this for AI-vs-AI
-     * shared-process play only; human-vs-AI keeps reuse for strength and speed.
-     * A future performance-oriented policy may choose tree reuse with a
-     * new-playout budget instead.
+     * This is intentionally separate from app-level analysis caching. The search
+     * tree is already gone whenever the board is set, so what this drops is the
+     * neural-net evaluation cache. The app calls it for AI-vs-AI shared-process
+     * play only; everywhere else the cache is kept because it only saves time.
      */
     suspend fun clearSearchCache(): EngineStatus =
         EngineStatus.ready("Engine search cache unchanged.")
     suspend fun analyze(limit: AnalysisLimit): AnalysisResult
+
+    /**
+     * 지금 국면의 형세와 영역. ⚠️ 로컬 KataGo는 **신경망 평가 1회**(`kata-raw-nn`)로 답한다 — 탐색하지 않으므로 [limit]의
+     * 방문 수·시간을 올려도 답이 달라지지 않는다. 탐색한 점수가 필요하면 [analyze]의 후보를 본다.
+     */
     suspend fun estimateScore(limit: AnalysisLimit): ScoreEstimate
 
     /**
@@ -159,6 +163,12 @@ interface EngineCoreApi {
     suspend fun humanPolicy(profile: String): HumanPolicy =
         throw UnsupportedOperationException("This engine has no human network.")
 }
+
+/**
+ * 물어보려던 판이 엔진에 없다 — 판을 세운 엔진이 내려갔거나, 판을 세우다 끊겼다([EngineCoreApi]의 「판에 대한 약속」).
+ * 엔진이 고장 났다는 뜻이 아니다: 판을 다시 세우면(`newGame`·`syncStaticPosition`) 곧바로 이어 쓸 수 있다.
+ */
+class EngineBoardLostException(message: String) : IllegalStateException(message)
 
 /**
  * 엔진이 올리는 신경망(백로그 #215). 폰에서는 한 번에 하나만 올린다.
@@ -348,6 +358,13 @@ enum class AnalysisPreset(
     ),
 }
 
+/**
+ * 후보 수 하나. ⚠️ **누구 편에서 본 값인가**가 칸마다 다르다 — 엔진 경로(GTP·JSON·원격)와 상관없이 아래로 통일해 싣는다.
+ *
+ * @property winRate **둘 쪽**([Move.player])의 승률.
+ * @property scoreLead **백 기준** 집 차 — 백이 앞서면 양수, 흑이 앞서면 음수. `ScoreEstimate.whiteScoreLead`와 같은 방향이다.
+ * @property pointLoss 둘 쪽이 잃는 집, 0 이상. 견주는 기준은 경로마다 다르다 — GTP는 첫 후보, JSON은 루트 평가.
+ */
 data class CandidateMove(
     val move: Move,
     val winRate: Double? = null,

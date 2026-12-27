@@ -11,6 +11,7 @@ import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.domain.Ruleset
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.enginecontract.AnalysisLimit
+import com.worksoc.goaicoach.shared.enginecontract.EngineBoardLostException
 import com.worksoc.goaicoach.shared.enginecontract.EngineProfile
 import com.worksoc.goaicoach.shared.enginecontract.EngineStatus
 import java.util.concurrent.CountDownLatch
@@ -89,7 +90,7 @@ class KataGoProcessLifecycleTest {
         analyses.forEach { analysis -> analysis.outcomeWithin(5_000, "analyze").getOrThrow() }
 
         assertEquals("analysis processes started", 1, runtime.processes(Kind.Analysis).size)
-        assertEquals("GTP processes started", 1, runtime.processes(Kind.Gtp).size)
+        assertEquals("a JSON query carries its own board, so no GTP process is needed", 0, runtime.processes(Kind.Gtp).size)
         assertEquals("both queries land on the one analysis process", 2, runtime.analysis(1).received.size)
     }
 
@@ -125,7 +126,7 @@ class KataGoProcessLifecycleTest {
                 "play W C3",
                 "kata-set-param maxVisits 16",
                 "kata-set-param maxTime",
-                "kata-search_analyze B",
+                "kata-search_analyze_cancellable B",
             ) + InitializeCommands,
             runtime.gtp(2).received,
         )
@@ -172,7 +173,7 @@ class KataGoProcessLifecycleTest {
         val outcome = call { adapter.genMove(StoneColor.Black) }.outcomeWithin(2_000, "genMove with a late reply")
 
         assertTimedOut(outcome)
-        val next = runBlocking { adapter.genMove(StoneColor.White) }
+        val next = runBlocking { newEvenGame(); adapter.genMove(StoneColor.White) }
         assertEquals("the next command reads its own reply", play(StoneColor.White, "E5"), next.move)
         assertEquals("GTP processes started", 2, runtime.processes(Kind.Gtp).size)
     }
@@ -259,7 +260,7 @@ class KataGoProcessLifecycleTest {
         val outcome = cancelled.outcomeWithin(2_000, "the cancelled genMove")
 
         assertTrue("cancelled: $outcome", outcome.exceptionOrNull() is CancellationException)
-        val next = runBlocking { adapter.genMove(StoneColor.White) }
+        val next = runBlocking { newEvenGame(); adapter.genMove(StoneColor.White) }
         assertEquals("the next command reads its own reply", play(StoneColor.White, "E5"), next.move)
         assertEquals("a cancelled caller does not end the process", emptyList<String>(), runtime.gtp(1).signals)
         assertEquals("GTP processes started", 1, runtime.processes(Kind.Gtp).size)
@@ -291,7 +292,7 @@ class KataGoProcessLifecycleTest {
         assertTrue(runtime.gtp(1).awaitReceived("genmove B"))
         cancelled.cancel()
         val outcome = cancelled.outcomeWithin(300, "the cancelled genMove (its reply is still held)")
-        val next = call { adapter.genMove(StoneColor.White) }
+        val next = call { newEvenGame(); adapter.genMove(StoneColor.White) }
         Thread.sleep(100)
         val nextWaitedForTheDrain = !next.isCompleted
         release.countDown()
@@ -340,6 +341,103 @@ class KataGoProcessLifecycleTest {
         assertTrue("the terminate carries its own id, not the query's", terminate.getString("id") != cancelledQueryId)
         assertEquals("a cancelled analysis does not end the process", emptyList<String>(), runtime.analysis(1).signals)
         assertEquals("analysis processes started", 1, runtime.processes(Kind.Analysis).size)
+    }
+
+    /**
+     * 취소된 **GTP 탐색**도 끊는다 — KataGo는 탐색 중에 빈 줄을 받으면 멈추고 그때까지의 답을 낸다. 가짜도 그렇게 굴린다: 첫
+     * 탐색은 빈 줄이 올 때까지 답하지 않는다. 예전 명령(`kata-search_analyze`)은 끝까지 돌아, 추천 수가 도는 동안 둔 사람의
+     * AI 응수가 버려진 탐색의 남은 시간을 기다렸다.
+     */
+    @Test
+    fun aCancelledGtpSearchIsStoppedSoTheNextCommandDoesNotWaitForTheWholeSearch() {
+        deadline = 5_000
+        runtime.responder = { _, line ->
+            when {
+                line.startsWith("kata-search_analyze") -> Reply.Never
+                line.isEmpty() -> Reply.Now("=\nplay cancelled\n\n")
+                else -> null
+            }
+        }
+        runBlocking { adapter.initialize(EngineProfile()) }
+
+        val cancelled = call { adapter.analyze(GtpPathLimit) }
+        assertTrue(runtime.gtp(1).awaitReceived("kata-search_analyze"))
+        cancelled.cancel()
+        val outcome = cancelled.outcomeWithin(300, "the cancelled GTP search")
+        call { newEvenGame() }.outcomeWithin(1_500, "the next command behind a cancelled search").getOrThrow()
+
+        assertTrue("cancelled: $outcome", outcome.exceptionOrNull() is CancellationException)
+        assertEquals(NewEvenGameCommands, runtime.gtp(1).received.takeLast(NewEvenGameCommands.size))
+        assertEquals("a cancelled search does not end the process", emptyList<String>(), runtime.gtp(1).signals)
+    }
+
+    // ── 판을 잃었다: 새 프로세스의 빈 판으로 답하지 않는다 ──────────────────────────────
+
+    /**
+     * 판을 세운 프로세스가 내려가면 다음 명령이 새 프로세스를 띄우는데, 그 판은 비어 있다. 예전에는 그 빈 판의 형세가 그대로
+     * 답으로 나갔다(종국 판정이 사석 조회의 시간 초과 뒤에 물은 형세가 최종 점수가 되는 자리). 이제는 크게 실패하고, 판을 다시
+     * 세우면 곧바로 이어 쓸 수 있다.
+     */
+    @Test
+    fun aBoardSetOnALostProcessIsNeverAnsweredFromTheEmptyBoardOfTheNextOne() {
+        runBlocking { newEvenGame() }
+        adapter.forceReset()
+
+        val reads = listOf<suspend () -> Any>(
+            { adapter.estimateScore(GtpPathLimit) },
+            { adapter.analyze(GtpPathLimit) },
+            { adapter.deadStones() },
+            { adapter.scoreFinal() },
+            { adapter.genMove(StoneColor.Black) },
+            { adapter.playMove(play(StoneColor.Black, "E5")) },
+            { adapter.undoMove() },
+        )
+        reads.forEachIndexed { index, read ->
+            val outcome = call { read() }.outcomeWithin(2_000, "read #$index")
+            assertTrue("read #$index: $outcome", outcome.exceptionOrNull() is EngineBoardLostException)
+        }
+
+        assertEquals("nothing reached the empty board", emptyList<String>(), runtime.gtp(2).received)
+        runBlocking { newEvenGame(); adapter.playMove(play(StoneColor.Black, "E5")) }
+        assertEquals(NewEvenGameCommands + "play B E5", runtime.gtp(2).received)
+    }
+
+    /** 수순을 다시 두는 도중에 프로세스가 바뀌면 동기화 전체가 실패한다 — 새 프로세스에 뒷부분 수순만 두지 않는다. */
+    @Test
+    fun aReplayThatLosesItsProcessHalfwayDoesNotPlayTheRestOnTheNextOne() {
+        runtime.responder = { process, line ->
+            if (process.ordinal == 1 && line == "play B E5") {
+                process.emit("=\n\n")
+                adapter.forceReset()
+                Reply.Never
+            } else {
+                null
+            }
+        }
+
+        val outcome = call { adapter.syncToGameState(EvenGameAfterTwoMoves) }.outcomeWithin(2_000, "the replay")
+
+        assertTrue("fails: $outcome", outcome.exceptionOrNull() is EngineBoardLostException)
+        assertEquals("nothing was played on the empty board", emptyList<String>(), runtime.gtp(2).received)
+    }
+
+    /** 두라는 명령을 보내고 답을 듣기 전에 취소되면 엔진만 그 수를 뒀을 수 있다 — 판을 다시 세우기 전에는 답하지 않는다. */
+    @Test
+    fun aCancelledMoveLeavesTheBoardUnknownUntilItIsSetAgain() {
+        runtime.responder = { _, line -> if (line == "genmove B") Reply.After(50, "= D4\n\n") else null }
+        runBlocking { newEvenGame() }
+        val cancelled = call { adapter.genMove(StoneColor.Black) }
+        assertTrue(runtime.gtp(1).awaitReceived("genmove B"))
+        cancelled.cancel()
+        cancelled.outcomeWithin(300, "the cancelled genMove")
+
+        listOf<suspend () -> Any>({ adapter.estimateScore(GtpPathLimit) }, { adapter.analyze(JsonPathLimit) }).forEach { read ->
+            val outcome = call { read() }.outcomeWithin(2_000, "a read on an unknown board")
+            assertTrue("$outcome", outcome.exceptionOrNull() is EngineBoardLostException)
+        }
+
+        runBlocking { newEvenGame(); adapter.estimateScore(GtpPathLimit) }
+        assertEquals("same process, set again", 1, runtime.processes(Kind.Gtp).size)
     }
 
     /**
@@ -585,6 +683,10 @@ class KataGoProcessLifecycleTest {
     // ── 도우미 ─────────────────────────────────────────────────────────────────
 
     private fun <T> call(block: suspend () -> T): Deferred<T> = calls.async { block() }
+
+    private suspend fun newEvenGame() {
+        adapter.newGame(BoardSize.Nine, Ruleset.Japanese, handicapCount = 0, komi = 6.5)
+    }
 
     /**
      * [withinMillis] 안에 끝난 결과. 안 끝나면 실패한다 — 고치기 전 코드에서 막힌 읽기가 영영 안 풀리는 것이

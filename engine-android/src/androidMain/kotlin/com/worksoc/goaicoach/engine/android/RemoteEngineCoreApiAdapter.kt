@@ -122,12 +122,8 @@ internal class RemoteEngineCoreApiAdapter(
     override suspend fun genMove(player: StoneColor): MoveResult =
         mutex.withLock {
             val response = executeRemote(RemoteEngineOperation.GenMove, player)
-            val move = response.move
-                ?: return@withLock MoveResult(
-                    status = EngineStatus.error("Remote engine did not return a move for genMove"),
-                    move = Move.Pass(player),
-                    summary = response.summary,
-                )
+            // 수가 없으면 실패다. 예전에는 「통과」에 오류 상태를 붙여 돌려줬는데, 부르는 쪽은 상태를 보지 않고 그대로 두어 AI가 까닭 없이 통과했다.
+            val move = checkNotNull(response.move) { "Remote engine did not return a move for genMove: ${response.summary}" }
             history += state
             state = state.play(move)
             MoveResult(

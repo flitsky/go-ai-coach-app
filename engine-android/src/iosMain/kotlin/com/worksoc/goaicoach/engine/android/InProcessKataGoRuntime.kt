@@ -59,7 +59,8 @@ object IosEngineCoreApiFactory {
  * 정상 종료 · 강제 종료뿐이라, 앱 안 엔진도 그 다섯으로 서면 어댑터는 그대로 돈다.
  *
  * 프로세스와 다른 것 둘(설계 — 백로그 #293 카드):
- * - **강제 종료 = 끊고 비우기.** 스레드는 죽일 수 없다 — 명령 파이프를 닫으면 KataGo는 지금 명령을 끝낸 뒤 EOF를 읽고 스스로 내려간다.
+ * - **강제 종료 = 끊고 비우기.** 스레드는 죽일 수 없다 — 명령 파이프를 닫으면 KataGo는 EOF를 읽고 스스로 내려간다. GTP 탐색
+ *   (`kata-search_analyze_cancellable`)은 EOF에 곧바로 끊기고, 그 밖의 명령(신경망 평가 · 사석 · JSON 분석)은 끝낸 뒤에 읽는다.
  *   응답 파이프는 뒤에서 EOF까지 읽어 버린다(KataGo가 쓰다 막혀 내려가지 못하는 일이 없게). 닫기 · 비우기는 배경에서 한다 —
  *   `forceReset`은 메인 스레드에서 불리고 아무것도 기다리면 안 된다(함정 71).
  * - **같은 종류는 한 번에 하나.** 새 엔진은 옛 엔진이 내려간 뒤에야 뜬다 — 기동이 [RestartWaitMillis]까지 기다리고, 넘으면 기동 실패다
@@ -133,7 +134,7 @@ internal class InProcessKataGoRuntime(
         const val ProgramName = "katago"
 
         /**
-         * 옛 엔진이 물러나기를 기다리는 상한 — 옛 엔진은 지금 명령(착수 · 분석, 시간 상한이 있다)을 끝내야 EOF를 읽는다.
+         * 옛 엔진이 물러나기를 기다리는 상한 — GTP 탐색은 EOF에 끊기지만 그 밖의 명령(사석 · JSON 분석, 시간 상한이 있다)은 끝내야 읽는다.
          * 30초는 스레드가 정한 어림이다(백로그 #293 — 아이폰 실측 전).
          */
         const val RestartWaitMillis = 30_000L
@@ -170,7 +171,7 @@ private class InProcessPipes(
         if (!detached.compareAndSet(false, true)) return
         // 배경에서 — 호출자(메인 스레드의 forceReset일 수 있다)는 아무것도 기다리지 않는다(함정 71).
         DetachScope.launch {
-            fdWriter.close() // KataGo는 지금 명령을 끝낸 뒤 EOF를 읽고 내려간다
+            fdWriter.close() // KataGo는 EOF를 읽고 내려간다(탐색은 끊고, 그 밖의 명령은 끝내고)
             fdReader.drainToEofAndClose() // 그동안 쓰는 것은 버린다 — 막혀 내려가지 못하는 일이 없게
         }
     }

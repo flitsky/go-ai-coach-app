@@ -68,10 +68,7 @@ internal object KataGoJsonAnalysisParser {
                     ordered.candidate
                 } else {
                     ordered.candidate.copy(
-                        pointLoss = scoreLead.pointLossFromReference(
-                            player = player,
-                            referenceScoreLead = referenceScoreLead,
-                        ),
+                        pointLoss = scoreLead.pointLossFrom(referenceScoreLead, player),
                     )
                 }
             }
@@ -130,10 +127,7 @@ internal object KataGoJsonAnalysisParser {
             move = move,
             winRate = blackWinRate?.toPlayerWinRate(player),
             scoreLead = scoreLead,
-            pointLoss = scoreLead.pointLossFromReference(
-                player = player,
-                referenceScoreLead = referenceScoreLead,
-            ),
+            pointLoss = scoreLead.pointLossFrom(referenceScoreLead, player),
             visits = rootInfo.optNullableInt("visits"),
             policyPrior = policyPrior,
             source = CandidateMoveSource.PolicyRefine,
@@ -145,17 +139,6 @@ internal object KataGoJsonAnalysisParser {
         val order: Int,
         val candidate: CandidateMove,
     )
-
-    private fun Double.pointLossFromReference(
-        player: StoneColor,
-        referenceScoreLead: Double,
-    ): Double {
-        val rawLoss = when (player) {
-            StoneColor.Black -> this - referenceScoreLead
-            StoneColor.White -> referenceScoreLead - this
-        }
-        return if (kotlin.math.abs(rawLoss) < 0.000001) 0.0 else rawLoss.coerceAtLeast(0.0)
-    }
 
     private fun Double.toPlayerWinRate(player: StoneColor): Double =
         when (player) {

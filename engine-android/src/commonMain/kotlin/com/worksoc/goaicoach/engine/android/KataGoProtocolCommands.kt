@@ -88,11 +88,17 @@ internal object KataGoProtocolCommands {
 
     private val HumanProfilePattern = Regex("[a-z0-9_]{1,32}")
 
+    /**
+     * 두지 않고 탐색만 한다. `_cancellable`은 같은 탐색인데(같은 방문 수·같은 답) 도중에 **아무 줄이나** 받으면 멈춘다 —
+     * `KataGoProcessEngineAdapter.sendSearch`가 빈 줄로 끊는다. 둘째 인자는 중간 보고 간격이지 시간 상한이 아니다(상한은 [setMaxTime]).
+     */
     fun searchAnalyze(player: StoneColor, limit: AnalysisLimit): String {
-        val timeMillis = limit.timeMillis ?: return "kata-search_analyze ${player.toGtpColor()}"
+        val timeMillis = limit.timeMillis ?: return "$SearchAnalyze ${player.toGtpColor()}"
         val centiseconds = ((timeMillis + 9) / 10).coerceAtLeast(1)
-        return "kata-search_analyze ${player.toGtpColor()} $centiseconds"
+        return "$SearchAnalyze ${player.toGtpColor()} $centiseconds"
     }
+
+    private const val SearchAnalyze = "kata-search_analyze_cancellable"
 
     fun setMaxVisits(visits: Int): String = "kata-set-param maxVisits $visits"
 

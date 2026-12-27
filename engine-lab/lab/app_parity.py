@@ -44,11 +44,13 @@ DEFAULT_BOARD_SIZE = 13
 DEFAULT_KOMI = 6.5
 DEFAULT_RULES = "japanese"
 
-# GTP 프로세스 기동 덮어쓰기(`EngineBootstrap.kt` startupOverrides + `KataGoProcessRuntime.kt` EngineBehaviorOverrides).
+# GTP 프로세스 기동 덮어쓰기(`EngineBootstrap.kt` startupOverrides + `KataGoProcessRuntime.kt` EngineBehaviorOverrides · GtpSearchBudgetOverrides).
 GTP_STARTUP_OVERRIDES: dict[str, str] = {
     "numSearchThreads": "1",
     "allowResignation": "false",
     "assumeMultipleStartingBlackMovesAreHandicap": "false",
+    "searchFactorAfterOnePass": "1.0",
+    "searchFactorAfterTwoPass": "1.0",
     "logToStderr": "false",
     "logAllGTPCommunication": "false",
     "logSearchInfo": "false",

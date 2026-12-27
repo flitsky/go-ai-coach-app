@@ -163,6 +163,27 @@ class KataGoProcessNetworkSwapTest {
         assertEquals(1.5, first.whiteScoreLead)
     }
 
+    /**
+     * 프로필을 바꾸라고 보내고 답을 듣기 전에 취소되면(AI가 두는 중의 무르기) KataGo만 바뀌어 있다. 예전 기록을 믿으면 다음
+     * 형세가 15급의 눈으로 나온다 — 모르면 다시 건다.
+     */
+    @Test
+    fun aCancelledProfileSwitchIsNotTrustedByTheNextEstimate() = runBlocking {
+        adapter.useNetwork(EngineNetwork.Human)
+        val answer = runtime.responder
+        runtime.responder = { process, line ->
+            if (line.endsWith("rank_15k")) FakeEngineProcessRuntime.Reply.After(100, "=\n\n") else answer(process, line)
+        }
+
+        kotlinx.coroutines.withTimeoutOrNull(30) { adapter.humanPolicy("rank_15k") }
+        adapter.estimateScore(AnalysisLimit())
+
+        assertEquals(
+            listOf("kata-set-param humanSLProfile rank_15k", "kata-set-param humanSLProfile rank_9d", "kata-raw-nn 0"),
+            runtime.gtp(1).received,
+        )
+    }
+
     /** 갓 뜬 사람 모델 프로세스는 이미 가장 센 프로필이다(띄울 때 준다) — 첫 형세 추정에 프로필 명령이 붙지 않는다. */
     @Test
     fun aFreshHumanProcessAlreadyHasTheJudgeProfile() = runBlocking {

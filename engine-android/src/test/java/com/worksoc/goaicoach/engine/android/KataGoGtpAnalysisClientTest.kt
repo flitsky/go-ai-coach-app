@@ -27,7 +27,8 @@ class KataGoGtpAnalysisClientTest {
     fun searchTimeoutSurvivesARestoreFailureOnTheTornDownProcess() = runBlocking {
         val appliedLimits = mutableListOf<AnalysisLimit>()
         val client = KataGoGtpAnalysisClient(
-            sendCommand = { _, _ -> withTimeout(1L) { awaitCancellation() } },
+            sendCommand = { _, _ -> "" },
+            sendSearch = { _, _ -> withTimeout(1L) { awaitCancellation() } },
             applySearchLimit = { limit ->
                 appliedLimits += limit
                 if (appliedLimits.size > 1) {

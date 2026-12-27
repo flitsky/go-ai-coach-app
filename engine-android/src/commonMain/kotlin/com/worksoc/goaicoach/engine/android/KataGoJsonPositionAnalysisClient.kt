@@ -10,6 +10,9 @@ import com.worksoc.goaicoach.shared.enginecontract.CandidateMove
 import com.worksoc.goaicoach.shared.enginecontract.EngineStatus
 import com.worksoc.goaicoach.shared.enginecontract.searchTimeoutMillisFor
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonObject
 
 internal class KataGoJsonPositionAnalysisClient(
@@ -57,7 +60,10 @@ internal class KataGoJsonPositionAnalysisClient(
             emptyList()
         }
         val referenceScoreLead = KataGoJsonAnalysisParser.parseRootWhiteScoreLead(response)
-        val refinedCandidates = if (referenceScoreLead == null || effectiveLimit.refinePolicyMoves <= 0) {
+        // 탐색 후보만으로 칸이 다 찼으면 보충 후보를 재지 않는다 — 재 봐야 아래 `take`가 버리고, 사용자는 쿼리 하나를 더 기다린다.
+        val refinedCandidates = if (
+            referenceScoreLead == null || effectiveLimit.refinePolicyMoves <= 0 || searchedCandidates.size >= candidateCount
+        ) {
             emptyList()
         } else {
             refineJsonPolicyCandidates(
@@ -118,7 +124,7 @@ internal class KataGoJsonPositionAnalysisClient(
             .take(refineCount)
             .toList()
             .mapNotNull { (move, policyPrior) ->
-                runCatching {
+                try {
                     val response = sendAnalysisQuery(
                         buildAnalysisQuery(JsonRefineLimit, move, false),
                         searchTimeoutMillisFor(JsonRefineLimit.timeMillis),
@@ -130,7 +136,13 @@ internal class KataGoJsonPositionAnalysisClient(
                         referenceScoreLead = referenceScoreLead,
                         policyPrior = policyPrior,
                     )
-                }.getOrNull()
+                } catch (stopped: CancellationException) {
+                    // 부른 쪽이 취소했으면 그대로 멈춘다. 이 쿼리만 시간 초과한 것이면 보충 후보 하나를 못 잰 것뿐이다.
+                    currentCoroutineContext().ensureActive()
+                    null
+                } catch (_: Exception) {
+                    null
+                }
             }
     }
 

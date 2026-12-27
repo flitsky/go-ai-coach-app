@@ -82,12 +82,15 @@ class AppParityTest(unittest.TestCase):
 
     def test_gtp_search_command(self) -> None:
         protocol = source("protocol")
-        self.assertIn("kata-search_analyze ${player.toGtpColor()} $centiseconds", protocol)
+        # 앱은 도중에 끊을 수 있는 쪽을 쓴다 — 끝까지 두면 같은 방문 수·같은 답이라(2026-12-27 확인) 실험실은 끊을 일이 없는 원래 명령으로 잰다.
+        self.assertIn('SearchAnalyze = "kata-search_analyze_cancellable"', protocol)
+        self.assertIn("$SearchAnalyze ${player.toGtpColor()} $centiseconds", protocol)
         self.assertIn("((timeMillis + 9) / 10).coerceAtLeast(1)", protocol)
         self.assertIn('"kata-set-param maxTime"', protocol)
         parser = source("parser")
         self.assertIn("private const val RootOwnVisit = 1", parser)
-        self.assertIn("val rawPointLoss = topScoreLead - scoreLead", parser)
+        # 앱은 백 기준으로 돌려 센다 — 둘 쪽 기준에서는 「첫 후보 − 그 후보」로 같다.
+        self.assertIn("scoreLead.pointLossFrom(topScoreLead, candidate.move.player)", parser)
 
     def test_selection_uses_scored_plays(self) -> None:
         text = source("selection_policy")

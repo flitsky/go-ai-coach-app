@@ -8,7 +8,7 @@
 1. **앱 코드를 import하지 않는다.** 앱과 맞춰야 하는 값(빠른초급 16방문·후보 8개·5단계 버킷 비율·GTP 1스레드·기본 판·덤·룰·시간 상한)은
    `lab/app_parity.py` **한 곳**에 두고, `tests/test_app_parity.py`가 **앱 소스 글자**를 읽어 비교한다.
    앱의 AI 값을 바꾸면 `make engine-lab-test`가 빨개진다 — 표를 같이 고치고, 옛 값으로 잰 실험은 그 실험 README에 「옛 앱 기준」이라 적는다.
-2. **앱과 같은 호출로 잰다.** 캐릭터의 착수는 GTP `kata-search_analyze`(1스레드)이고, 후보 해석·점수 손해·루트 방문(+1)도 앱 그대로다(`lab/gtp.py`).
+2. **앱과 같은 호출로 잰다.** 캐릭터의 착수는 GTP `kata-search_analyze`(1스레드 — 앱은 끊을 수 있는 `_cancellable`을 쓰지만 끝까지 두면 같은 답이다)이고, 후보 해석·점수 손해·루트 방문(+1)도 앱 그대로다(`lab/gtp.py`).
    캐릭터가 후보를 고르는 규칙도 앱 코드를 옮긴 것이다(`lab/selection.py`).
 3. **모델과 cfg는 저장소 밖.** 사람 모델(99MB)은 공개 저장소에 올리지 않는다. 앱 cfg는 gitignore라 워크트리에 없다 — 원본(`~/worksoc/katago/config/katago/`)을 쓴다.
 4. **결과는 원자료까지 커밋한다**(사용자 결정 2026-10-03) — `experiments/<실험>/runs/<시각>-<기계>-<이름>/`에 `run.json`(무엇으로 쟀나)·`samples.jsonl`(원자료)·`summary.md`.

@@ -111,6 +111,7 @@ class KataGoAnalysisContextTest {
         )
         val client = KataGoGtpAnalysisClient(
             sendCommand = { _, _ -> "" },
+            sendSearch = { _, _ -> "" },
             applySearchLimit = {},
             restoreSearchLimit = { AnalysisLimit() },
             contextProvider = { context },
