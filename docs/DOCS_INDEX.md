@@ -454,6 +454,7 @@ git show <커밋해시>^:docs/archive/<경로>/<파일명>.md > <파일명>.md
 | 위치 | 용도 |
 | --- | --- |
 | `engine/ENGINE_API_CALL_POLICY.md` | 엔진 호출 정책, 턴 분석, 캐시, 후보수 처리 기준 — `ENGINE.md`의 딥다이브 |
+| `engine/ENGINE_CONSTRAINTS.md` | **엔진 제약** — 동시 처리가 되는가, 무엇이 막는가(GTP·JSON·프로세스·iOS·메모리), 겹칠 때의 규칙과 실측. 엔진에 일을 더 맡기기 전에 읽는다 |
 | `engine/SCORE_AND_ENDGAME_DECISION.md` | 중간 형세, 사석 정리, 종국 계가 정책, 부심/주심 SLA — `OPERATIONS.md`·`ENGINE.md`가 함께 가리키는 딥다이브 |
 | `engine/ENGINE_STRENGTH_RESEARCH.md` | **실측 근거 통합본**(백로그 #62) — B16/B32/B64 후보수·latency 최초 실측(2026-06-08), 레벨 강도 검토와 150판 매트릭스(2026-06-10~12), `refinePolicyMoves` 후보 확장 레버 검토(2026-08-17) 셋을 한 문서로 합쳤다. ⚠️ **본문은 원본 그대로**이고 머리말이 관통 결론·대체된 전제·열린 질문을 정리한다 |
 | `engine/measurements/` | 위 실측들의 raw/summary 로그. **깊이 규칙 적용 대상 밖**. ⚠️ 2026-10-03부터는 **읽기 전용 기록**이다 — 새 측정은 `engine-lab/` |
@@ -461,7 +462,7 @@ git show <커밋해시>^:docs/archive/<경로>/<파일명>.md > <파일명>.md
 | `engine/error-cases/` | 계가/사석/패스 관련 **재현 케이스 분석 3건**. ⚠️ raw 로그가 아니라 분석 문서라 `measurements/`가 아니고, `engine/SCORE_AND_ENDGAME_DECISION.md`가 이들을 인용한다 |
 
 ⚠️ **`ENGINE_SEARCH_TREE_REUSE_REVIEW.md`는 2026-09-23에 삭제됐다**(`96ee12bd`). 미흡수분이던
-「다음 실험」 절은 `engine/ENGINE_API_CALL_POLICY.md`의 「search tree 재사용을 다시 켜려면 — 다음
+「다음 실험」 절은 `engine/ENGINE_API_CALL_POLICY.md`의 「search tree 재사용을 켜려면 — 다음
 실험」으로 이관됐다. 옛 이름으로 찾고 있다면 그쪽을 볼 것.
 
 ## 마켓 등록 히스토리

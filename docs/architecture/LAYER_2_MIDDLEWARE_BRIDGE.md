@@ -29,6 +29,37 @@ shared.enginecontract
 
 **핵심 갭(해소됨, 260803 Stage D)**: `KataGoProcessEngineAdapter`(로컬)와 `RemoteEngineCoreApiAdapter`(원격)가 이제 `EngineCoreApi` 전체에 대해 대등한 계약을 만족한다(계약 테스트로 검증). 3계층의 후보 선택/신뢰도 판단(`selectRemoteEngineCandidate`)도 260804 Stage E-1/E-2에서 마련됐다 — `LAYER_3_EXTENDED_API.md` 참고. **260818 갱신**: 이 원격 경로는 이제 `MainActivity`에 `BuildConfig.DEBUG` 한정으로 배선돼 있다(Stage E-3 — refactor backlog #110부터 그 조립은 `GoCoachProcessRuntime`이 한다) — `local.properties`의 `debug.remoteEngineUrl`을 맥북 참조 서버(`engine-lab/remote/run-katago-remote-analysis-server.py`)로 가리키면 실제 대국이 그 서버를 왕복한다(에뮬레이터 e2e 검증 완료). 기본값은 꺼짐이며, 앱 시작 시 한 번만 원격/로컬을 고르고 런타임 실패를 감지해 되돌리지 않는 한계가 남아 있다. 그 재설계와 MQ 전송 전환은 `work/roadmap/archive/260818-_REMOTE_ENGINE_MQ_TRANSPORT.md`가 이어받았다 — Stage F(실제 물리 분산) 영역이라 앱 이식은 여전히 별도 승인 필요.
 
+## 엔진 기능 대응표
+
+계약은 KataGo와 1:1이 아니다 — **앱이 쓰는 것만 연 부분집합**이다. 위 계층은 이 계약만으로 지금 기능을 전부 만든다(2026-12-27, 1.16.4와 대조).
+
+| `EngineCoreApi` | KataGo 명령 | 쓰는 기능 |
+| --- | --- | --- |
+| `newGame` | `boardsize` · `komi` · `kata-set-rules` · `clear_board` · `set_free_handicap` | 판을 세우는 모든 오퍼레이션 |
+| `syncStaticPosition` | `loadsgf` | 바둑판 사진 · 이 장면부터 두기 |
+| `playMove` | `play` | 수순 다시 두기 · AI 차례 |
+| `analyze` | GTP `kata-search_analyze_cancellable` 또는 JSON 질의(`includePolicy`면) | 추천 수 · 착수 평가 · AI의 수 |
+| `estimateScore` | `kata-raw-nn 0` | 형세 보기 · 형세 기록 · 형세 다시 재기 |
+| `humanPolicy` | `kata-raw-nn 0` + `humanSLProfile` | 급수 캐릭터의 수 |
+| `genMove` | `genmove` | 분석이 실패했을 때의 AI 차례 |
+| `deadStones` · `scoreFinal` | `final_status_list dead` · `final_score` | 계가 · 진단 |
+| `configure` | `kata-set-param maxVisits` · `maxTime` | 전부 |
+| `clearSearchCache` | `clear_cache` | AI끼리 두는 판 |
+| `undoMove` | `undo` | 쓰는 곳 없음 |
+
+### 빠진 엔진 기능과 이유
+
+| 기능 | 지금 | 이유 |
+| --- | --- | --- |
+| 국면 자체의 평가(`rootInfo`) | 안 연다 | 착수 평가 색(#317)에 쓸 후보였으나, 형세 기록(`estimateScore`)이 같은 값을 이미 수마다 준다 |
+| 변화도(`pv`) · 탐색의 영역(`ownership`) | 안 연다 | 보여 줄 화면이 생기면 연다. ⚠️ GTP 탐색의 영역은 **둘 쪽 기준**이라 뒤집어야 한다 |
+| 한 질의로 여러 수순(`analyzeTurns`) | 안 연다 | 끝난 판을 한꺼번에 평가할 때 알맞다 |
+| 끝없는 분석(`kata-analyze`) | 안 연다 | 화면이 자라는 답을 쓰지 않는다 |
+| 증분 동기화(판을 안 비우고 한 수만) | 안 한다 | 판을 새로 세우는 값이 40수에 0.05초다. 얻는 것보다 어긋날 위험이 크다 |
+| 시계 · 조회 명령 · `lcb` · `utility` | 안 연다 | 쓸 곳이 없다 |
+
+값의 기준: 집 차(`scoreLead`)는 **백 기준**, 후보의 승률(`winRate`)은 **둘 쪽 기준**, 손실(`pointLoss`)은 0 이상이다.
+
 ## 지키는 테스트
 
 - `LayeringContractTest.uiAndPresentationDoNotImportRawEngineCoreApi` · `matchPoliciesDoNotImportRawEngineCoreApi` — 원시 계약(`EngineCoreApi`)을 화면·대국 정책이 직접 쥐지 않는다.
@@ -38,6 +69,7 @@ shared.enginecontract
 
 ### 열려 있는 것
 
+- **`pointLoss`의 기준이 길마다 다르다** — GTP는 1순위 후보에서, JSON은 국면 전체 평가에서 잰다. 지금 화면은 GTP만 쓴다. 두 길의 색을 견줄 일이 생기면 먼저 맞춘다(2026-12-27).
 - **원격 코덱이 덤(komi)과 접바둑 돌 수를 보내지 않는다** — `HttpRemotePositionAnalysisTransport.kt`의 `encodeState`(같은 코덱을 쓰는 `RemoteEngineCoreApiAdapter`도). 2026-10-17에 코드로 다시 확인했다. 원격은 디버그 전용이라 지금은 터지지 않지만 Stage F 착수 전 선결 조건이다 — 발견 경위는 `REMOTE_ENGINE_AND_LAYERING.md` §2.
 
 ### 닫힌 것

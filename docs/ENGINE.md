@@ -13,8 +13,8 @@
 
 | 모드 | 정체 | 장점 | 비용 |
 | --- | --- | --- | --- |
-| `GtpStatefulFast` | 기존 대국 GTP 프로세스의 `kata-search_analyze`를 그대로 쓰는 stateful 빠른 경로 | search tree 재사용으로 응답이 빠름, 체감 좋음 | position-scoped가 아니라서 원격 서버 호환이 어렵고, 여러 후보를 안정적으로 받기 어려움 |
-| `JsonPositionAnalysis` | 매 요청마다 `moves`/`maxVisits`/`overrideSettings.maxTime`을 명시하는 KataGo Analysis Engine JSON query | 후보군을 안정적으로 받음, 원격 서버와 호환되는 요청 형태, 캐시하기 좋음 | GTP tree reuse를 못 쓰므로 visits가 늘수록 GTP 대비 상대적으로 느려질 수 있음 |
+| `GtpStatefulFast` | 대국 GTP 엔진의 `kata-search_analyze_cancellable`을 쓰는 빠른 경로 — 취소하면 곧바로 멈춘다 | 엔진을 하나 더 띄우지 않고, 16방문에서 더 빠르다 | position-scoped가 아니라서 원격 서버 호환이 어렵고, 여러 후보를 안정적으로 받기 어려움 |
+| `JsonPositionAnalysis` | 매 요청마다 `moves`/`maxVisits`/`overrideSettings.maxTime`을 명시하는 KataGo Analysis Engine JSON query | 후보군을 안정적으로 받음, 원격 서버와 호환되는 요청 형태, 캐시하기 좋음 | 엔진(신경망 약 0.5GB)을 하나 더 띄운다. 16방문에서는 GTP보다 느리다 |
 
 ### 실측: B16은 GTP가 빠르고, B32/B64는 역전된다
 
@@ -75,12 +75,13 @@ fun PlayLevelSetting.aiMoveSearchMode(): EngineSearchMode =
 
 ## AI vs AI 자동대국의 격리
 
-`GtpStatefulFast`(빠른 초급)는 한 프로세스의 search tree를 공유하므로, AI vs AI 자동대국에서는 착수 분석 직전 `clearSearchCache()`를 호출해 한쪽 진영의 깊은 탐색이 다른 진영 레벨에 섞이지 않게 막는다. `JsonPositionAnalysis`(초급 이상)는 매 요청이 position-scoped라 이 격리가 필요 없다.
+`GtpStatefulFast`(빠른 초급)는 두 진영이 한 엔진의 **신경망 평가 캐시**를 나눠 쓰므로, AI vs AI 자동대국에서는 착수 분석 직전 `clearSearchCache()`를 호출해 앞 진영의 계산이 다음 진영에 섞이지 않게 막는다. 탐색 트리는 판을 세울 때마다 버려지므로 턴 사이에 이어지지 않는다(2026-12-27 확인 — 예전 문서의 「트리 재사용」은 사실이 아니었다). `JsonPositionAnalysis`(초급 이상)는 매 요청이 position-scoped라 이 격리가 필요 없다.
 
 ## 더 깊은 문서
 
 | 문서 | 다룰 내용 |
 | --- | --- |
+| `engine/ENGINE_CONSTRAINTS.md` | **동시 처리가 되는가, 무엇이 막는가** — GTP·JSON·프로세스·iOS·메모리 제약과 실측 |
 | `ENGINE_API_CALL_POLICY.md` | 호출 우선순위, candidateCount 운영표, visit 이론, 종국 GTP cap 정책, 진단 로그 수집, 캐시 품질/origin 전체 규칙, **search tree 재사용/격리 정책과 그 다음 실험** |
 | `engine/ENGINE_STRENGTH_RESEARCH.md` | B16/B32/B64 실제 대국 강도 검증 결과 |
 | `engine/ENGINE_STRENGTH_RESEARCH.md` | 레벨링용 후보수 확장 검토 — `refinePolicyMoves`가 엔진 어댑터에 이미 구현돼 있지만 AI 착수 경로에서는 항상 0으로 꺼져 있다는 점, 그 기능을 켰을 때의 후보수/latency 실측, 방향 권장안(아직 미반영) |

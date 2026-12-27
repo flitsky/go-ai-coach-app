@@ -26,7 +26,7 @@
 6. `Top Moves` 토글이 꺼져 있으면 후보수는 표시하지 않지만, 사용자가 착수했을 때 방금 둔 수가 best/green/yellow/orange/red/unknown 중 무엇인지 판단하는 리뷰 데이터로 쓴다.
 7. 분석 후보에 없는 착점은 실수로 단정하지 않고 `unknown` 또는 회색 계열로 취급한다.
 8. 과거 Top Moves용 `AnalysisResultCache`는 기본 비활성화한다. 대신 JSON position analysis 결과 중 `rootInfo.visits`가 요청 visits를 충족한 결과만 별도 `JsonPositionAnalysisCache`에 저장한다.
-9. 사람 vs AI 또는 AI vs 사람 대국에서는 KataGo search tree 재사용을 유지한다. AI vs AI 자동대국에서만 한 진영의 깊은 탐색이 다른 진영의 낮은 레벨에 섞이지 않도록 착수 분석 직전 `clearSearchCache()`를 호출한다.
+9. 엔진에 묻기 전에 늘 판을 새로 세우므로 KataGo의 **탐색 트리는 턴 사이에 이어지지 않고 신경망 평가 캐시만 남는다**(2026-12-27 확인 — 그전까지 이 항목은 「트리 재사용을 유지한다」였다). AI vs AI 자동대국에서만 앞 진영의 계산이 다음 진영에 섞이지 않도록 착수 분석 직전 `clearSearchCache()`로 그 캐시까지 비운다.
 10. 엔진 탐색 방식은 `EngineSearchMode` 정책으로 분리한다. `빠른 초급`은 `GtpStatefulFast`, `초급` 이상 AI 캐릭터 레벨링은 `JsonPositionAnalysis`를 사용한다.
 
 ## 계층별 책임 원칙
@@ -48,7 +48,7 @@
 
 | 모드 | 용도 | 장점 | 현재 상태 |
 | --- | --- | --- | --- |
-| `EngineSearchMode.GtpStatefulFast` | B16 빠른 대국 모드 | stateful GTP process와 search tree reuse로 체감이 빠름 | `빠른 초급` AI 착수 경로 |
+| `EngineSearchMode.GtpStatefulFast` | B16 빠른 대국 모드 | 엔진 하나로 되고 16방문에서 빠름 | `빠른 초급` AI 착수 경로 |
 | `EngineSearchMode.JsonPositionAnalysis` | B32 이상 AI 캐릭터 레벨링, 서버 호환, 다양한 후보/착수 리뷰 spot, 학습 분석 | 요청마다 `moves`, `maxVisits`, `maxTime`을 명시하는 position-scoped 분석 | `초급` 이상 AI 착수 경로 |
 
 JSON 기반 운영의 목표는 다음과 같다.
@@ -95,7 +95,7 @@ JSON 기반 운영의 목표는 다음과 같다.
 
 빠른 대국과 학습 힌트의 관심사를 더 강하게 분리하려면 로컬에서도 엔진 인스턴스를 역할별로 나눌 수 있다.
 
-- `PlayEngine`: 실제 대국 진행과 AI 착수를 담당한다. `빠른 초급`에서는 GTP search tree reuse를 유지해 체감 속도와 응수 일관성을 얻는다.
+- `PlayEngine`: 실제 대국 진행과 AI 착수를 담당한다. `빠른 초급`은 GTP 빠른 경로를 쓴다.
 - `CoachEngine`: 사용자가 `Top Moves` 또는 학습 분석을 켠 경우에만 별도로 시작한다. 후보수, point loss, 착수 리뷰 spot, ownership/eval 같은 분석 관심사를 담당한다.
 - `BenchmarkEngine` 또는 `MaintenanceEngine`: 기기 benchmark, 공식 cache 생성, background optimization처럼 대국 UX와 분리되어야 하는 작업을 담당한다. 모바일 기본 대국 중에는 실행하지 않는다.
 
@@ -137,7 +137,7 @@ JSON 기반 운영의 목표는 다음과 같다.
 - Analysis cache: 과거 Top Moves용 `AnalysisResultCache`는 기본 비활성이다. JSON position analysis 결과는 root visits 품질과 origin을 기록해 별도 디스크 cache에 최대 20개 저장한다.
 - Undo 복원 cache: 같은 앱 세션에서 무르기로 과거 국면에 돌아왔을 때만 사용하는 짧은 메모리 cache를 둔다. 이 cache는 `rootInfo.visits >= requested visits` 또는 동등한 complete 품질이 확인된 분석 snapshot만 저장하며, 같은 `AnalysisCacheKey`가 다시 요청되면 엔진 호출 없이 복원한다. 새 게임/복원 같은 session boundary에서는 비운다.
 - Broad study analysis: 전체 합법 착점, policy 후보, refine sweep, deep fallback은 기본 대국 경로에서 비활성이다.
-- 대국 밖의 분석(2026-10-05, 백로그 #218): 다시보기의 형세 보기·추천 수와 바둑판 사진 분석은 **대국과 같은 엔진**에 지나간(또는 찍은) 국면을 묻는다 — `estimateScoreForState(syncFirst = true)`와 `analyzePosition`. 추천 수는 대국 화면과 같은 계획(`buildTopMoveAnalysisPlan`, B16·GTP fast)을 탄다. 엔진이 하나라 **물으면 대국의 판이 그 국면으로 바뀐다** — 돌아온 대국의 `syncFirst = false` 형세 추정은 엔진 클라이언트가 판부터 다시 맞춘다(`boardLeftByAnalysis`, `docs/spec/PITFALLS.md` 함정 87).
+- 대국 밖의 분석(2026-10-05, 백로그 #218): 다시보기의 형세 보기·추천 수와 바둑판 사진 분석은 **대국과 같은 엔진**에 지나간(또는 찍은) 국면을 묻는다 — `estimateScoreForState`와 `analyzePosition`. 추천 수는 대국 화면과 같은 계획(`buildTopMoveAnalysisPlan`, B16·GTP fast)을 탄다. 엔진이 하나라 **물으면 대국의 판이 그 국면으로 바뀐다** — 그래서 판을 읽는 오퍼레이션은 언제나 제 판부터 세운다(2026-12-27, `docs/spec/PITFALLS.md` 함정 87).
 - 올리는 신경망(2026-10-05, 백로그 #215): 신경망은 **한 번에 하나만** 올린다 — 사람 모델 파일이 기기에 있을 때(`EngineCoreApi.supportsHumanNetwork`) 호출마다 올릴 망이 정해져 있고, 다르면 프로세스를 갈아 올린다(`useNetwork` — 새 프로세스의 판은 비어 있어 **늘 판부터 맞춘다**).
   · 급수 캐릭터(초보·하수·중수)의 AI 차례 → **사람 모델**: 그 급수 프로필의 정책에서 한 수를 뽑는다(탐색 없음). 둔 뒤의 형세는 가장 센 프로필이 본 **임시 값**이다(`ScoreEstimate.network = Human` → `ScoreSnapshotSource.HumanNetworkEstimate`).
   · 그 밖의 AI 차례, 그리고 **사용자가 물어본 분석 전부**(형세 보기 `estimateScoreForState` · 추천 수 `analyzePosition`) → **주 모델**.
@@ -145,7 +145,7 @@ JSON 기반 운영의 목표는 다음과 같다.
 
 즉 “항상 분석 snapshot을 만든다”는 정책은 유지하되, 폰 실시간 사람 차례에서는 아직 best-5 경량 snapshot만 자동 생성한다. 여러 색상의 후보 분포나 전체 착점 평가가 필요하면 별도 `StudyBroad` 예산으로 분리해서 켠다.
 
-`EngineSearchMode`는 visits/time/candidate count 같은 search budget이 아니라, 엔진을 어떤 방식으로 orchestration할지 정하는 정책이다. `GtpStatefulFast`는 현재의 stateful GTP process와 search tree reuse를 활용하는 빠른 경로이고, `JsonPositionAnalysis`는 명시적 board position을 JSON query로 분석하는 경로다. 2026-06-13 현재 제품 정책은 레벨에 따라 두 경로를 함께 사용한다.
+`EngineSearchMode`는 visits/time/candidate count 같은 search budget이 아니라, 엔진을 어떤 방식으로 orchestration할지 정하는 정책이다. `GtpStatefulFast`는 대국 GTP 엔진 하나로 도는 빠른 경로이고, `JsonPositionAnalysis`는 명시적 board position을 JSON query로 분석하는 경로다. 2026-06-13 현재 제품 정책은 레벨에 따라 두 경로를 함께 사용한다.
 
 ## Visit의 의미와 탐색 원리
 
@@ -175,7 +175,7 @@ KataGo GTP config 주석 기준으로 `playouts`는 이번 턴에 새로 수행�
 
 예를 들어 직전 턴에 200개 노드를 검색했고 상대 응수 후 그중 50개가 현재 국면에도 유효하다면, `maxVisits=200`은 새로 150개 정도만 더 검색해 최종 tree size 200 수준이 될 수 있다. 반대로 `maxPlayouts=200`이라면 새 검색 200개를 더 수행해 최종 tree size는 250 수준이 될 수 있다.
 
-현재 앱은 local KataGo 경로에서 `maxVisits`를 사용한다. 그래서 사람 vs AI에서는 search tree 재사용이 속도와 품질에 유리하지만, AI vs AI 레벨 비교에서는 한쪽의 깊은 search tree가 다른 쪽 B16/B32/B64 visit 레벨에 섞이는 오염이 생길 수 있다. 이 때문에 현재 정책은 AI vs AI 자동대국 직전만 `clearSearchCache()`를 호출한다.
+현재 앱은 local KataGo 경로에서 `maxVisits`를 사용한다. ⚠️ 다만 **이 앱에서는 위 예가 일어나지 않는다** — 묻기 전에 늘 판을 새로 세우고(`clear_board`), 그때 탐색 트리가 버려진다(2026-12-27 확인). 그래서 `maxVisits`는 언제나 새로 탐색하는 양이다. 이어지는 것은 신경망 평가 캐시뿐이고, AI vs AI 자동대국은 그것도 `clearSearchCache()`로 비운다.
 
 ### visit이 늘면 왜 더 강해지는가
 
@@ -212,12 +212,12 @@ KataGo analysis config에는 `wideRootNoise`가 있으며, 이 값을 크게 하
 
 | 경로 | 코드 | visit 주입 방식 | 용도 |
 | --- | --- | --- | --- |
-| GTP fast path | `KataGoProcessEngineAdapter.analyzeWithGtp` | `kata-set-param maxVisits`, `kata-set-param maxTime`, `kata-search_analyze` | 기본 AI 응수, 빠른 Top Moves/리뷰 |
+| GTP fast path | `KataGoProcessEngineAdapter.analyzeWithGtp` | `kata-set-param maxVisits`, `kata-set-param maxTime`, `kata-search_analyze_cancellable` | 기본 AI 응수, 빠른 Top Moves/리뷰 |
 | JSON analysis path | `KataGoProcessEngineAdapter.analyzeWithJson` | query JSON의 `maxVisits`, `overrideSettings.maxTime` | policy 포함, refine, broad study 후보 |
 
 `AnalysisLimit.effectiveAnalysisLimit()`는 `candidateCount * minVisitsPerCandidate`와 `minTimeMillis`가 설정된 경우 요청 visits/time을 올릴 수 있다. 기본 실시간 대국 preset인 `Lite`와 현재 `Learning`은 `minVisitsPerCandidate=0`, `minTimeMillis=null`이므로 후보 수를 늘린다고 자동으로 visit/time이 늘지는 않는다. 반면 `Balanced` 이상이나 향후 broad study preset에서는 후보당 최소 visits를 요구해 더 무거운 분석으로 승격될 수 있다.
 
-JSON analysis path도 B16/B32/B64 같은 visit 레벨 설정을 그대로 표현할 수 있다. KataGo Analysis Engine query는 요청별 `maxVisits`를 받고, 우리 adapter도 `AnalysisLimit.visits`를 query JSON의 `maxVisits`에 넣는다. `timeMillis`는 `overrideSettings.maxTime`으로 들어간다. 따라서 JSON position analysis 전환의 쟁점은 "visit 설정 가능 여부"가 아니라, GTP stateful tree reuse를 포기하거나 줄이는 대신 position-scoped 요청, 원격 서버 호환성, AI vs AI 레벨 오염 완화라는 장점을 얻을지 여부다. 자세한 장단점은 이 문서의 「GTP fast와 JSON position analysis 운영 방향」과 「턴별 일관성 정책」 절을 따른다.
+JSON analysis path도 B16/B32/B64 같은 visit 레벨 설정을 그대로 표현할 수 있다. KataGo Analysis Engine query는 요청별 `maxVisits`를 받고, 우리 adapter도 `AnalysisLimit.visits`를 query JSON의 `maxVisits`에 넣는다. `timeMillis`는 `overrideSettings.maxTime`으로 들어간다. 따라서 JSON position analysis 전환의 쟁점은 "visit 설정 가능 여부"가 아니라, 엔진을 하나 더 띄우는 대신 position-scoped 요청, 원격 서버 호환성, AI vs AI 레벨 오염 완화라는 장점을 얻을지 여부다. 자세한 장단점은 이 문서의 「GTP fast와 JSON position analysis 운영 방향」과 「턴별 일관성 정책」 절을 따른다.
 
 현재 레벨별 기본 visits는 다음과 같다.
 
@@ -239,8 +239,8 @@ JSON analysis path도 B16/B32/B64 같은 visit 레벨 설정을 그대로 표현
 1. AI 착수 순위는 `order=0,1,2...`를 신뢰한다.
 2. `pointLoss`는 order를 뒤집는 기준이 아니라 표시/학습 annotation이다.
 3. 낮은 visit에서 후보 수가 적거나 `fill=SHORT`면 레벨링 구간을 안전하게 축소한다.
-4. 사람 대국은 `maxVisits` + tree reuse로 빠르고 자연스럽게 둔다.
-5. AI vs AI 비교/테스트는 `clearSearchCache()`로 search tree 오염을 막는다.
+4. 사람 대국은 `maxVisits`만 건다 — 신경망 평가 캐시는 턴 사이에 이어진다.
+5. AI vs AI 비교/테스트는 `clearSearchCache()`로 그 캐시까지 비운다.
 6. 향후 더 엄격한 레벨 비교를 원하면 `maxPlayouts` 기반 모드를 별도 실험한다.
 7. 다양한 후보 spot이 필요한 학습 모드는 기본 대국 경로와 분리해 `StudyBroad`로 둔다.
 
@@ -281,7 +281,7 @@ EngineAdapter.analyze(
 )
 ```
 
-KataGo process adapter에서는 이 조건일 때 JSON analysis process를 피하고 GTP `kata-search_analyze` 빠른 경로를 우선 사용한다.
+KataGo process adapter에서는 이 조건일 때 JSON analysis process를 피하고 GTP `kata-search_analyze_cancellable` 빠른 경로를 우선 사용한다.
 
 ## 종국 GTP 호출 정책
 
@@ -291,6 +291,7 @@ KataGo process adapter에서는 이 조건일 때 JSON analysis process를 피�
 
 - 대국 중 `Search Time = OFF`라도 기본 종국 판정은 assistant judge cap을 가진다.
 - 현재 구현은 `deadStones()` 직전에 `EngineProfile.analysisLimit.timeMillis=2000`, `scoreFinal()` 직전에 `timeMillis=1000`으로 `configure()`를 다시 호출해 KataGo GTP process-global `maxTime`을 단계별로 제한한다.
+- 앞 물음이 실패하면 엔진이 판을 잃었을 수 있으므로 **판을 다시 놓고** 다음을 묻는다. 판조차 못 놓으면 더 묻지 않고 로컬 계가로 끝낸다 — 결과 없이 끝나는 판은 없다(2026-12-27).
 - 기본 화면 결과는 `deadStones()` + 로컬 사석 fallback + 로컬 계가 + 기존 NN/Top Moves 추정 조합으로 만들고, `scoreFinal()` 원문은 진단 로그에 남긴다.
 - debug log에는 `assistantJudgeDeadStonesTimeCapMs=2000`, `assistantJudgeFinalScoreTimeCapMs=1000`, `assistantJudgeTotalTimeCapMs=3000`, `diagnosticKataGoFinalScore=...`를 남긴다.
 - 무제한 또는 긴 제한의 주심 판정은 사용자가 `이의 제기: 주심 분석 요구`를 눌렀을 때만 실행한다. 기본 대국 흐름에서는 몰래 백그라운드 검증을 돌리지 않는다.
@@ -303,7 +304,7 @@ KataGo process adapter에서는 이 조건일 때 JSON analysis process를 피�
 
 - `maxVisits`와 `maxTime`이 실제 탐색량과 응답시간의 주된 상한이다.
 - `candidateCount`는 앱이 엔진 응답 후보를 최대 몇 개까지 파싱/보관/표시/레벨링에 사용할지 정하는 상한이다.
-- GTP `kata-search_analyze` 명령에는 후보 개수를 직접 넘기지 않는다.
+- GTP `kata-search_analyze_cancellable` 명령에는 후보 개수를 직접 넘기지 않는다.
 - 따라서 `candidateCount=10`을 넣어도 scored 후보가 1개, 3개, 10개 등으로 달라질 수 있다.
 - scored 후보가 부족하면 앱은 policy/legal fallback 후보를 채울 수 있지만, `pointLoss`가 없는 fallback 후보는 레벨링/색상 평가에 쓰지 않는다.
 
@@ -572,9 +573,9 @@ AI 차례와 사람 차례는 같은 `TurnAnalysis` snapshot 개념을 사용한
 7. AI가 착수한 수는 같은 snapshot에서 찾아 색상 dot을 남긴다.
 8. 후보에 없거나 `pointLoss`가 없으면 평가를 단정하지 않고 `unknown`으로 둔다.
 
-`clearSearchCache()`는 앱 레벨 분석 cache와 다른 경계다. 앱 cache는 이전 국면의 결과 재사용 여부를 다루고, `clearSearchCache()`는 KataGo process 내부 검색 트리/NN cache가 직전 턴 또는 이전 판의 국면을 과도하게 재사용하지 못하게 막기 위한 엔진 경계다. 현재 기본 정책은 사람 대국에서는 이 재사용을 장점으로 보고 유지하며, AI vs AI 자동대국에서만 shared process의 진영 간 오염을 막기 위해 호출한다.
+`clearSearchCache()`는 앱 레벨 분석 cache와 다른 경계다. 앱 cache는 이전 국면의 결과 재사용 여부를 다루고, `clearSearchCache()`는 KataGo 안의 **신경망 평가 캐시**를 비운다(탐색 트리는 판을 세울 때마다 이미 버려진다). 사람 대국에서는 이 캐시를 그대로 두고, AI vs AI 자동대국에서만 앞 진영의 계산이 다음 진영에 섞이지 않게 비운다.
 
-search tree 재사용 자체는 나쁜 기능이 아니다. KataGo의 원래 성능 최적화이며, 한쪽 AI가 같은 대국을 이어갈 때는 유용하다. 현재 AI vs AI 자동대국에서만 격리하는 이유는 `maxVisits`가 이전 턴에서 유효한 tree visits를 포함할 수 있어, B16/B32/B64 같은 visit 기반 레벨링이 오염되기 때문이다. 사람 vs AI에서는 같은 AI가 자기 읽기를 이어가는 구조이므로 재사용을 유지하는 편이 속도와 품질 측면에서 유리하다.
+search tree 재사용 자체는 나쁜 기능이 아니다 — KataGo의 원래 성능 최적화다. 이 앱이 쓰지 않는 까닭은 판을 이어 두지 않고 매번 새로 세우기 때문이다. 이어 두면 엔진의 판과 앱의 판이 어긋날 수 있고(함정 87), 레벨마다 방문 수를 정해 둔 세기도 앞 턴의 탐색에 따라 흔들린다.
 
 ### 랜덤 시드와 search cache
 
@@ -587,12 +588,12 @@ KataGo GTP config 주석 기준으로 `visits`는 현재 턴에서 새로 수행
 - 사용자 대국 다양성: 앱 레벨 후보 구간 랜덤 선택과 KataGo 기본 search randomness를 활용한다.
 - 강도 검증/회귀 테스트: 필요하면 `searchRandSeed` 또는 `nnRandSeed`를 고정하는 별도 실험 모드를 둔다.
 - 공정한 AI vs AI 레벨 비교: `clearSearchCache()`를 유지한다.
-- 사람 vs AI 대국: search tree 재사용을 유지한다.
+- 사람 vs AI 대국: 신경망 평가 캐시를 비우지 않는다.
 - 새 판 반복 테스트: `startNewEngineGame()`의 fresh process 정책을 유지한다.
 
 따라서 “매판 random seed를 넣으면 프로세스 재시작이나 `clear_cache`가 불필요한가?”에 대한 현재 결론은 아니오다. 랜덤 시드는 다양성/재현성 제어 수단이고, `clear_cache`/fresh process는 엔진 내부 상태 격리 수단이다.
 
-재사용을 다시 살릴 후보는 random seed보다 `maxPlayouts` 기반 정책이다. `maxPlayouts`는 이전 tree visits를 포함하는 `maxVisits`와 달리 새로 수행할 탐색량을 더 직접적으로 제한할 수 있다. 다만 기존 tree 위에 새 playout을 더하는 방식이므로, 강도 보정 모드와는 별도인 “성능/품질 우선 모드”로 검증해야 한다. 착수 전 밟을 실험 순서는 이 문서의 「다음 리팩토링 방향」 → 「search tree 재사용을 다시 켜려면 — 다음 실험」 절에 있다.
+재사용을 다시 살릴 후보는 random seed보다 `maxPlayouts` 기반 정책이다. `maxPlayouts`는 이전 tree visits를 포함하는 `maxVisits`와 달리 새로 수행할 탐색량을 더 직접적으로 제한할 수 있다. 다만 기존 tree 위에 새 playout을 더하는 방식이므로, 강도 보정 모드와는 별도인 “성능/품질 우선 모드”로 검증해야 한다. 착수 전 밟을 실험 순서는 이 문서의 「다음 리팩토링 방향」 → 「search tree 재사용을 켜려면 — 다음 실험」 절에 있다.
 
 ### 사람 차례
 
@@ -630,8 +631,8 @@ KataGo GTP config 주석 기준으로 `visits`는 현재 턴에서 새로 수행
 
 - 후보 순위는 KataGo `moveInfos.order`를 우선한다.
 - `pointLoss`는 후보 순서를 뒤집는 기준이 아니라 색상/숫자 annotation이다.
-- `scoreLead`는 그래프와 진단용 값이다.
-- `pointLoss`가 없는 후보는 표시나 리뷰에서 `unknown`으로 다룬다.
+- `scoreLead`는 **백 기준** 집 차다(두 탐색 길 모두, 2026-12-27부터). 종국 점수 대조와 진단에 쓴다.
+- `pointLoss`가 없는 후보는 평가하지 않는다 — 판에 점을 찍지 않는다.
 - `pointLoss`는 앱 내부에서 0 이상 손실값으로 유지한다. 보드 숫자는 KaTrain식으로 `-pointLoss`를 표시할 수 있지만, 내부 모델에는 음수 이득 의미를 섞지 않는다.
 
 값 해석 기준의 과거 상세 근거(`TOP_MOVES_VALUE_GUIDE.md`, `ENGINE_ANALYSIS_CONSISTENCY_REVIEW.md`, `GREEN_SPOT_HINT_DECISION.md`, `KATRAIN_TOP_MOVES_ANALYSIS.md`)는 2026-08-17 문서 정리에서 저장소 보관을 중단했다(`DOCS_INDEX.md`의 "문서 보존 정책" 참고). 이 문서(`ENGINE_API_CALL_POLICY.md`)가 그 결론을 이미 흡수한 현재 기준이므로, 과거 근거 원문이 필요하면 `git log --all --diff-filter=D -- 'docs/archive/**/TOP_MOVES_VALUE_GUIDE.md'`처럼 파일명으로 삭제 커밋을 찾아 복원한다.
@@ -644,9 +645,9 @@ KataGo GTP config 주석 기준으로 `visits`는 현재 턴에서 새로 수행
 4. broad study analysis를 별도 메뉴/모드로 만들 때도 기존 `MoveAnalysisSnapshot`에 merge하는 방식으로 확장한다.
 5. 기기 벤치마크 결과를 바탕으로 fast best-5 분석의 time cap을 기기별로 조정한다.
 
-### search tree 재사용을 다시 켜려면 — 다음 실험
+### search tree 재사용을 켜려면 — 다음 실험
 
-현재 기본값(사람 vs AI는 재사용 유지, AI vs AI만 착수 직전 `clearSearchCache()`)을 **바로 바꾸지 않는다.** 재사용을 다시 살리고 싶으면 별도 모드로 아래를 먼저 진행한다.
+지금은 어느 대국에서도 재사용하지 않는다(2026-12-27 확인). 켜려면 먼저 판을 새로 세우지 않고 한 수씩 잇는 동기화가 있어야 하고, 별도 모드로 아래를 먼저 진행한다.
 
 1. `EngineSearchReusePolicy`를 둔다.
    - `IsolatedTurnSearch`

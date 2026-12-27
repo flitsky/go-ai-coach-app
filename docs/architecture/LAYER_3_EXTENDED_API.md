@@ -35,6 +35,8 @@ application.safety
 - `shared/src/commonMain/kotlin/com/worksoc/goaicoach/shared/policy/EngineOperationPolicy.kt` — 엔진 작업이 막힌 이유를 타입으로 표현(`EngineOperationBlockReason`/`EngineOperationGate`). `application/` 트리 밖의 `shared.policy` 패키지에 있다(2026-09-23 매핑 편입, 260924 `shared.engine`에서 `shared.policy`로 이름 정리 — refactor backlog #70)
 - `app-android/.../engine/EngineBootstrap.kt`, `RemoteEngineSessionBootstrap.kt`, `DeferredEngineCoreApi.kt`, `EngineIdentity.kt` — `application/`이 아닌 별도 패키지(`com.worksoc.goaicoach.engine`)에 있는 composition-root 인접 배선 파일들. `application/`은 `engine.android`를 import할 수 없다는 경계(`LayeringContractTest`) 때문에, "engine-android 구현을 실제로 생성"하는 코드는 전부 여기 산다 — 로컬은 `EngineBootstrap.createEngineBootstrap`, 원격은 `RemoteEngineSessionBootstrap.createRemoteEngineSessionClient`
 
+**판을 읽는 오퍼레이션은 제 판부터 세운다 — 2026-12-27(backlog #316)**: 형세 · 추천 수 · 사석 · AI 차례는 언제나 넘겨받은 `GameState`를 엔진에 놓고 묻는다(`LocalEngineCoreSessionDelegate`). 「판이 이미 이 국면」이라고 믿던 `syncFirst`와 빌려 쓴 판의 추적은 걷어냈다 — 엔진이 도중에 바뀌면 빈 판의 답이 결과가 될 수 있었다. 엔진이 무엇을 동시에 할 수 있고 없는지는 `docs/engine/ENGINE_CONSTRAINTS.md`.
+
 **재편 여부**: 기존 4계층(Middleware/Cache Domain)에서 전송(2계층으로 이동)을 뺀 나머지 — 캐시, 신뢰도 라우팅, 동시성 lifecycle, 엔진 턴 와치독까지 전부 여기.
 
 **DePIN 관점에서의 역할(부분 착수, 260804 Stage E-1)**: 1계층이 여러 피어로 흩어지면, "지금 어느 피어를 쓸지 선택하고 그 결과를 얼마나 신뢰할지 판단"하는 책임이 이 계층으로 들어와야 한다. `selectRemoteEngineCandidate`가 그 자리를 잡았지만, 지금은 후보가 항상 최대 1개라 판단이 "활성화돼 있는가/엔드포인트가 유효한가"만큼만 있다 — 여러 후보의 응답 시간·성공률을 비교하는 진짜 신뢰도 판단은 실제로 후보가 2개 이상 생기는 시점(Stage F, DePIN 확장)에 채워야 한다.

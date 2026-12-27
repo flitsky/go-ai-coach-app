@@ -57,7 +57,7 @@
 - 현재 모바일 기본 분석은 best-5 경량 요청이다. 현재 Player Setup의 visits/time을 그대로 쓰고, 후보수는 최대 5개, `policy=false`, `refine=0`, deep fallback 없음으로 호출한다.
 - `Top Moves` 버튼은 현재 차례가 사람인 경우에만 표시 분석을 요청한다. AI 차례의 착수 선택은 별도 AI turn analysis 경로에서 같은 엔진 후보 모델을 사용한다.
 - 이전 국면의 `AnalysisResultCache` 재사용은 현재 기본 비활성이다. 같은 턴에서 이미 확보된 분석 snapshot을 표시하는 것은 유지하지만, fingerprint가 같다는 이유만으로 과거 분석을 재사용하지 않는다.
-  - 경량 요청은 KataGo JSON analysis process를 거치지 않고 기존 대국 GTP process의 `kata-search_analyze` 빠른 경로를 우선 사용한다.
+  - 경량 요청은 KataGo JSON analysis process를 거치지 않고 기존 대국 GTP process의 `kata-search_analyze_cancellable` 빠른 경로를 우선 사용한다.
   - 버튼은 표시 토글처럼 동작한다. 켜면 현재 국면의 best-5 분석을 요청하거나 cache가 있으면 즉시 표시하고, 끄면 표시만 지운다. 백그라운드 착수 리뷰 분석은 계속 fast best-5로 유지된다.
   - 후보 순위, 점수 손실, 예상 리드, visits 같은 상세 텍스트는 화면 하단의 약 10줄 스크롤 박스와 `Copy Log`로 확인한다.
   - AI 착수 분석 강도는 메뉴의 `Player Setup`에서 각 AI 진영에 지정한 플레이 레벨에 의해 자동 결정된다. 화면에는 `Lite`, `Balanced`, `Deep` raw preset을 직접 노출하지 않는다.
@@ -100,7 +100,7 @@
 - 즉 스팟 색상은 “이 수를 두면 누가 이기는가”가 아니라 “현재 국면에서 이 수가 얼마나 손해인가”를 보여준다.
 - JSON study analysis에 `rootInfo`가 있으면 root score 기준으로 `pointLoss`를 계산한다. 현재 GTP fast path처럼 root score가 없는 경량 경로에서는 order 0 후보 대비 손실로 계산한다.
 - 엔진 점수 손실 정보가 없는 policy 또는 legal fallback 후보는 보드 위에 표시하지 않는다.
-- 착수 리뷰는 현재 메모리에 남아 있는 분석 snapshot에서 실제 착수 좌표를 조회한다. 모바일 경량 모드에서는 사람 차례마다 fast best-5 snapshot만 자동 생성하므로, 사용자가 이 5개 후보 안에 없는 수를 두면 해당 착점이 snapshot에 없어 `unknown` 또는 회색 계열로 남을 수 있다.
+- 착수 리뷰는 현재 메모리에 남아 있는 분석 snapshot에서 실제 착수 좌표를 조회한다. 모바일 경량 모드에서는 사람 차례마다 fast best-5 snapshot만 자동 생성하므로, 사용자가 이 5개 후보 안에 없는 수를 두면 해당 착점이 snapshot에 없어 평가하지 못한다 — 판에는 아무 점도 찍히지 않는다.
 - `Top Moves` 후보 표시와 착수 후 돌 중앙에 남는 평가 점은 색상 정책이 다르다.
   - 착수 후 평가 점은 실제로 둔 수에 대한 학습 피드백이므로 항상 절대 `pointLoss` 기준을 유지한다.
   - 더 넓은 후보 모드(broad study analysis)를 켤 경우, 표시된 점수 후보 전체가 큰 손실로 잡히는 희소/저예산 분석 상황에서는 후보끼리 상대 보정을 적용할 수 있다. 현재 best-5 기본 경로에서는 이 보정이 사실상 발생하지 않는다.
