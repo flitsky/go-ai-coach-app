@@ -180,17 +180,26 @@ data class EngineTurnWatchdogAttempt(
      * AI가 기권을 제안해 **사용자의 답을 기다리는 틱**이다(backlog #213) — 그동안 도는 엔진 작업이 없으니 멎음으로 세지 않고
      * 기준을 [nowMillis]로 민다. 세면 팝업 앞에서 망설이는 사이 「엔진 응답 지연」이 겹쳐 뜨고, 「계속 두기」를 고른 순간에도 이미
      * 한도를 넘긴 채다. 답이 나면 그 순간부터 새로 잰다(다음 틱의 경과는 틱 간격 이하다).
+     *
+     * 엔진이 **아직 켜지는 중**인 틱도 같다 — AI 차례인 판을 그때 이어하면 도는 AI 차례가 없다. 세면 켜지는 엔진을 두고 「엔진
+     * 응답 지연」이 뜨고, 거기서 「엔진 다시 시작」을 누르면 켜지던 것을 내린다.
      */
     fun heldForTheUsersAnswer(nowMillis: Long): EngineTurnWatchdogAttempt =
         copy(baseMillis = maxOf(baseMillis, nowMillis))
 }
 
-/** AI 차례에서 [elapsedSinceTurnStartMillis]가 와치독 한도를 넘겼는지 판정한다. */
+/**
+ * 엔진을 기다리는 동안 [elapsedSinceTurnStartMillis]가 와치독 한도를 넘겼는지 판정한다.
+ *
+ * 기다리는 것은 둘이다 — AI의 차례, 그리고 **계가**. 계가는 누구 차례로 보이는지와 무관하다: AI가 두 번째로 통과하면 시계는
+ * 사람 차례를 가리킨다. 그때는 엔진 일이 실제로 돌고 있을 때만([isEngineBlockingBusy]) 센다 — 결과 없이 멎은 판에서는 기다릴 것이 없다.
+ */
 fun isEngineTurnWatchdogTriggered(
     isAiTurn: Boolean,
     elapsedSinceTurnStartMillis: Long,
     searchTimeLimit: SearchTimeLimit,
     isResolvingEndgame: Boolean = false,
+    isEngineBlockingBusy: Boolean = false,
 ): Boolean =
-    isAiTurn &&
+    (isAiTurn || (isResolvingEndgame && isEngineBlockingBusy)) &&
         elapsedSinceTurnStartMillis >= engineTurnWatchdogTimeoutMillisFor(searchTimeLimit, isResolvingEndgame)

@@ -114,6 +114,23 @@ class EngineTurnWatchdogTest {
         )
     }
 
+    /** AI가 두 번째로 통과하면 시계는 사람 차례를 가리킨 채 계가한다 — 그 계가가 멎어도 팝업이 떠야 한다(#316). */
+    @Test
+    fun aStalledScoringIsReportedEvenWhenTheClockShowsTheHuman() {
+        fun triggered(isResolvingEndgame: Boolean, isEngineBlockingBusy: Boolean) = isEngineTurnWatchdogTriggered(
+            isAiTurn = false,
+            elapsedSinceTurnStartMillis = EngineEndgameWatchdogTimeoutMillis + EngineResponseGraceMillis,
+            searchTimeLimit = SearchTimeLimit.WithinOneSecond,
+            isResolvingEndgame = isResolvingEndgame,
+            isEngineBlockingBusy = isEngineBlockingBusy,
+        )
+
+        assertTrue(triggered(isResolvingEndgame = true, isEngineBlockingBusy = true))
+        // 사람이 생각하는 동안이거나, 계가가 이미 멎은 판이면 기다릴 엔진 일이 없다.
+        assertFalse(triggered(isResolvingEndgame = false, isEngineBlockingBusy = true))
+        assertFalse(triggered(isResolvingEndgame = true, isEngineBlockingBusy = false))
+    }
+
     @Test
     fun triggeredAtSixtyFiveSecondsWhenLimitIsOff() {
         assertFalse(

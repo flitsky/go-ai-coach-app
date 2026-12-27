@@ -219,7 +219,7 @@ internal fun GoBoard(
     // ⚠️ `playDrag`는 `derivedStateOf`로만 본다 — 손가락이 움직일 때마다 리컴포즈되면 안 된다(`isHoldingPlay`와 같은 이유).
     val isDragging by remember { derivedStateOf { playDrag != null } }
     val ghostAlpha by blinkingFloat(running = tentativeMove != null || isDragging, initialValue = 0.35f, targetValue = 0.65f, label = "ghostAlpha")
-    val showsPreparingOverlay = engineActivityIndicator == EngineActivityIndicator.Preparing
+    val showsPreparingOverlay = engineActivityIndicator == EngineActivityIndicator.PreparingNewGame
     // 계가 중 덮개 — 조건의 사연은 아래 그 덮개 자리의 주석.
     val showsScoringOverlay = gameState.hasConsecutivePasses() && isEngineBusy && !isGameEnded
     val textAlpha by blinkingFloat(running = showsPreparingOverlay || showsScoringOverlay, initialValue = 0.4f, targetValue = 1.0f, label = "textAlpha")
@@ -594,7 +594,7 @@ internal fun GoBoard(
 
             val strings = LocalUiStrings.current
 
-            if (engineActivityIndicator != null && engineActivityIndicator != EngineActivityIndicator.Preparing) {
+            if (engineActivityIndicator != null && !showsPreparingOverlay) {
                 val label = strings.engineActivityLabel(engineActivityIndicator)
                 Text(
                     text = label + ActivityIndicatorDots[activityFrame.mod(ActivityIndicatorDots.size)],
@@ -644,7 +644,7 @@ internal fun GoBoard(
             // `hasConsecutivePasses()`는 **양통과로 끝난 판에서 종료 뒤에도 계속 참**이다 — 수순이
             // 그대로 남아 있기 때문이다. 그래서 이 조건만 보면, 종료 화면에서 `대국 시작`을 눌러
             // **새 대국용으로 엔진이 깨어나는 동안** *"계가를 준비하고 있습니다"* 가 뜬다.
-            // 위의 `Preparing` 오버레이("새 대국을 준비하고 있습니다")와 **둘이 동시에 떠서**
+            // 위의 `PreparingNewGame` 오버레이("새 대국을 준비하고 있습니다")와 **둘이 동시에 떠서**
             // 나중에 그려지는 이쪽이 덮었다.
             //
             // 실측으로 두 구간이 갈린다(2026-09-18, Pixel 8):

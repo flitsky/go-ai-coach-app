@@ -696,6 +696,7 @@ class EngineStallRecoveryWiringTest {
             elapsedSinceTurnStartMillis = elapsedSinceWatchdogBaseMillis,
             searchTimeLimit = screen.searchTimeSettings.limit,
             isResolvingEndgame = screen.gameState.hasConsecutivePasses() || screen.gameState.isBoardFull(),
+            isEngineBlockingBusy = screen.engine.isBlockingBusy,
         )
         return isEngineStuckDialogVisible(
             isWatchdogTriggered = watchdogTriggered && !turnWaitEnded,
@@ -728,6 +729,7 @@ class EngineStallRecoveryWiringTest {
                 elapsedSinceTurnStartMillis = attempt.elapsedMillis(nowMillis),
                 searchTimeLimit = screen.searchTimeSettings.limit,
                 isResolvingEndgame = screen.gameState.hasConsecutivePasses() || screen.gameState.isBoardFull(),
+                isEngineBlockingBusy = screen.engine.isBlockingBusy,
             )
             if (fired) attempt = attempt.reported()
             return fired

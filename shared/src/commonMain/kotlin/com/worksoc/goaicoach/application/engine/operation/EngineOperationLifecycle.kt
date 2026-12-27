@@ -16,16 +16,26 @@ internal data class EngineOperationLifecycleState(
     // activeOperations.isNotEmpty()처럼 세대를 무시하고 세면, 그 작업이 뒤늦게 끝날 때까지
     // 새 대국의 isEngineBusy가 계속 true로 잡혀 AI 턴 예약이 조용히 취소되는 경쟁 상태가
     // 생긴다(실제 발생 사례로 확인됨).
+    //
+    // **엔진을 켜는 일(EngineStartup)은 바쁨이 아니다** — 「아직 준비 안 됨」이고, 엔진이 있어야 하는 문은 `isEngineReady`가 지킨다.
+    // 바쁨으로 세면 엔진 없이도 두는 판(사람끼리)까지 다 켜질 때까지, 모델을 못 받은 동안은 끝없이 막힌다. 어느 판의 일도 아니라
+    // 표시(「준비 중」)는 세대와 무관하게 남는다.
+    private fun operationsFor(currentSessionGeneration: Long): List<EngineOperationRequest> =
+        activeOperations.values.filter {
+            it.sessionGeneration == currentSessionGeneration && it.kind != EngineOperationKind.EngineStartup
+        }
+
     fun isEngineBusy(currentSessionGeneration: Long): Boolean =
-        activeOperations.values.any { it.sessionGeneration == currentSessionGeneration }
+        operationsFor(currentSessionGeneration).isNotEmpty()
 
     fun isBlockingBusy(currentSessionGeneration: Long): Boolean =
-        activeOperations.values.any { it.sessionGeneration == currentSessionGeneration && it.kind.isBlocking }
+        operationsFor(currentSessionGeneration).any { it.kind.isBlocking }
 
     fun activityIndicator(currentSessionGeneration: Long): EngineActivityIndicator? {
-        val current = activeOperations.values.filter { it.sessionGeneration == currentSessionGeneration }
+        val current = operationsFor(currentSessionGeneration)
         return when {
-            current.any { it.kind in PreparingOperationKinds } -> EngineActivityIndicator.Preparing
+            current.any { it.kind == EngineOperationKind.EngineNewGame } -> EngineActivityIndicator.PreparingNewGame
+            activeOperations.values.any { it.kind == EngineOperationKind.EngineStartup } -> EngineActivityIndicator.StartingUp
             current.any { it.kind == EngineOperationKind.AutoAiTurn } -> EngineActivityIndicator.Thinking
             current.any { it.kind == EngineOperationKind.TopMoves } -> EngineActivityIndicator.Recommending
             current.any { it.kind == EngineOperationKind.PositionCacheOptimization } -> EngineActivityIndicator.Optimizing
@@ -36,16 +46,15 @@ internal data class EngineOperationLifecycleState(
 
 /** 표시 문구는 언어별로 다르므로 UI 레이어(`UiStrings`)에서 라벨링한다 — 여기서는 상태값만 든다. */
 enum class EngineActivityIndicator {
-    Preparing,
+    /** 앱을 켜며 엔진을 띄우는 중. 판 위에는 **이어한 판이나 되살린 끝난 판**이 있을 수 있어 「새 대국」이라고 말하지 않는다. */
+    StartingUp,
+
+    /** 새 판을 준비하는 중 — 판을 덮는 막은 이때만 뜬다. */
+    PreparingNewGame,
     Recommending,
     Thinking,
     Optimizing,
 }
-
-private val PreparingOperationKinds = setOf(
-    EngineOperationKind.EngineStartup,
-    EngineOperationKind.EngineNewGame,
-)
 
 // 엔진 응답 지연 와치독 팝업이 "이번 차례 대기"로 취급하는 작업 종류. AI 착수(AutoAiTurn) 외에도
 // 사람의 착수(양패스로 계가에 들어가는 경우 포함) 뒤 엔진 동기화(HumanMoveSync)와 AI 쪽 종국

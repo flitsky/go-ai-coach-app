@@ -84,7 +84,7 @@ class GameScreenStateTest {
     }
 
     @Test
-    fun buildGameScreenStateShowsResumePromptOnlyAfterStartupAndIdle() {
+    fun buildGameScreenStateShowsResumePromptWithoutWaitingForTheEngine() {
         val resumableState = GameState.empty()
             .play(Move.Pass(StoneColor.Black))
         val snapshot = SavedGameSnapshot(
@@ -95,33 +95,13 @@ class GameScreenStateTest {
             savedAtMillis = 123L,
         )
 
-        assertNull(
-            buildGameScreenState(
-                defaultInput(
-                    pendingSavedSession = snapshot,
-                    shouldShowResumePrompt = true,
-                    hasCompletedEngineStartup = false,
-                    isEngineBusy = false,
-                ),
-            ).resumePrompt,
-        )
-        assertNull(
-            buildGameScreenState(
-                defaultInput(
-                    pendingSavedSession = snapshot,
-                    shouldShowResumePrompt = true,
-                    hasCompletedEngineStartup = true,
-                    isEngineBusy = true,
-                ),
-            ).resumePrompt,
-        )
-
+        // 엔진이 켜지는 중에도 보인다 — 홈의 덮어쓰기 경고가 이 값을 본다.
         val visible = buildGameScreenState(
             defaultInput(
                 pendingSavedSession = snapshot,
                 shouldShowResumePrompt = true,
-                hasCompletedEngineStartup = true,
-                isEngineBusy = false,
+                hasCompletedEngineStartup = false,
+                isEngineBusy = true,
             ),
         )
 
@@ -261,7 +241,7 @@ class GameScreenStateTest {
      * **새 판 준비 중은 끝난 판이 아니다**(QA-06, 2026-11-23). 판은 엔진이 답한 뒤에 갈려 그동안 `isGameEnded`·수순이 앞 판의
      * 것이다 — 결과 배지 · 재대국/복기하기/대국 설정 · 「← 홈」이 그대로 남아 앞 판의 복기가 열렸다. 그 구간에는 칸이
      * 기권 · 통과 · 무르기로 돌아오므로, 종국을 보지 않는 `canUndoLastTurn`만으로는 앞 판의 수순을 무를 수 있었다.
-     * 앱 시작의 엔진 기동도 같은 `Preparing`이지만 그때 되살린 끝난 판은 끝난 판 그대로다.
+     * 앱 시작의 엔진 기동(`StartingUp`) 중에 되살린 끝난 판은 끝난 판 그대로다.
      */
     @Test
     fun preparingANewGameIsNotAFinishedGame() {
@@ -278,18 +258,18 @@ class GameScreenStateTest {
 
         assertTrue("전제: 진행 중인 이 판은 무를 수 있다", screen(isGameEnded = false).undoEnabled())
 
-        val preparing = screen(isGameEnded = true, indicator = EngineActivityIndicator.Preparing)
+        val preparing = screen(isGameEnded = true, indicator = EngineActivityIndicator.PreparingNewGame)
         assertTrue(preparing.isPreparingNewGame)
         assertFalse("새 판 준비 중에 끝난 판의 것(배지 · 끝난 판 버튼 · 「← 홈」)을 그린다", preparing.showsFinishedGame)
         assertTrue("`isGameEnded` 자체는 그대로다(종료 버튼 묶음·계가 오버레이가 기댄다)", preparing.isGameEnded)
         assertFalse("새 판 준비 중에 앞 판의 수순을 무를 수 있다", preparing.undoEnabled())
 
-        val restoredAtColdStart = screen(isGameEnded = true, hasCompletedEngineStartup = false, indicator = EngineActivityIndicator.Preparing)
+        val restoredAtColdStart = screen(isGameEnded = true, hasCompletedEngineStartup = false, indicator = EngineActivityIndicator.StartingUp)
         assertFalse(restoredAtColdStart.isPreparingNewGame)
         assertTrue("앱 시작 기동 중에 되살린 끝난 판이 끝난 판으로 보이지 않는다", restoredAtColdStart.showsFinishedGame)
 
         assertTrue("평범한 끝난 판", screen(isGameEnded = true).showsFinishedGame)
-        assertFalse("진행 중인 판은 준비 중인 새 판이 아니다", screen(isGameEnded = false, indicator = EngineActivityIndicator.Preparing).isPreparingNewGame)
+        assertFalse("진행 중인 판은 준비 중인 새 판이 아니다", screen(isGameEnded = false, indicator = EngineActivityIndicator.PreparingNewGame).isPreparingNewGame)
     }
 
     /**
@@ -363,6 +343,20 @@ class GameScreenStateTest {
         val actions = busy.actionButtons.associateBy { it.role }
         assertFalse(requireNotNull(actions[GameActionButtonRole.Eval]).enabled)
         assertFalse(requireNotNull(actions[GameActionButtonRole.TopMoves]).enabled)
+    }
+
+    /** 엔진 없이 받는 형세는 화면에 아무것도 그리지 않는다 — 사람끼리 두는 판도 준비될 때까지 잠근다(#316). */
+    @Test
+    fun evalWaitsForTheEngineInATwoPlayerGameToo() {
+        fun evalEnabled(isEngineReady: Boolean) = buildGameScreenState(
+            defaultInput(
+                gameState = GameState.empty().play(Move.Pass(StoneColor.Black)),
+                showOwnershipOverlay = false,
+            ).copy(matchMode = MatchMode.LocalTwoPlayer, isEngineReady = isEngineReady),
+        ).actionButtons.first { it.role == GameActionButtonRole.Eval }.enabled
+
+        assertFalse(evalEnabled(isEngineReady = false))
+        assertTrue(evalEnabled(isEngineReady = true))
     }
 
     @Test

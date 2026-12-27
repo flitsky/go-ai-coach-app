@@ -140,8 +140,10 @@ import com.worksoc.goaicoach.ui.monetization.rememberAppMonetization
 import com.worksoc.goaicoach.ui.monetization.rememberPaidFeatureGate
 import com.worksoc.goaicoach.ui.play.FinishedGameFlow
 import com.worksoc.goaicoach.ui.play.GoCoachContent
+import com.worksoc.goaicoach.ui.play.LeaveGameStep
 import com.worksoc.goaicoach.ui.play.ProvisionalScoreRefineEffect
 import com.worksoc.goaicoach.ui.play.ScoreRecordRemeasureEffect
+import com.worksoc.goaicoach.ui.play.leaveGameStepFor
 import com.worksoc.goaicoach.ui.play.resignCurrentGameIfAllowed
 import com.worksoc.goaicoach.ui.settings.SettingsScreen
 import com.worksoc.goaicoach.ui.setup.EngineSetupGateScreen
@@ -333,7 +335,7 @@ private fun GoCoachScreen(
     ObserveTimerLifecycle(turnTimeState) { turnTimeState = it }
     var isEngineBusy by remember { mutableStateOf(false) }
     var isEngineBlockingBusy by remember { mutableStateOf(false) }
-    var engineActivityIndicator by remember { mutableStateOf<EngineActivityIndicator?>(EngineActivityIndicator.Preparing) }
+    var engineActivityIndicator by remember { mutableStateOf<EngineActivityIndicator?>(EngineActivityIndicator.StartingUp) }
     var engineTurnWaitCompletionSeq by remember { mutableStateOf(0) }
     var isEngineReady by remember { mutableStateOf(false) }
     val analysisCache = remember { AnalysisResultCache(maxEntries = 96) }
@@ -807,12 +809,14 @@ private fun GoCoachScreen(
         )
     }
 
+    fun leaveGameStep() = leaveGameStepFor(isGameEnded, gameState, isEngineBlockingBusy)
+    fun leaveGame() = when (leaveGameStep()) {
+        LeaveGameStep.AskToResign -> showResignConfirmFromBack = true
+        LeaveGameStep.WaitForScore -> Unit
+        LeaveGameStep.Leave -> exitToHome()
+    }
     PlatformBackHandler(enabled = currentDestination != ScreenDestination.Home && currentDestination != ScreenDestination.Onboarding && currentDestination != ScreenDestination.BoardScan) {
-        if (currentDestination == ScreenDestination.InGame && !isGameEnded) {
-            showResignConfirmFromBack = true
-        } else {
-            exitToHome()
-        }
+        if (currentDestination == ScreenDestination.InGame) leaveGame() else exitToHome()
     }
 
     if (showResignConfirmFromBack) {
@@ -826,6 +830,7 @@ private fun GoCoachScreen(
                 TextButton(
                     onClick = {
                         showResignConfirmFromBack = false
+                        if (leaveGameStep() == LeaveGameStep.WaitForScore) return@TextButton // 묻는 사이 AI가 통과해 계가에 들어갔다
                         // 대국 중의 뒤로 가기는 대국 화면의 「기권」 버튼과 **같은 일**을 한다(사용자 2026-10-07) — 판이 그 자리에서 끝나고
                         // 결과와 기력 변동 팝업이 거기서 뜬다. 메인으로 나가는 것은 끝난 판에서 한 번 더 누를 때다.
                         // 기권이 들어가지 않았으면(AI가 두는 순간이거나 AI끼리 두는 판 — 기권할 사람 차례가 아니다) 예전처럼 판을 멈추고 나간다.
@@ -872,7 +877,7 @@ private fun GoCoachScreen(
         refine = controllers.scoreEstimateController::request,
     )
 
-    // 끝난 판에 거는 효과 둘은 **결과가 난 뒤**에 돈다(함정 88) — 「끝났다」는 표시는 계가보다 먼저 켜진다.
+    // 끝난 판에 거는 효과 둘은 **결과가 난 판**에만 돈다(함정 88) — 계가하지 못한 판은 결과 없이 끝난다.
     val isResultKnown = scoreState.finalScoreJudgement != null || gameState.moves.lastOrNull() is Move.Resign
     // 끝난 승급 대국을 기력에 반영하고, 기력이 바뀌면 한 줄로 알린다(백로그 #219).
     RankMeasureRecordedEffect(rankMeasureUiState, isGameEnded, isResultKnown, runtimeState.sessionGeneration, gameState)
@@ -988,12 +993,12 @@ private fun GoCoachScreen(
         ScreenDestination.BoardScan -> {
             BoardScanSlot(
                 engineClient = engineClient,
+                hasResumableSession = savedSessionToPrompt != null,
                 onBackClick = exitToHome,
                 onStartGameWithState = { scannedState -> dispatch(GameUiEvent.ResumeSavedSession(snapshotStartingFrom(scannedState, screenState, topMovesEnabled))) },
             )
         }
         ScreenDestination.GameHistory -> {
-                hasResumableSession = savedSessionToPrompt != null,
             GameHistoryScreen(
                 onBackClick = { currentDestination = ScreenDestination.Home },
                 // 대국 화면에서 「복기하기」로 들어온 다시보기의 **나가는 문**(백로그 #185).
@@ -1058,9 +1063,7 @@ private fun GoCoachScreen(
                 // ⚠️ **여기서 팝업을 새로 만들지 말 것** — 위 `BackHandler`가 쓰는
                 //   `showResignConfirmFromBack` 하나를 공유해야 두 입구가 같은 말을 한다.
                 //   따로 만들면 문구·동작이 갈리고, 이 파일의 상태 훅 예산도 여유가 없다.
-                onExitGame = {
-                    if (!isGameEnded) showResignConfirmFromBack = true else exitToHome()
-                },
+                onExitGame = ::leaveGame,
                 selectedLanguage = selectedLanguage,
                 onLanguageChange = onLanguageChange,
                 turnTimeState = turnTimeState,

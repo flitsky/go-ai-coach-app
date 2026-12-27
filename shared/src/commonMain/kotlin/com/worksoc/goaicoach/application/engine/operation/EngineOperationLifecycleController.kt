@@ -171,16 +171,22 @@ class EngineOperationLifecycleController(
             onCompleted = { request -> markCompleted(request.operationId) },
         )
 
+    /**
+     * 작업을 띄우고 곧바로 돌아온다. **시작 표시는 돌아오기 전에 붙는다** — 본문과 함께 나중에 붙으면 같은 순간에 뜨는 두 작업(켜 둔
+     * 추천 수와 형세)이 서로를 못 보고, 뒤의 것이 엔진에서 거절된 채 그 국면의 한 번을 써 버린다.
+     */
     fun launchTracked(
         operation: EngineOperationRequest,
         block: suspend () -> Unit,
     ): Job {
+        markStarted(operation)
+        var isBodyEntered = false
         val job = launchUiEffect(scope) {
-            runEngineOperationInScope(
-                request = operation,
-                callbacks = callbacks(),
-            ) {
+            isBodyEntered = true
+            try {
                 block()
+            } finally {
+                markCompleted(operation.operationId)
             }
         }
         activeJobsLock.withLock {
@@ -190,6 +196,8 @@ class EngineOperationLifecycleController(
             activeJobsLock.withLock {
                 activeJobs.remove(operation.operationId)
             }
+            // 본문이 돌기도 전에 취소되면 위의 `finally`가 없다 — 여기서 내리지 않으면 엔진이 영영 바쁜 것으로 남는다.
+            if (!isBodyEntered) markCompleted(operation.operationId)
         }
         return job
     }
@@ -302,11 +310,15 @@ class EngineOperationLifecycleController(
      * AutoAiTurn은 [trackAutoAiTurnJob]으로 맡긴 Job을 취소한다(refactor backlog #74 — 예전에는 취소할 수 없었다).
      * AutoAiEndgame은 그 AI 차례 Job 안에서 돌므로 같이 취소된다. 목록에서도 제거되므로 busy 플래그는 즉시
      * 정상화된다(세대 스코프 필터링이 최종 방어선).
+     * 엔진을 켜는 일(EngineStartup)은 남긴다 — 앞 판의 일이 아니고 계속 돌고 있다. 지우면 「준비 중」이 사라지고 와치독이 켜지는
+     * 엔진을 멎은 것으로 센다.
      */
     fun evictAllOperations() {
         // 목록이 비어 있어도 먼저 취소한다 — AI 대 AI의 착수 지연 중인 차례는 아직 목록에 없다.
         cancelInFlightAutoAiTurn()
-        val staleIds = lifecycleState.activeOperations.keys.toList()
+        val staleIds = lifecycleState.activeOperations.values
+            .filter { it.kind != EngineOperationKind.EngineStartup }
+            .map { it.operationId }
         if (staleIds.isEmpty()) return
         staleIds.forEach { operationId ->
             val job = activeJobsLock.withLock { activeJobs[operationId] }

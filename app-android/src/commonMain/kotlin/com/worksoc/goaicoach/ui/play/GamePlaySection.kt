@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.worksoc.goaicoach.application.consumable.ConsumableCatalog
+import com.worksoc.goaicoach.application.engine.operation.EngineActivityIndicator
 import com.worksoc.goaicoach.application.guide.GuideTarget
 import com.worksoc.goaicoach.application.movereview.MoveReviewTone
 import com.worksoc.goaicoach.application.premium.state.FeatureId
@@ -178,6 +179,9 @@ internal fun GamePlaySection(
     val liveAwaitingEngineTimeoutChoice = rememberUpdatedState(screenState.isAwaitingEngineTimeoutChoice)
     // AI의 기권 제안에 답하는 동안도 도는 작업이 없다(backlog #213) — 와치독은 답이 난 순간부터 다시 잰다.
     val liveAwaitingAiResignationChoice = rememberUpdatedState(screenState.isAwaitingAiResignationChoice)
+    // 엔진이 켜지는 동안은 AI 차례를 띄우지 않는다 — 와치독은 다 켜진 순간부터 잰다. 켜지 못했으면(표시가 꺼지면) 재기 시작한다.
+    val liveEngineStartingUp = rememberUpdatedState(screenState.engine.activityIndicator == EngineActivityIndicator.StartingUp)
+    val liveEngineBlockingBusy = rememberUpdatedState(screenState.engine.isBlockingBusy)
     // 대국 시계가 멈춘 순간의 완료 순번(backlog #202) — 멈춘 사이 끝난 시도(백그라운드 취소)를 복귀 때 알아채려고
     // 든다. ⚠️ 차례 시작 시각을 키로 걸지 말 것 — 시계의 `resume`이 그 시각을 옮겨 여기서 든 값이 복귀 순간 사라진다.
     var watchdogCompletionSeqAtPause by remember { mutableStateOf<Int?>(null) }
@@ -206,7 +210,7 @@ internal fun GamePlaySection(
             previousTickMillis = now
             watchdogAttempt = watchdogAttempt.observe(nowMillis = now, completionSeq = liveEngineTurnWaitCompletionSeq.value)
             if (liveAwaitingEngineTimeoutChoice.value) continue
-            if (liveAwaitingAiResignationChoice.value) {
+            if (liveAwaitingAiResignationChoice.value || liveEngineStartingUp.value) {
                 watchdogAttempt = watchdogAttempt.heldForTheUsersAnswer(now)
                 continue
             }
@@ -224,7 +228,14 @@ internal fun GamePlaySection(
                 // 아닌 별도의 계가 전용 한도를 적용해야 오탐 팝업을 피할 수 있다.
                 val isResolvingEndgame = screenState.gameState.hasConsecutivePasses() ||
                     screenState.gameState.isBoardFull()
-                if (isEngineTurnWatchdogTriggered(isAiTurn, elapsedSinceTurnStartMillis, searchTimeLimit, isResolvingEndgame)) {
+                val isTriggered = isEngineTurnWatchdogTriggered(
+                    isAiTurn = isAiTurn,
+                    elapsedSinceTurnStartMillis = elapsedSinceTurnStartMillis,
+                    searchTimeLimit = searchTimeLimit,
+                    isResolvingEndgame = isResolvingEndgame,
+                    isEngineBlockingBusy = liveEngineBlockingBusy.value,
+                )
+                if (isTriggered) {
                     watchdogAttempt = watchdogAttempt.reported()
                     val thresholdMillis = engineTurnWatchdogTimeoutMillisFor(searchTimeLimit, isResolvingEndgame)
                     onEvent(

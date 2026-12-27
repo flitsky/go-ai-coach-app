@@ -1231,7 +1231,7 @@ internal data class UiStrings(
     /** 보드 상단 작은 엔진 상태 텍스트("생각 중"/"추천 중"/"최적화 중")용 라벨. */
     fun engineActivityLabel(indicator: EngineActivityIndicator): String =
         when (indicator) {
-            EngineActivityIndicator.Preparing -> benchmarkPreparing
+            EngineActivityIndicator.StartingUp, EngineActivityIndicator.PreparingNewGame -> benchmarkPreparing
             EngineActivityIndicator.Thinking -> engineThinkingLabel
             EngineActivityIndicator.Recommending -> engineRecommendingLabel
             EngineActivityIndicator.Optimizing -> engineOptimizingLabel

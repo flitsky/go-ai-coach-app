@@ -107,7 +107,9 @@ class EngineOperationLifecycleTest {
                 activeOperations = mapOf("${kind.code}:g1" to createRequest("${kind.code}:g1", kind)),
             ).activityIndicator(1L)
 
-        assertEquals(EngineActivityIndicator.Preparing, indicatorFor(EngineOperationKind.EngineStartup))
+        // 앱을 켜는 중에는 이어한 판 · 끝난 판이 보일 수 있다 — 「새 대국 준비」로 묶으면 그 위에 거짓 문구가 덮인다.
+        assertEquals(EngineActivityIndicator.StartingUp, indicatorFor(EngineOperationKind.EngineStartup))
+        assertEquals(EngineActivityIndicator.PreparingNewGame, indicatorFor(EngineOperationKind.EngineNewGame))
         assertEquals(EngineActivityIndicator.Recommending, indicatorFor(EngineOperationKind.TopMoves))
         assertEquals(EngineActivityIndicator.Thinking, indicatorFor(EngineOperationKind.AutoAiTurn))
         assertEquals(EngineActivityIndicator.Optimizing, indicatorFor(EngineOperationKind.PositionCacheOptimization))
@@ -130,5 +132,18 @@ class EngineOperationLifecycleTest {
         assertFalse(state.isEngineBusy(2L))
         assertFalse(state.isBlockingBusy(2L))
         assertEquals(null, state.activityIndicator(2L))
+    }
+
+    @Test
+    fun startingTheEngineIsNotReadyRatherThanBusyAndShowsOnAnyBoard() {
+        val state = EngineOperationLifecycleState(
+            activeOperations = mapOf("engine_startup:g1" to createRequest("engine_startup:g1", EngineOperationKind.EngineStartup)),
+        )
+
+        // 바쁨으로 세면 엔진 없이도 두는 사람끼리의 판까지 막힌다.
+        assertFalse(state.isEngineBusy(1L))
+        assertFalse(state.isBlockingBusy(1L))
+        // 켜지는 중에 이어하면 세대가 바뀐다 — 그래도 엔진은 아직 켜지는 중이다.
+        assertEquals(EngineActivityIndicator.StartingUp, state.activityIndicator(2L))
     }
 }

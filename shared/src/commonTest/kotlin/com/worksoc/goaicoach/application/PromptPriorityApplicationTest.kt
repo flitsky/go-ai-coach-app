@@ -7,26 +7,24 @@ import kotlin.test.assertTrue
 
 class PromptPriorityApplicationTest {
     @Test
-    fun blocksAllPromptsUntilEngineStartupCompletesAndEngineIsIdle() {
+    fun aSavedGameIsKnownBeforeTheEngineIsUpButTheEnginePromptWaits() {
         val beforeStartup = decidePromptVisibility(
             hasCompletedEngineStartup = false,
-            isEngineBusy = false,
-            hasPendingSavedSession = true,
-            shouldShowResumePrompt = true,
-            hasCacheOptimizationPrompt = true,
-        )
-        val whileBusy = decidePromptVisibility(
-            hasCompletedEngineStartup = true,
             isEngineBusy = true,
             hasPendingSavedSession = true,
             shouldShowResumePrompt = true,
             hasCacheOptimizationPrompt = true,
         )
+        val beforeStartupWithoutSavedGame = decidePromptVisibility(
+            hasCompletedEngineStartup = false,
+            isEngineBusy = false,
+            hasPendingSavedSession = false,
+            shouldShowResumePrompt = false,
+            hasCacheOptimizationPrompt = true,
+        )
 
-        assertFalse(beforeStartup.showResumePrompt)
-        assertFalse(beforeStartup.showCacheOptimizationPrompt)
-        assertFalse(whileBusy.showResumePrompt)
-        assertFalse(whileBusy.showCacheOptimizationPrompt)
+        assertTrue(beforeStartup.showResumePrompt)
+        assertFalse(beforeStartupWithoutSavedGame.showCacheOptimizationPrompt)
     }
 
     @Test

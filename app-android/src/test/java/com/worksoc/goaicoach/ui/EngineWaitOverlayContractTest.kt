@@ -24,7 +24,7 @@ class EngineWaitOverlayContractTest {
 
     /**
      * ⚠️ 이 조건을 지우면 **새 대국을 준비하는 동안 "계가 중"이라고 말한다.**
-     * 위의 `Preparing` 오버레이("새 대국을 준비하고 있습니다")와 둘이 동시에 떠서 이쪽이 덮는다.
+     * 위의 `PreparingNewGame` 오버레이("새 대국을 준비하고 있습니다")와 둘이 동시에 떠서 이쪽이 덮는다.
      */
     @Test
     fun theScoringOverlayNeverShowsAfterTheGameHasAlreadyEnded() {

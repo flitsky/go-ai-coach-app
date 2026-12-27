@@ -717,6 +717,8 @@ class GoCoachControllerWiringTest {
         assertEquals("복원은 무르기 조용한 구간을 닫는다(#43).", 1, context.quietWindowClears)
         assertEquals("복원은 무르기 복원 캐시를 비운다(#43).", 0, context.undoRestoreEntries())
 
+        // 첫 복원이 건 동기화는 걸리는 순간부터 바쁨이다 — 그것이 끝난 뒤에 다시 이어한다.
+        context.engineIsBusy = false
         context.changeSettings { it.applyBoardSize(BoardSize.Nineteen) }
         context.seedUndoRestoreCache()
         controllers.savedSessionController.restore(SavedGameWithOneMove)

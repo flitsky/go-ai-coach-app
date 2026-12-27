@@ -52,7 +52,7 @@ internal data class GameScreenState(
     val isGameEnded: Boolean,
     /**
      * 새 판을 준비하는 중(QA-06, 2026-11-23) — 판은 엔진이 답한 뒤에 갈려(`runStartEngineBackedGameApplication`) 그동안
-     * [isGameEnded]·판정·수순은 앞 판의 것이다. 앱 시작의 엔진 기동(같은 「준비 중」)은 아니다 — 되살린 끝난 판은 끝난 판 그대로.
+     * [isGameEnded]·판정·수순은 앞 판의 것이다. 앱 시작의 엔진 기동(`StartingUp`)은 아니다 — 되살린 끝난 판은 끝난 판 그대로.
      */
     val isPreparingNewGame: Boolean = false,
     val endgameLog: String,
@@ -262,9 +262,7 @@ internal fun buildGameScreenState(input: GameScreenStateInput): GameScreenState 
         cacheOptimizationPrompt = input.cacheOptimizationPrompt
             ?.takeIf { promptVisibility.showCacheOptimizationPrompt },
         isGameEnded = input.isGameEnded,
-        // 기동을 마친 뒤의 「준비 중」만 센다 — 콜드 스타트의 기동(EngineStartup)도 Preparing이지만 그때 되살린 끝난 판은 끝난 판이다.
-        isPreparingNewGame = input.isGameEnded && input.hasCompletedEngineStartup &&
-            input.engineActivityIndicator == EngineActivityIndicator.Preparing,
+        isPreparingNewGame = input.isGameEnded && input.engineActivityIndicator == EngineActivityIndicator.PreparingNewGame,
         endgameLog = input.endgameLog,
         finalScoreJudgement = input.finalScoreJudgement,
         handicapCount = input.handicapCount,
@@ -375,9 +373,7 @@ internal fun buildGameActionButtonStates(input: GameScreenStateInput): List<Game
      * 그래서 배경 분석이 도는 짧은 창에서도 잠긴다. 이는 의도된 후퇴다 — 잠깐 못 누르는 불편이
      * 표를 잃는 것보다 낫다.
      *
-     * 사람끼리 두는 대국([MatchMode.LocalTwoPlayer])은 엔진 없이도 형세를 볼 수 있어야 하므로
-     * 그 예외는 남긴다 — 다만 대국이 끝난 뒤에는 마찬가지로 막는다. 종국 후에는 형세가 이미
-     * 무료로 그려지므로(`GamePlaySection`) 그때 눌러 봐야 표만 닳는다.
+     * 대국이 끝난 뒤에도 막는다 — 종국 후에는 형세가 이미 무료로 그려지므로(`GamePlaySection`) 그때 눌러 봐야 표만 닳는다.
      *
      * ⚠️ **수순 0수 조건은 여기 없다 — 형세 쪽으로 옮겼다**([canRequestEval], 2026-09-18).
      *
@@ -403,11 +399,10 @@ internal fun buildGameActionButtonStates(input: GameScreenStateInput): List<Game
 
     /**
      * 형세 판단은 사람 차례가 아니어도 요청할 수 있다 — `buildScoreEstimateRequestPlan`이 좌석을
-     * 보지 않기 때문이다. 사람끼리 두는 대국은 엔진 없이도 국소 계가로 답을 주므로 그 예외를 남긴다.
+     * 보지 않기 때문이다. **사람끼리 두는 대국도 엔진이 준비돼야 열린다**(2026-12-27, #316) — 엔진 없이 받는 답은 숫자도 집도
+     * 그리지 않아(`buildLocalScoreEstimateStateResult`의 `scoreEstimate = null`) 표만 나갔다.
      */
-    val canRequestEval = coachingGateOpen &&
-        hasPlayedMove &&
-        (input.isEngineReady || input.matchMode == MatchMode.LocalTwoPlayer)
+    val canRequestEval = coachingGateOpen && hasPlayedMove && input.isEngineReady
 
     /**
      * 추천 수는 **사람 차례에만** 요청할 수 있다 — `shouldRequestTopMoveAnalysis`가 좌석까지 본다

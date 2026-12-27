@@ -2,7 +2,11 @@ package com.worksoc.goaicoach.ui
 
 import com.worksoc.goaicoach.architecture.RepoPaths
 import com.worksoc.goaicoach.architecture.readContractSource
+import com.worksoc.goaicoach.shared.domain.GameState
+import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.domain.StoneColor
+import com.worksoc.goaicoach.ui.play.LeaveGameStep
+import com.worksoc.goaicoach.ui.play.leaveGameStepFor
 import com.worksoc.goaicoach.ui.play.resignCurrentGameIfAllowed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -80,6 +84,19 @@ class GameExitRecordingContractTest {
 
         resignCurrentGameIfAllowed(isGameEnded = false, StoneColor.Black, submitMove = { true }) { ended++ }
         assertEquals(1, ended)
+    }
+
+    /** 둘 다 통과한 판을 계가하는 중에는 나가지 않고 결과를 기다린다 — 기권을 받으면 다 둔 판이 패로 적히고, 나가면 그 판이 사라진다(#316). */
+    @Test
+    fun leavingWaitsForTheScoreWhileItIsBeingCounted() {
+        val playing = GameState.empty().play(Move.Pass(StoneColor.Black))
+        val bothPassed = playing.play(Move.Pass(StoneColor.White))
+
+        assertEquals(LeaveGameStep.AskToResign, leaveGameStepFor(isGameEnded = false, playing, isEngineBlockingBusy = true))
+        assertEquals(LeaveGameStep.WaitForScore, leaveGameStepFor(isGameEnded = false, bothPassed, isEngineBlockingBusy = true))
+        // 계가가 결과 없이 멎었으면 갇히지 않게 예전처럼 묻는다.
+        assertEquals(LeaveGameStep.AskToResign, leaveGameStepFor(isGameEnded = false, bothPassed, isEngineBlockingBusy = false))
+        assertEquals(LeaveGameStep.Leave, leaveGameStepFor(isGameEnded = true, bothPassed, isEngineBlockingBusy = false))
     }
 
     /** 주석을 걷어낸 코드만 남긴다 — 처방이 KDoc에도 적혀 있어 걷어내지 않으면 거짓 통과한다. */

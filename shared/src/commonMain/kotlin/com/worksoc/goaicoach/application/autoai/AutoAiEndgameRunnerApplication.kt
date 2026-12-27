@@ -21,6 +21,7 @@ internal data class AutoAiEndgameRunRequest(
     val runtimeContextProvider: () -> RuntimeLogContext,
     val runtimeEventLog: RuntimeEventLogPort,
     val diagnosticEventLog: DiagnosticEventLogPort,
+    /** 계가에 실패한 판을 결과 없이 끝낸다 — 계가한 판은 [applyResolvedDisplay]가 결과와 함께 끝낸다. */
     val markGameEnded: () -> Unit,
     val applyResolvedDisplay: (FinalScoreDisplayPlan) -> Unit,
     val applyFailureDisplay: (EndgameFailureDisplayPlan) -> Unit,
@@ -29,6 +30,12 @@ internal data class AutoAiEndgameRunRequest(
         { block -> runEngineIo { block() } },
 )
 
+/**
+ * AI가 둔 수로 끝난 판(두 번 통과·꽉 찬 판)을 계가한다.
+ *
+ * ⚠️ **판은 결과가 난 뒤에 끝난다** — 사람이 두 번째로 통과한 판과 같다. 계가 전에 끝내면 「결과 없는 끝난 판」이 되어 저장된
+ * 판이 비워지고, 그 사이 앱이 종료되면 대국이 기록 없이 사라진다.
+ */
 internal suspend fun runAutoAiEndgameApplication(
     request: AutoAiEndgameRunRequest,
 ) {
@@ -36,7 +43,6 @@ internal suspend fun runAutoAiEndgameApplication(
         request.endgamePlan,
         sessionGeneration = request.currentSessionGenerationProvider(),
     )
-    request.markGameEnded()
     request.runtimeEventLog.append(
         runtimeAiTurnEndgameDetectedLog(
             context = request.runtimeContextProvider(),
@@ -79,6 +85,7 @@ internal suspend fun runAutoAiEndgameApplication(
                 ),
             )
             request.applyFailureDisplay(endgameCompletion.display.display)
+            request.markGameEnded()
         }
 
         is AutoAiEndgameCompletionPlan.Discard ->

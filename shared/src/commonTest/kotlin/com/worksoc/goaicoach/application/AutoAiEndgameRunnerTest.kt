@@ -47,13 +47,14 @@ import com.worksoc.goaicoach.testsupport.FakeEngineSessionClient
 import com.worksoc.goaicoach.testsupport.RecordingRuntimeEventLog
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
 class AutoAiEndgameRunnerTest {
     @Test
-    fun runnerMarksGameEndedResolvesEndgameAndAppliesFinalScore() = runBlocking {
+    fun runnerEndsTheGameWithItsResultNotBeforeIt() = runBlocking {
         val state = passPassState()
         val resolution = aiEndgameResolution(state)
         val client = EndgameRunnerFakeEngineClient(endgameResolution = resolution)
@@ -71,7 +72,8 @@ class AutoAiEndgameRunnerTest {
             ),
         )
 
-        assertTrue(markedGameEnded)
+        // 결과 없이 끝난 판으로 적지 않는다 — 계가하는 사이 저장된 판이 비워진다.
+        assertFalse(markedGameEnded)
         assertEquals(state, client.resolvedEndgameState)
         assertEquals("EndgameProfile", client.resolvedEndgameProfile?.name)
         assertTrue(finalDisplay?.scoreText.orEmpty().contains("Final: B+0.5"))
@@ -87,15 +89,19 @@ class AutoAiEndgameRunnerTest {
         )
         val runtimeLog = RecordingRuntimeEventLog()
         var failureDisplay: EndgameFailureDisplayPlan? = null
+        var markedGameEnded = false
 
         runAutoAiEndgameApplication(
             baseRequest(
                 state = state,
                 client = client,
                 runtimeLog = runtimeLog,
+                markGameEnded = { markedGameEnded = true },
                 applyFailureDisplay = { failureDisplay = it },
             ),
         )
+
+        assertTrue(markedGameEnded)
 
         assertTrue(failureDisplay?.endgameLog.orEmpty().contains("source=auto-ai-engine-final-score-failed"))
         assertTrue(failureDisplay?.engineMessage.orEmpty().contains("Final score failed: final score timeout"))

@@ -1,6 +1,7 @@
 package com.worksoc.goaicoach.application
 
 import com.worksoc.goaicoach.application.contract.GameSessionRuntimeState
+import com.worksoc.goaicoach.application.engine.operation.EngineActivityIndicator
 import com.worksoc.goaicoach.application.engine.operation.EngineOperationLifecycleController
 import com.worksoc.goaicoach.application.runtime.RuntimeLogContext
 import com.worksoc.goaicoach.match.AutoPlayDelaySetting
@@ -17,10 +18,13 @@ import com.worksoc.goaicoach.testsupport.RecordingRuntimeEventLog
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 
 /**
  * refactor backlog #15 — 무르기 직후의 [EngineOperationLifecycleController.cancelStaleGenerationOperations]는 **떠난 국면의**
@@ -56,6 +60,51 @@ class StaleGenerationCancellationTest {
             leftBehind.filterValues { job -> job.isCancelled }.keys,
         )
         assertFalse(current.isCancelled, "the current position's work is not stale")
+    }
+
+    /** 같은 순간에 뜨는 두 작업(켜 둔 추천 수와 형세)이 서로를 보려면 시작 표시가 띄우는 자리에서 붙어야 한다(#316). */
+    @Test
+    fun aLaunchedOperationCountsAsBusyBeforeTheLaunchReturns() = runBlocking {
+        val lifecycle = EngineOperationLifecycleController(
+            scope = this,
+            runtimeEventLog = RecordingRuntimeEventLog(),
+            diagnosticEventLog = RecordingDiagnosticEventLog(),
+            currentRuntimeLogContext = { runtimeContext() },
+            currentState = { GameState.empty() },
+            currentSessionGeneration = { 1L },
+            onBusyChanged = { _, _, _, _ -> },
+        )
+
+        val job = lifecycle.launchTracked(engineOperationRequest(EngineOperationKind.TopMoves, GameState.empty(), sessionGeneration = 1L)) {
+            awaitCancellation()
+        }
+
+        assertTrue(lifecycle.isEngineBusy)
+        // 본문이 돌기 전에 취소돼도 표시는 내려간다.
+        job.cancelAndJoin()
+        assertFalse(lifecycle.isEngineBusy)
+    }
+
+    /** 엔진을 켜는 일은 앞 판의 일이 아니다 — 켜지는 중에 새 대국을 시작해도 「준비 중」이 남아야 한다(#316). */
+    @Test
+    fun startingANewGameForgetsTheOldGamesWorkButNotTheEngineStartup() {
+        var indicator: EngineActivityIndicator? = null
+        val lifecycle = EngineOperationLifecycleController(
+            scope = CoroutineScope(Job() + Dispatchers.Unconfined),
+            runtimeEventLog = RecordingRuntimeEventLog(),
+            diagnosticEventLog = RecordingDiagnosticEventLog(),
+            currentRuntimeLogContext = { runtimeContext() },
+            currentState = { GameState.empty() },
+            currentSessionGeneration = { 1L },
+            onBusyChanged = { _, _, shown, _ -> indicator = shown },
+        )
+        lifecycle.markStarted(engineOperationRequest(EngineOperationKind.EngineStartup, GameState.empty(), sessionGeneration = 0L))
+        lifecycle.markStarted(engineOperationRequest(EngineOperationKind.HumanMoveSync, GameState.empty(), sessionGeneration = 1L))
+
+        lifecycle.evictAllOperations()
+
+        assertFalse(lifecycle.isEngineBusy)
+        assertEquals(EngineActivityIndicator.StartingUp, indicator)
     }
 
     private fun runtimeContext(): RuntimeLogContext =

@@ -128,10 +128,11 @@ class EngineTurnWatchdogScreenContractTest {
         val observe = watchdogEffect.indexOf("watchdogAttempt.observe(")
         val hold = watchdogEffect.indexOfOrFail(
             Regex(
-                """if\s*\(\s*liveAwaitingAiResignationChoice\.value\s*\)\s*\{\s*""" +
+                """if\s*\(\s*liveAwaitingAiResignationChoice\.value\s*\|\|\s*liveEngineStartingUp\.value\s*\)\s*\{\s*""" +
                     """watchdogAttempt\s*=\s*watchdogAttempt\.heldForTheUsersAnswer\(now\)\s*continue\s*\}""",
             ),
-            "기권 제안에 답하는 동안 와치독이 기준을 밀며 건너뛰지 않는다 — 팝업 위에 「엔진 응답 지연」이 겹쳐 뜬다(#213).",
+            "기권 제안에 답하는 동안이나 엔진이 켜지는 동안 와치독이 기준을 밀며 건너뛰지 않는다 — 팝업 위에, 또는 켜지는 " +
+                "엔진을 두고 「엔진 응답 지연」이 뜬다(#213, #316).",
         )
         val reportedGate = watchdogEffect.indexOfOrFail(
             Regex("""if\s*\(\s*!\s*watchdogAttempt\.isReported\s*\)"""),
