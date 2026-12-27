@@ -155,9 +155,12 @@ class AutoAiTurnController(
      * busy를 풀면 트리거 효과가 차례를 다시 요청한다 — 새 차례는 `configure`로 프로세스를 새로 띄우고 판을 맞춘다.
      * 시간 초과로 이미 끝난 차례(상태 B)라면 도는 Job이 없으므로 표시를 지우고 여기서 바로 다시 요청한다 — 도는
      * Job이 있으면(상태 A) 그 요청은 pending에 걸려 건너뛰어지고, 위의 트리거 효과가 맡는다.
+     *
+     * ⚠️ **계가 중이면 취소하지 않는다** — 다시 요청할 길이 없어 판이 결과 없이 끝난다([onAppBackgrounded]와 같은 까닭). 엔진만
+     * 내리면 계가가 새 엔진에 판을 다시 놓고 이어 묻거나, 그래도 안 되면 로컬 계가로 끝낸다(`resolveAiEndgame`).
      */
     fun restartEngineForStalledTurn(forceResetEngine: () -> Unit) {
-        cancelInFlightTurn()
+        if (!isResolvingEndgame(currentControllerState())) cancelInFlightTurn()
         forceResetEngine()
         clearAutoAiTurnTimedOut()
         requestAiTurn()
@@ -199,7 +202,7 @@ class AutoAiTurnController(
         markAppInForeground(false)
         val controllerState = currentControllerState()
         val hadTurnInFlight = controllerState.isAutoAiTurnPending
-        val isResolvingEndgame = MatchReferee.shouldResolveEndgame(controllerState.gameState)
+        val isResolvingEndgame = isResolvingEndgame(controllerState)
         val cancelled = hadTurnInFlight && !isResolvingEndgame
         if (cancelled) {
             cancelInFlightTurn()
@@ -213,6 +216,10 @@ class AutoAiTurnController(
             ),
         )
     }
+
+    /** 두 번 통과했거나 꽉 찬 판 — 도는 일이 있다면 AI의 수가 아니라 계가다. */
+    private fun isResolvingEndgame(controllerState: GameSessionControllerState): Boolean =
+        MatchReferee.shouldResolveEndgame(controllerState.gameState)
 
     /** 앱 프로세스가 화면으로 돌아왔다(backlog #202) — 백그라운드 동안 건너뛴 차례를 다시 요청한다. */
     fun onAppForegrounded() {

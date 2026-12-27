@@ -129,7 +129,6 @@ fun buildScoreEstimateRequestPlan(
     return ScoreEstimateRequestPlan.RequestEngineEstimate(
         state = state,
         profile = engineProfile,
-        syncFirst = matchMode == MatchMode.LocalTwoPlayer,
     )
 }
 internal fun ScoreEstimateRequestPlan.toScoreEstimateLaunchStateUpdate(): ScoreEstimateLaunchStateUpdate =

@@ -66,9 +66,9 @@ suspend fun applyAiResponseAfterHumanTurn(
         )
     }
 
-    // Human-vs-AI keeps KataGo's search tree reuse. This is the normal engine
-    // continuation case: the same AI benefits from prior reading, and there is
-    // no cross-seat leakage between two differently budgeted AI players.
+    // Human-vs-AI keeps KataGo's neural-net evaluation cache between turns:
+    // there is no second, differently budgeted AI player it could leak to.
+    // (The search tree itself never survives — every turn sets the board anew.)
     val selection = engineAdapter.selectAiMoveFromAnalysis(
         currentState = stateAfterHuman,
         aiPlayer = AiPlayer,
@@ -121,9 +121,9 @@ suspend fun applyAiTurn(
 ): TurnOutcome {
     val resolvedSearchMode = searchMode ?: playLevel.aiMoveSearchMode()
     if (isolateSearchCache && resolvedSearchMode == EngineSearchMode.GtpStatefulFast) {
-        // AI-vs-AI currently shares one KataGo process. Without this isolation,
-        // a lower-budget side can inherit the previous higher-budget side's
-        // subtree and hide the intended B16/B32/B64 strength gap.
+        // AI-vs-AI shares one KataGo process, so its neural-net evaluation cache
+        // would hand one side's reading to the other. Setting the board already
+        // drops the search tree; this drops the cache as well.
         engineAdapter.clearSearchCache()
     }
     val selection = engineAdapter.selectAiMoveFromAnalysis(

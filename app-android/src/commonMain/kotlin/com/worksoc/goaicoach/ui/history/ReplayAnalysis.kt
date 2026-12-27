@@ -48,9 +48,8 @@ import kotlinx.coroutines.withContext
 /**
  * 다시보기가 **지나간 국면**을 엔진에 묻는 창구(backlog #218). 대국 기록 화면이 셸에서 받은 엔진의 역할 둘을 묶어 내린다.
  *
- * ⚠️ **엔진은 하나다 — 여기서 물으면 대국 엔진의 판이 그 국면으로 바뀐다.** 돌려놓지 않는다: 돌아간 대국은 스스로 판을 다시
- * 맞추고(새 대국·이어하기·AI 차례·사람 착수), 맞추지 않는 하나(대국 화면의 형세 보기)는 엔진 클라이언트가 지킨다
- * (`LocalEngineSessionClient`의 `boardLeftByAnalysis`).
+ * ⚠️ **엔진은 하나다 — 여기서 물으면 대국 엔진의 판이 그 국면으로 바뀐다.** 돌려놓지 않아도 된다: 판을 읽는 엔진
+ * 오퍼레이션은 언제나 제 판부터 세운다(`LocalEngineCoreSessionDelegate`).
  * ⚠️ 둘 다 **기다리지 않고 포기한다**([EngineOperationBusy]) — 엔진이 기동·설치 중이거나 앞선 분석을 정리하는 중이면 그렇다.
  * 실패가 아니다. 받는 쪽이 잠깐 미뤘다가 다시 묻는다([rememberReplayAnalysis]).
  */
@@ -61,7 +60,7 @@ internal class ReplayAnalysisEngine(
     /** 형세 — 대국 화면의 형세 보기와 같은 신경망 평가 1회. 영역([ScoreEstimate.ownership])이 함께 온다. */
     suspend fun estimate(position: GameState): ScoreEstimate =
         withContext(appIoDispatcher) {
-            scoring.estimateScoreForState(state = position, profile = ReplayEngineProfile, syncFirst = true)
+            scoring.estimateScoreForState(state = position, profile = ReplayEngineProfile)
         }
 
     /**

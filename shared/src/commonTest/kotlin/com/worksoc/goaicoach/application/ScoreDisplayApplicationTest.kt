@@ -48,7 +48,6 @@ class ScoreDisplayApplicationTest {
                 override suspend fun estimateScoreForState(
                     state: GameState,
                     profile: EngineProfile,
-                    syncFirst: Boolean,
                 ): ScoreEstimate = throw EngineOperationBusy("estimateScoreForState")
             },
             diagnosticEventLog = NoopDiagnosticEventLog,
@@ -137,7 +136,6 @@ class ScoreDisplayApplicationTest {
         val request = plan as ScoreEstimateRequestPlan.RequestEngineEstimate
         assertEquals(state, request.state)
         assertEquals(profile, request.profile)
-        assertTrue(request.syncFirst)
     }
 
     @Test
@@ -146,7 +144,6 @@ class ScoreDisplayApplicationTest {
         val request = ScoreEstimateRequestPlan.RequestEngineEstimate(
             state = state,
             profile = EngineProfile(),
-            syncFirst = false,
         )
         val display = buildLocalScoreEstimateDisplayPlan(
             state = state,
@@ -174,7 +171,6 @@ class ScoreDisplayApplicationTest {
         val request = ScoreEstimateRequestPlan.RequestEngineEstimate(
             state = state,
             profile = EngineProfile(),
-            syncFirst = false,
         )
         val token = scoreEstimateOperationToken(request)
 
@@ -197,7 +193,6 @@ class ScoreDisplayApplicationTest {
         val request = ScoreEstimateRequestPlan.RequestEngineEstimate(
             state = state,
             profile = EngineProfile(),
-            syncFirst = false,
         )
         val token = scoreEstimateOperationToken(
             request = request,
@@ -241,7 +236,6 @@ class ScoreDisplayApplicationTest {
         val request = ScoreEstimateRequestPlan.RequestEngineEstimate(
             state = state,
             profile = EngineProfile(),
-            syncFirst = false,
         )
         val token = scoreEstimateOperationToken(
             request = request,
@@ -383,7 +377,7 @@ class ScoreDisplayApplicationTest {
     }
 
     @Test
-    fun scoreSyncWorkflowCompletionPlanWrapsRunnerResult() = runBlocking {
+    fun scoreSyncCompletionPlanWrapsRunnerResult() {
         val state = GameState.empty()
             .play(Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)))
         val operation = engineOperationRequest(
@@ -398,24 +392,22 @@ class ScoreDisplayApplicationTest {
             engineMessage = "synced",
         )
 
-        val success = runScoreSyncWorkflowCompletionPlan(
+        val success = buildScoreSyncCompletionPlan(
             operation = operation,
             currentState = state,
             currentSessionGeneration = 4L,
-            followUpAnalysisState = state,
+            display = Result.success(display),
             fallbackMessage = "fallback",
-        ) {
-            display
-        }
-        val failure = runScoreSyncWorkflowCompletionPlan(
+            followUpAnalysisState = state,
+        )
+        val failure = buildScoreSyncCompletionPlan(
             operation = operation,
             currentState = state,
             currentSessionGeneration = 4L,
-            followUpAnalysisState = state,
+            display = Result.failure(IllegalStateException("sync failed")),
             fallbackMessage = "fallback",
-        ) {
-            throw IllegalStateException("sync failed")
-        }
+            followUpAnalysisState = state,
+        )
 
         assertTrue(success is ScoreSyncCompletionPlan.ApplySuccess)
         assertEquals(display, (success as ScoreSyncCompletionPlan.ApplySuccess).display)
@@ -553,7 +545,6 @@ class ScoreDisplayApplicationTest {
         val request = ScoreEstimateRequestPlan.RequestEngineEstimate(
             state = state,
             profile = profile,
-            syncFirst = true,
         )
 
         val plan = client.runScoreEstimateDisplayPlan(
@@ -563,7 +554,6 @@ class ScoreDisplayApplicationTest {
 
         assertEquals(state, client.estimatedState)
         assertEquals(profile, client.estimatedProfile)
-        assertEquals(true, client.estimatedSyncFirst)
         assertEquals("estimated", plan.engineMessage)
         assertEquals(ScoreSnapshotSource.EngineEstimate, plan.scoreSnapshots.single().source)
     }
@@ -576,7 +566,6 @@ class ScoreDisplayApplicationTest {
         val request = ScoreEstimateRequestPlan.RequestEngineEstimate(
             state = state,
             profile = profile,
-            syncFirst = true,
         )
 
         val plan = client.runScoreEstimateEffect(
@@ -586,7 +575,6 @@ class ScoreDisplayApplicationTest {
 
         assertEquals(state, client.estimatedState)
         assertEquals(profile, client.estimatedProfile)
-        assertEquals(true, client.estimatedSyncFirst)
         assertEquals("estimated", plan.engineMessage)
         assertEquals(ScoreSnapshotSource.EngineEstimate, plan.scoreSnapshots.single().source)
     }
@@ -597,7 +585,6 @@ class ScoreDisplayApplicationTest {
         val request = ScoreEstimateRequestPlan.RequestEngineEstimate(
             state = state,
             profile = EngineProfile(),
-            syncFirst = true,
         )
 
         val success = FakeScoreEngineSessionClient()
@@ -618,75 +605,36 @@ class ScoreDisplayApplicationTest {
         assertEquals("estimate failed", (failure as ScoreEstimateWorkflowResult.Failure).error.message)
     }
 
+    /** 형세를 재는 **동안** 수가 놓였다 — 시작할 때 읽어 둔 국면과 견주면 옛 국면의 집 차이가 새 판에 뜬다. */
     @Test
-    fun scoreEstimateEffectCompletionRunnerBuildsCompletionPlan() = runBlocking {
+    fun scoreEstimateIsDiscardedWhenThePositionChangesWhileTheEngineRuns() {
         val state = GameState.empty()
-        val changedState = state
+        val movedState = state
             .play(Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)))
-        val request = ScoreEstimateRequestPlan.RequestEngineEstimate(
-            state = state,
-            profile = EngineProfile(),
-            syncFirst = true,
-        )
-        val token = scoreEstimateOperationToken(
-            request = request,
-            sessionGeneration = 3L,
-        )
-        val launchRequest = ScoreEstimateEffectLaunchRequest(
-            effect = GameSessionEffect.RunScoreEstimate(request),
-            previousSnapshots = emptyList(),
-            token = token,
-            currentState = state,
-            currentSessionGeneration = 3L,
-        )
+        val client = FakeScoreEngineSessionClient()
+        var completion: ScoreEstimateCompletionApplyPlan? = null
 
-        val success = FakeScoreEngineSessionClient()
-            .runScoreEstimateEffectCompletionPlan(launchRequest)
-        val failure = FakeScoreEngineSessionClient(
-            estimateError = IllegalStateException("estimate failed"),
-        ).runScoreEstimateEffectCompletionPlan(launchRequest)
-        val discard = FakeScoreEngineSessionClient()
-            .runScoreEstimateEffectCompletionPlan(
-                launchRequest.copy(currentState = changedState),
-            )
-
-        assertTrue(success is ScoreEstimateCompletionPlan.ApplySuccess)
-        assertTrue(failure is ScoreEstimateCompletionPlan.ApplyFailure)
-        assertEquals("estimate failed", (failure as ScoreEstimateCompletionPlan.ApplyFailure).failure.engineMessage)
-        assertTrue(discard is ScoreEstimateCompletionPlan.Discard)
-    }
-
-    @Test
-    fun scoreEstimateEffectApplyRunnerBuildsApplyPlan() = runBlocking {
-        val state = GameState.empty()
-        val request = ScoreEstimateRequestPlan.RequestEngineEstimate(
-            state = state,
-            profile = EngineProfile(),
-            syncFirst = true,
-        )
-        val launchRequest = ScoreEstimateEffectLaunchRequest(
-            effect = GameSessionEffect.RunScoreEstimate(request),
-            previousSnapshots = emptyList(),
-            token = scoreEstimateOperationToken(
-                request = request,
-                sessionGeneration = 3L,
+        runScoreEstimateApplication(
+            ScoreEstimateRunRequest(
+                engineClient = client,
+                state = state,
+                previousSnapshots = emptyList(),
+                isEngineReady = true,
+                isEngineBusy = false,
+                matchMode = MatchMode.HumanVsAi,
+                engineProfile = EngineProfile(),
+                sessionGeneration = 9L,
+                diagnosticEventLog = NoopDiagnosticEventLog,
+                currentState = { if (client.estimatedState == null) state else movedState },
+                currentSessionGeneration = { 9L },
+                launchEngineOperation = { _, block -> runBlocking { block() } },
+                runEngineWork = { block -> block() },
+                applyLaunchUpdate = {},
+                applyCompletion = { applyPlan -> completion = applyPlan },
             ),
-            currentState = state,
-            currentSessionGeneration = 3L,
         )
 
-        val success = FakeScoreEngineSessionClient()
-            .runScoreEstimateEffectApplyPlan(launchRequest)
-        val failure = FakeScoreEngineSessionClient(
-            estimateError = IllegalStateException("estimate failed"),
-        ).runScoreEstimateEffectApplyPlan(launchRequest)
-
-        assertTrue(success is ScoreEstimateCompletionApplyPlan.ApplySuccess)
-        assertTrue(failure is ScoreEstimateCompletionApplyPlan.ApplyFailure)
-        assertEquals(
-            "estimate failed",
-            (failure as ScoreEstimateCompletionApplyPlan.ApplyFailure).failure.engineMessage,
-        )
+        assertTrue(completion is ScoreEstimateCompletionApplyPlan.Discard, "stale estimate was applied: $completion")
     }
 
     @Test
@@ -732,7 +680,6 @@ class ScoreDisplayApplicationTest {
         assertEquals(state.moves.size, launchedMoveCount)
         assertEquals(state, client.estimatedState)
         assertEquals(profile, client.estimatedProfile)
-        assertEquals(false, client.estimatedSyncFirst)
         assertTrue(completion is ScoreEstimateCompletionApplyPlan.ApplySuccess)
     }
 
@@ -759,72 +706,6 @@ class ScoreDisplayApplicationTest {
         assertEquals(state, client.syncedState)
         assertEquals("rules synced", plan.engineMessage)
         assertEquals(0, plan.scoreSnapshots.single().moveNumber)
-    }
-
-    @Test
-    fun scoringRuleSyncCompletionRunnerBuildsCompletionPlan() = runBlocking {
-        val state = GameState.empty()
-            .play(Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)))
-        val operation = engineOperationRequest(
-            kind = EngineOperationKind.ScoringRuleSync,
-            state = state,
-            sessionGeneration = 4L,
-            fallbackPolicy = EngineFallbackPolicy.LocalRules,
-        )
-        val request = ScoringRuleSyncEffectLaunchRequest(
-            state = state,
-            profile = EngineProfile(),
-            previousSnapshots = emptyList(),
-            engineMessage = "rules synced",
-            operation = operation,
-            currentState = state,
-            currentSessionGeneration = 4L,
-            followUpAnalysisState = state,
-            fallbackMessage = "rules failed",
-        )
-
-        val success = FakeScoreEngineSessionClient()
-            .runScoringRuleSyncCompletionPlan(request)
-        val failure = FakeScoreEngineSessionClient(
-            syncError = IllegalStateException("sync failed"),
-        ).runScoringRuleSyncCompletionPlan(request)
-
-        assertTrue(success is ScoreSyncCompletionPlan.ApplySuccess)
-        assertEquals("rules synced", (success as ScoreSyncCompletionPlan.ApplySuccess).display.engineMessage)
-        assertTrue(failure is ScoreSyncCompletionPlan.ApplyFailure)
-        assertEquals("sync failed", (failure as ScoreSyncCompletionPlan.ApplyFailure).engineMessage)
-    }
-
-    @Test
-    fun scoringRuleSyncApplyRunnerBuildsApplyPlan() = runBlocking {
-        val state = GameState.empty()
-            .play(Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)))
-        val operation = engineOperationRequest(
-            kind = EngineOperationKind.ScoringRuleSync,
-            state = state,
-            sessionGeneration = 4L,
-            fallbackPolicy = EngineFallbackPolicy.LocalRules,
-        )
-        val request = ScoringRuleSyncEffectLaunchRequest(
-            state = state,
-            profile = EngineProfile(),
-            previousSnapshots = emptyList(),
-            engineMessage = "rules synced",
-            operation = operation,
-            currentState = state,
-            currentSessionGeneration = 4L,
-            followUpAnalysisState = state,
-            fallbackMessage = "rules failed",
-        )
-
-        val success = FakeScoreEngineSessionClient()
-            .runScoringRuleSyncApplyPlan(request)
-
-        assertTrue(success is ScoreSyncCompletionApplyPlan.ApplySuccess)
-        assertEquals(
-            "rules synced",
-            (success as ScoreSyncCompletionApplyPlan.ApplySuccess).display.engineMessage,
-        )
     }
 
     @Test
@@ -868,40 +749,6 @@ class ScoreDisplayApplicationTest {
         assertEquals(state, client.syncedState)
         assertTrue(applied is ScoreSyncCompletionApplyPlan.ApplySuccess)
         assertEquals(state, followUpState)
-    }
-
-    @Test
-    fun postUndoScoreSyncCompletionRunnerBuildsCompletionPlan() = runBlocking {
-        val state = GameState.empty()
-            .play(Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)))
-        val operation = engineOperationRequest(
-            kind = EngineOperationKind.PostUndoSync,
-            state = state,
-            sessionGeneration = 4L,
-            fallbackPolicy = EngineFallbackPolicy.LocalRules,
-        )
-        val request = PostUndoScoreSyncEffectLaunchRequest(
-            state = state,
-            profile = EngineProfile(),
-            previousSnapshots = emptyList(),
-            engineMessage = "undo synced",
-            operation = operation,
-            currentState = state,
-            currentSessionGeneration = 4L,
-            followUpAnalysisState = state,
-            fallbackMessage = "undo sync failed",
-        )
-
-        val success = FakeScoreEngineSessionClient()
-            .runPostUndoScoreSyncCompletionPlan(request)
-        val failure = FakeScoreEngineSessionClient(
-            syncError = IllegalStateException("post undo failed"),
-        ).runPostUndoScoreSyncCompletionPlan(request)
-
-        assertTrue(success is ScoreSyncCompletionPlan.ApplySuccess)
-        assertEquals("undo synced", (success as ScoreSyncCompletionPlan.ApplySuccess).display.engineMessage)
-        assertTrue(failure is ScoreSyncCompletionPlan.ApplyFailure)
-        assertEquals("post undo failed", (failure as ScoreSyncCompletionPlan.ApplyFailure).engineMessage)
     }
 
     @Test
@@ -964,43 +811,6 @@ class ScoreDisplayApplicationTest {
         assertEquals(state, client.configuredSyncState)
         assertEquals("Previous game restored and engine state synchronized.", plan.engineMessage)
         assertEquals(1, plan.scoreSnapshots.size)
-    }
-
-    @Test
-    fun restoredGameSyncCompletionRunnerBuildsCompletionPlan() = runBlocking {
-        val state = GameState.empty()
-            .play(Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)))
-        val profile = EngineProfile(name = "restored")
-        val operation = engineOperationRequest(
-            kind = EngineOperationKind.RestoredGameSync,
-            state = state,
-            sessionGeneration = 5L,
-            fallbackPolicy = EngineFallbackPolicy.LocalRules,
-        )
-        val request = RestoredGameSyncEffectLaunchRequest(
-            effect = GameSessionEffect.SyncRestoredGame(state),
-            context = RestoredGameSyncExecutionContext(profile = profile),
-            operation = operation,
-            currentState = state,
-            currentSessionGeneration = 5L,
-            followUpAnalysisState = state,
-            scoreSnapshots = emptyList(),
-            fallbackMessage = "restore failed",
-        )
-
-        val success = FakeScoreEngineSessionClient()
-            .runRestoredGameSyncCompletionPlan(request)
-        val failure = FakeScoreEngineSessionClient(
-            configuredSyncError = IllegalStateException("restore sync failed"),
-        ).runRestoredGameSyncCompletionPlan(request)
-
-        assertTrue(success is ScoreSyncCompletionPlan.ApplySuccess)
-        assertEquals(
-            "Previous game restored and engine state synchronized.",
-            (success as ScoreSyncCompletionPlan.ApplySuccess).display.engineMessage,
-        )
-        assertTrue(failure is ScoreSyncCompletionPlan.ApplyFailure)
-        assertEquals("restore sync failed", (failure as ScoreSyncCompletionPlan.ApplyFailure).engineMessage)
     }
 
     @Test
@@ -1140,14 +950,10 @@ class ScoreDisplayApplicationTest {
  */
 private class FakeScoreEngineSessionClient(
     private val estimateError: Throwable? = null,
-    private val syncError: Throwable? = null,
-    private val configuredSyncError: Throwable? = null,
 ) : FakeEngineSessionClient() {
     var estimatedState: GameState? = null
         private set
     var estimatedProfile: EngineProfile? = null
-        private set
-    var estimatedSyncFirst: Boolean? = null
         private set
     var syncedState: GameState? = null
         private set
@@ -1161,7 +967,6 @@ private class FakeScoreEngineSessionClient(
         profile: EngineProfile,
     ): ScoreEstimate {
         syncedState = state
-        syncError?.let { throw it }
         return testEstimate()
     }
 
@@ -1171,18 +976,15 @@ private class FakeScoreEngineSessionClient(
     ): ScoreEstimate {
         configuredSyncState = state
         configuredSyncProfile = profile
-        configuredSyncError?.let { throw it }
         return testEstimate()
     }
 
     override suspend fun estimateScoreForState(
         state: GameState,
         profile: EngineProfile,
-        syncFirst: Boolean,
     ): ScoreEstimate {
         estimatedState = state
         estimatedProfile = profile
-        estimatedSyncFirst = syncFirst
         estimateError?.let { throw it }
         return testEstimate()
     }

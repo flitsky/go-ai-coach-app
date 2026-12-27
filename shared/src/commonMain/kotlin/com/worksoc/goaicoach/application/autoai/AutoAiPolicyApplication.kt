@@ -5,6 +5,7 @@ import com.worksoc.goaicoach.application.contract.AutoAiTurnRunPlan
 import com.worksoc.goaicoach.application.session.AutoAiTurnUiState
 import com.worksoc.goaicoach.application.session.GameSessionControllerState
 import com.worksoc.goaicoach.match.AutoPlayDelaySetting
+import com.worksoc.goaicoach.match.MatchReferee
 import com.worksoc.goaicoach.match.PlayerSetup
 import com.worksoc.goaicoach.shared.domain.GameState
 import com.worksoc.goaicoach.shared.enginecontract.CandidateMove
@@ -26,6 +27,8 @@ fun shouldRequestAiTurn(
         isEngineReady &&
         !isEngineBusy &&
         !shouldShowResumePrompt &&
+        // 두 번 통과한(또는 꽉 찬) 판은 계가할 판이지 둘 판이 아니다 — 계가가 끝나기 전에 여기로 와도 AI는 셋째 통과를 두지 않는다.
+        !MatchReferee.shouldResolveEndgame(gameState) &&
         playerSetup.seatFor(gameState.nextPlayer).isAi
 
 internal fun shouldRequestTopMoveAnalysis(

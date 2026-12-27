@@ -42,28 +42,28 @@ class LocalEngineSessionClientAskedAnalysisTest {
         client.runAutoAiTurn(from, PlayLevelSetting(level = 1), Profile, SearchTimeSettings(), EngineSearchMode.GtpStatefulFast, isolateSearchCache = false)
             .turnOutcome.gameState
 
-    /** 대국 중의 형세 보기는 "판이 이미 이 국면"이라고 믿고 부른다(`syncFirst = false`) — 갈아 올렸으면 그 믿음을 거두고 판부터 맞춘다. */
+    /** 형세 보기는 주 모델을 올리고, 판을 맞추고, 잰다. */
     @Test
     fun aTappedScoreEstimateSwapsToTheMainNetworkAndResyncsTheBoard() = runBlocking {
         val game = kyuCharacterMoves()
         val before = engine.calls.size
 
-        val estimate = client.estimateScoreForState(game, Profile, syncFirst = false)
+        val estimate = client.estimateScoreForState(game, Profile)
 
         assertEquals(listOf("useNetwork Main", "newGame", "play Black E5", "play White C3", "estimate"), engine.calls.drop(before))
         assertEquals(EngineNetwork.Main, estimate.network)
     }
 
-    /** 주 모델이 이미 올라가 있으면 예전 그대로다 — 갈아 올리지도, 판을 다시 맞추지도 않는다. */
+    /** 주 모델이 이미 올라가 있으면 갈아 올리지 않는다 — 판은 그래도 맞춘다. */
     @Test
-    fun aSecondTapOnTheMainNetworkNeitherSwapsNorResyncs() = runBlocking {
+    fun aSecondTapOnTheMainNetworkResyncsWithoutSwapping() = runBlocking {
         val game = kyuCharacterMoves()
-        client.estimateScoreForState(game, Profile, syncFirst = false)
+        client.estimateScoreForState(game, Profile)
         val before = engine.calls.size
 
-        client.estimateScoreForState(game, Profile, syncFirst = false)
+        client.estimateScoreForState(game, Profile)
 
-        assertEquals(listOf("estimate"), engine.calls.drop(before))
+        assertEquals(listOf("newGame", "play Black E5", "play White C3", "estimate"), engine.calls.drop(before))
     }
 
     /** 추천 수도 주 모델이 낸다 — 갈아 올린 뒤에 판을 맞추고 탐색한다. */
@@ -81,7 +81,7 @@ class LocalEngineSessionClientAskedAnalysisTest {
     @Test
     fun theNextKyuTurnBringsTheHumanNetworkBack() = runBlocking {
         val game = kyuCharacterMoves()
-        client.estimateScoreForState(game, Profile, syncFirst = false)
+        client.estimateScoreForState(game, Profile)
         val afterUser = game.play(Move.Play(StoneColor.Black, G7))
         engine.humanPolicies = mapOf("rank_15k" to OnlyG3, "rank_9d" to OnlyG3)
         val before = engine.calls.size
@@ -93,33 +93,33 @@ class LocalEngineSessionClientAskedAnalysisTest {
 
     /**
      * 갈아 올리다 **끊긴** 형세 보기 — 옛 프로세스는 이미 내려갔고 다음 명령이 띄울 새 프로세스의 판은 비어 있다.
-     * 다음 형세 보기는 갈아 올릴 일이 없어도(이미 주 모델) 판부터 맞춘다. 믿고 그냥 물으면 **빈 판의 형세**가 나온다.
+     * 다음 형세 보기는 갈아 올릴 일이 없어도(이미 주 모델) 판부터 맞춘다.
      */
     @Test
     fun aSwapCancelledHalfwayLeavesTheBoardUnknown() = runBlocking {
         val game = kyuCharacterMoves()
         engine.parkAt("useNetwork Main")
-        val interrupted = async { client.estimateScoreForState(game, Profile, syncFirst = false) }
+        val interrupted = async { client.estimateScoreForState(game, Profile) }
         engine.awaitParked()
         interrupted.cancel()
         interrupted.join()
         val before = engine.calls.size
 
-        client.estimateScoreForState(game, Profile, syncFirst = false)
+        client.estimateScoreForState(game, Profile)
 
         assertEquals(listOf("newGame", "play Black E5", "play White C3", "estimate"), engine.calls.drop(before))
     }
 
-    /** 사람 모델이 없는 기기 — 형세 보기·추천 수가 엔진에 보내는 명령은 예전과 한 줄도 다르지 않다. */
+    /** 사람 모델이 없는 기기 — 망을 건드리지 않는다. */
     @Test
-    fun withoutTheHumanModelAskedAnalysesAreExactlyAsBefore() = runBlocking {
+    fun withoutTheHumanModelAskedAnalysesNeverSwap() = runBlocking {
         engine.humanNetworkAvailable = false
         val game = kyuCharacterMoves()
         val before = engine.calls.size
 
-        client.estimateScoreForState(game, Profile, syncFirst = false)
+        client.estimateScoreForState(game, Profile)
 
-        assertEquals(listOf("estimate"), engine.calls.drop(before))
+        assertEquals(listOf("newGame", "play Black E5", "play White pass", "estimate"), engine.calls.drop(before))
         assertFalse(engine.calls.any { it.startsWith("useNetwork") })
     }
 
@@ -138,7 +138,7 @@ class LocalEngineSessionClientAskedAnalysisTest {
         assertEquals(EngineNetwork.Main, estimate.network)
 
         val afterPiece = engine.calls.size
-        client.estimateScoreForState(game, Profile, syncFirst = false)
+        client.estimateScoreForState(game, Profile)
         assertEquals(listOf("newGame", "play Black E5", "play White C3", "estimate"), engine.calls.drop(afterPiece))
     }
 
@@ -147,7 +147,7 @@ class LocalEngineSessionClientAskedAnalysisTest {
     fun aBackgroundPieceGivesUpWhileTheEngineIsInUse() = runBlocking {
         val game = kyuCharacterMoves()
         engine.parkAt("estimate")
-        val tapped = async { client.estimateScoreForState(game, Profile, syncFirst = true) }
+        val tapped = async { client.estimateScoreForState(game, Profile) }
         engine.awaitParked()
 
         assertFailsWith<EngineOperationBusy> { client.remeasureGraphScore(AfterBlackE5, Profile) }
@@ -167,7 +167,7 @@ class LocalEngineSessionClientAskedAnalysisTest {
         val piece = async { client.remeasureGraphScore(AfterBlackE5, Profile) }
         engine.awaitParked()
 
-        val tapped = async { client.estimateScoreForState(game, Profile, syncFirst = false) }
+        val tapped = async { client.estimateScoreForState(game, Profile) }
         engine.release()
 
         piece.await()

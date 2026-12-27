@@ -85,7 +85,7 @@ class LocalEngineSessionClientSerializationTest {
         val callsWhileTheTurnThinks = engine.calls
 
         val analysis = withTimeoutOrNull(RefusalBudgetMillis) { runCatching { client.analyzePosition(BlackAtD4, SmallLimit) } }
-        val estimate = withTimeoutOrNull(RefusalBudgetMillis) { runCatching { client.estimateScoreForState(BlackAtD4, Profile, syncFirst = true) } }
+        val estimate = withTimeoutOrNull(RefusalBudgetMillis) { runCatching { client.estimateScoreForState(BlackAtD4, Profile) } }
         val callsAfterTheRefusals = engine.calls
         engine.release()
         turn.await().getOrThrow()
@@ -316,7 +316,7 @@ class LocalEngineSessionClientSerializationTest {
             OperationCase("syncAfterHumanMove", waits = true) {
                 it.syncAfterHumanMove(BlackAtD4, Profile, BlackAtD4.moves.last(), previousReviewCandidates = emptyList())
             },
-            OperationCase("estimateScoreForState", waits = false) { it.estimateScoreForState(BlackAtD4, Profile, syncFirst = true) },
+            OperationCase("estimateScoreForState", waits = false) { it.estimateScoreForState(BlackAtD4, Profile) },
             OperationCase("resolveEndgameForState", waits = true) { it.resolveEndgameForState(TwoMoves, Profile, prePassCandidates = emptyList()) },
             OperationCase("runStartupBenchmark", waits = true) { it.runStartupBenchmark(restoreState = BlackAtD4, nowMillis = 1L, onProgress = {}) },
         )

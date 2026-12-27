@@ -297,9 +297,7 @@ class LocalEngineSessionClientHumanStyleTest {
         assertEquals(EngineNetwork.Human, result.estimate?.network)
     }
 
-    /**
-     * AI의 통과로 끝난 판의 계가는 "판이 이미 이 국면"이라고 믿고 계가만 한다 — 주 모델로 갈아 올렸으면 그 믿음이 깨지므로 판부터 맞춘다.
-     */
+    /** AI의 통과로 끝난 판의 계가 — 주 모델을 올리고, 판을 맞추고, 묻는다. */
     @Test
     fun aGameEndedByTheAisPassIsResyncedOnTheMainNetworkBeforeScoring() = runBlocking {
         turn(level = 1)
@@ -312,16 +310,17 @@ class LocalEngineSessionClientHumanStyleTest {
         assertTrue(calls.contains("deadStones"))
     }
 
-    /** 주 모델로 두던 판의 계가는 예전 그대로다 — 갈아 올리지도, 판을 다시 맞추지도 않는다. */
+    /** 주 모델로 두던 판의 계가는 갈아 올리지 않는다 — 판은 그래도 맞춘다. */
     @Test
-    fun scoringAGameAlreadyOnTheMainNetworkDoesNotResync() = runBlocking {
+    fun scoringAGameAlreadyOnTheMainNetworkResyncsWithoutSwapping() = runBlocking {
         mainNetworkTurn()
         val before = engine.calls.size
 
         client.resolveEndgameForState(EndedByTwoPasses, Profile, prePassCandidates = emptyList())
 
         val calls = engine.calls.drop(before)
-        assertFalse(calls.any { it.startsWith("useNetwork") || it == "newGame" }, "scoring must not replay the game when nothing was swapped: $calls")
+        assertEquals(listOf("newGame", "play Black E5", "play White pass", "play Black pass"), calls.take(4))
+        assertFalse(calls.any { it.startsWith("useNetwork") }, "$calls")
     }
 
     /**

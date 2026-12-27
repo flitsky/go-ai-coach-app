@@ -111,6 +111,8 @@ internal suspend fun EngineLifecycleClient.runEngineBackedNewGameEffect(
             boardSize = effect.boardSize,
             ruleset = effect.ruleset,
             handicapCount = effect.currentState.handicapCount,
+            // 덤은 접바둑이면 달라진다 — 빠뜨리면 기본 덤(6.5)으로 재, 첫 형세가 6집 어긋난다.
+            komi = effect.currentState.komi,
         )
     }
 

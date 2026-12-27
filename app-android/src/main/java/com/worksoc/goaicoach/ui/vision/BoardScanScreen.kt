@@ -290,7 +290,6 @@ internal fun BoardScanScreen(
                                                     engineClient.estimateScoreForState(
                                                         state = stateToAnalyze,
                                                         profile = EngineProfile(analysisLimit = ScanAnalysisLimit),
-                                                        syncFirst = true,
                                                     )
                                                 },
                                             )
@@ -377,7 +376,7 @@ private fun ScanProgressBackdrop(label: String) {
     }
 }
 
-/** 보정 화면의 AI 분석 깊이 — 「AI 추천 수」·「형세 분석」 둘 다(나누기 전과 같은 값). */
+/** 보정 화면의 「AI 추천 수」 탐색 깊이. 「형세 분석」에도 넘기지만 그쪽은 신경망 평가 한 번이라 이 값과 상관없다. */
 private val ScanAnalysisLimit = AnalysisLimit(visits = 120, timeMillis = 3500)
 
 /**

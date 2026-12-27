@@ -76,6 +76,17 @@ class GameAutomationApplicationTest {
                 gameState = GameState.empty(),
             ),
         )
+        assertFalse(
+            shouldRequestAiTurn(
+                isGameEnded = false,
+                isEngineReady = true,
+                isEngineBusy = false,
+                shouldShowResumePrompt = false,
+                playerSetup = setup,
+                gameState = GameState.empty().play(Move.Pass(StoneColor.Black)).play(Move.Pass(StoneColor.White)),
+            ),
+            "두 번 통과한 판은 계가할 판이다 — AI가 셋째 통과를 두지 않는다",
+        )
     }
 
     @Test

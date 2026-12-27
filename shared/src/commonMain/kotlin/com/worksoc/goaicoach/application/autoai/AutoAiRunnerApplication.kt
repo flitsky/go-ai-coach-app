@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.application.autoai
 
+import com.worksoc.goaicoach.application.concurrency.runCatchingUnlessCancelled
 import com.worksoc.goaicoach.application.contract.AutoAiTurnDisplayPlan
 import com.worksoc.goaicoach.application.contract.AutoAiTurnEndgamePlan
 import com.worksoc.goaicoach.application.contract.GameSessionEffect
@@ -239,7 +240,7 @@ suspend fun EngineGamePlayClient.runAutoAiEndgameDisplayPlan(
     operationRequest: EngineOperationRequest? = null,
     diagnosticEventLog: DiagnosticEventLogPort = NoopDiagnosticEventLog,
 ): AutoAiTurnEndgameDisplayPlan =
-    runCatching {
+    runCatchingUnlessCancelled {
         val resolution = runObservedEngineOperation(
             request = operationRequest ?: autoAiEndgameOperationToken(plan).operation,
             diagnosticEventLog = diagnosticEventLog,

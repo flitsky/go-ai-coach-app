@@ -91,17 +91,12 @@ class LocalEngineSessionClient(
     /** 오퍼레이션 단위 직렬화·재진입 거부·배경 조각 양보([LocalEngineOperationLock], refactor backlog #15). */
     private val operationLock = LocalEngineOperationLock()
 
-    /** 분석 계열 호출이 판을 두고 간 자리([AnalysisBoard], backlog #218) — [operationLock] 안에서만 읽고 쓴다. */
-    private val boardLeftByAnalysis = AnalysisBoardTracker()
-
     override val isEngineOperationInFlight: Boolean
         get() = operationLock.isInFlight
 
     private val coreSession = LocalEngineCoreSessionDelegate(
         coreApi = coreApi,
-        clock = clock,
         random = random,
-        swapBoardTracker = boardLeftByAnalysis,
     )
     private val positionAnalysisCache = LocalPositionAnalysisCacheCoordinator(
         localStore = positionAnalysisCacheStore,
@@ -131,7 +126,7 @@ class LocalEngineSessionClient(
         profile: EngineProfile,
         state: GameState,
     ): EngineStartupResult =
-        serialized("startSession") { coreSession.startSession(profile, state).alsoBoardIsTheGames() }
+        serialized("startSession") { coreSession.startSession(profile, state) }
 
     override suspend fun startNewGame(
         profile: EngineProfile,
@@ -141,7 +136,7 @@ class LocalEngineSessionClient(
         komi: Double,
     ): EngineStartupResult =
         serialized("startNewGame") {
-            coreSession.startNewGame(profile, boardSize, ruleset, handicapCount, komi).alsoBoardIsTheGames()
+            coreSession.startNewGame(profile, boardSize, ruleset, handicapCount, komi)
         }
 
     override suspend fun analyzePosition(
@@ -203,12 +198,10 @@ class LocalEngineSessionClient(
             diagnosticEventLog = diagnosticEventLog,
             currentTimeMillis = clock::currentTimeMillis,
         ) {
-            // 맞추기 **전에** 모른다고 적는다 — 수순을 다시 두다 끊기면(취소·마감) 판은 어느 국면도 아니다([boardLeftByAnalysis]).
-            boardLeftByAnalysis.current = AnalysisBoard.Unknown
             coreSession.syncAndAnalyzePosition(
                 state = state,
                 limit = context.effectiveLimit,
-            ).also { boardLeftByAnalysis.current = AnalysisBoard.At(state) }
+            )
         }
         analysisDiagnostics.recordVisitFill(
             state = state,
@@ -269,14 +262,14 @@ class LocalEngineSessionClient(
         state: GameState,
         profile: EngineProfile,
     ): ScoreEstimate =
-        serialized("syncAndEstimateGraphScore") { coreSession.syncAndEstimateGraphScore(state, profile).alsoBoardIsTheGames() }
+        serialized("syncAndEstimateGraphScore") { coreSession.syncAndEstimateGraphScore(state, profile) }
 
     override suspend fun configureSyncAndEstimateGraphScore(
         state: GameState,
         profile: EngineProfile,
     ): ScoreEstimate =
         serialized("configureSyncAndEstimateGraphScore") {
-            coreSession.configureSyncAndEstimateGraphScore(state, profile).alsoBoardIsTheGames()
+            coreSession.configureSyncAndEstimateGraphScore(state, profile)
         }
 
     override suspend fun runAutoAiTurn(
@@ -303,7 +296,7 @@ class LocalEngineSessionClient(
                         searchMode = searchMode,
                     )
                 },
-            ).alsoBoardIsTheGames()
+            )
         }
 
     override suspend fun syncAfterHumanMove(
@@ -319,36 +312,20 @@ class LocalEngineSessionClient(
                 move = move,
                 previousReviewCandidates = previousReviewCandidates,
                 diagnosticEventLog = diagnosticEventLog,
-            ).alsoBoardIsTheGames()
+            )
         }
 
     override suspend fun estimateScoreForState(
         state: GameState,
         profile: EngineProfile,
-        syncFirst: Boolean,
     ): ScoreEstimate =
-        serializedOrBusy("estimateScoreForState") {
-            // 누른 형세 보기는 주 모델이 답한다(백로그 #215 보강 ②) — 갈아 올렸으면 새 프로세스의 판은 비어 있다.
-            val swapped = coreSession.bringMainNetwork()
-            // `syncFirst = false`는 "판이 이미 이 국면"이라는 가정이다 — 분석 계열이 판을 다른 데 두고 갔으면 거둔다([boardLeftByAnalysis]).
-            val syncNow = syncFirst || swapped || boardLeftByAnalysis.isElsewhereThan(state)
-            if (syncNow) boardLeftByAnalysis.current = AnalysisBoard.Unknown
-            coreSession.estimateScoreForState(
-                state = state,
-                profile = profile,
-                syncFirst = syncNow,
-            ).also { if (syncNow) boardLeftByAnalysis.current = AnalysisBoard.At(state) }
-        }
+        serializedOrBusy("estimateScoreForState") { coreSession.estimateScoreForState(state, profile) }
 
     override suspend fun remeasureGraphScore(
         state: GameState,
         profile: EngineProfile,
     ): ScoreEstimate =
-        backgroundPiece("remeasureGraphScore") {
-            // 지나간 국면으로 판을 옮긴다 — 분석 계열과 같은 표시를 남겨, 돌아온 대국의 형세 보기가 판부터 맞추게 한다.
-            boardLeftByAnalysis.current = AnalysisBoard.Unknown
-            coreSession.remeasureGraphScore(state, profile).also { boardLeftByAnalysis.current = AnalysisBoard.At(state) }
-        }
+        backgroundPiece("remeasureGraphScore") { coreSession.remeasureGraphScore(state, profile) }
 
     override suspend fun resolveEndgameForState(
         state: GameState,
@@ -380,14 +357,8 @@ class LocalEngineSessionClient(
                 restoreState = restoreState,
                 nowMillis = nowMillis,
                 onProgress = onProgress,
-            ).alsoBoardIsTheGames()
+            )
         }
-
-    /**
-     * 대국 계열 오퍼레이션이 판을 맞추고 **끝났다** — 판은 다시 대국의 것이다([boardLeftByAnalysis]).
-     * 실패·취소로 끝난 오퍼레이션은 부르지 않는다: 판을 맞췄다는 보장이 없으므로 앞선 표시를 그대로 둔다.
-     */
-    private fun <T> T.alsoBoardIsTheGames(): T = also { boardLeftByAnalysis.current = AnalysisBoard.None }
 
     private suspend fun <T> serialized(operation: String, block: suspend () -> T): T = operationLock.serialized(operation, block)
 

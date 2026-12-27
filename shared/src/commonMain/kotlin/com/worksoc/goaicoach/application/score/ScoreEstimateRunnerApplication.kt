@@ -15,14 +15,6 @@ import com.worksoc.goaicoach.shared.enginecontract.EngineProfile
 import com.worksoc.goaicoach.shared.policy.EngineOperationRequest
 import com.worksoc.goaicoach.shared.scoring.ScoreSnapshot
 
-internal data class ScoreEstimateEffectLaunchRequest(
-    val effect: GameSessionEffect.RunScoreEstimate,
-    val previousSnapshots: List<ScoreSnapshot>,
-    val token: ScoreEstimateOperationToken,
-    val currentState: GameState,
-    val currentSessionGeneration: Long,
-)
-
 internal data class ScoreEstimateRunRequest(
     val engineClient: EngineScoringClient,
     val state: GameState,
@@ -36,7 +28,7 @@ internal data class ScoreEstimateRunRequest(
     val currentState: () -> GameState,
     val currentSessionGeneration: () -> Long,
     val launchEngineOperation: (EngineOperationRequest, suspend () -> Unit) -> Unit,
-    val runEngineWork: suspend (suspend () -> ScoreEstimateCompletionApplyPlan) -> ScoreEstimateCompletionApplyPlan =
+    val runEngineWork: suspend (suspend () -> ScoreEstimateWorkflowResult) -> ScoreEstimateWorkflowResult =
         { block -> runEngineIo { block() } },
     val applyLaunchUpdate: (ScoreEstimateLaunchStateUpdate) -> Unit,
     val applyCompletion: (ScoreEstimateCompletionApplyPlan) -> Unit,
@@ -55,7 +47,6 @@ suspend fun EngineScoringClient.runScoreEstimateDisplayPlan(
         estimateScoreForState(
             state = request.state,
             profile = request.profile,
-            syncFirst = request.syncFirst,
         )
     }
     return buildEngineEstimateDisplayPlan(
@@ -99,31 +90,6 @@ internal suspend fun EngineScoringClient.runScoreEstimateWorkflowResult(
         },
     )
 
-internal suspend fun EngineScoringClient.runScoreEstimateEffectCompletionPlan(
-    request: ScoreEstimateEffectLaunchRequest,
-    diagnosticEventLog: DiagnosticEventLogPort = NoopDiagnosticEventLog,
-): ScoreEstimateCompletionPlan =
-    buildScoreEstimateCompletionPlan(
-        result = runScoreEstimateWorkflowResult(
-            effect = request.effect,
-            previousSnapshots = request.previousSnapshots,
-            operationRequest = request.token.operation,
-            diagnosticEventLog = diagnosticEventLog,
-        ),
-        token = request.token,
-        currentState = request.currentState,
-        currentSessionGeneration = request.currentSessionGeneration,
-    )
-
-internal suspend fun EngineScoringClient.runScoreEstimateEffectApplyPlan(
-    request: ScoreEstimateEffectLaunchRequest,
-    diagnosticEventLog: DiagnosticEventLogPort = NoopDiagnosticEventLog,
-): ScoreEstimateCompletionApplyPlan =
-    runScoreEstimateEffectCompletionPlan(
-        request = request,
-        diagnosticEventLog = diagnosticEventLog,
-    ).toApplyPlan()
-
 internal fun runScoreEstimateApplication(request: ScoreEstimateRunRequest) {
     val requestPlan = buildScoreEstimateRequestPlan(
         state = request.state,
@@ -141,18 +107,22 @@ internal fun runScoreEstimateApplication(request: ScoreEstimateRunRequest) {
         sessionGeneration = request.sessionGeneration,
     )
     request.launchEngineOperation(token.operation) {
-        val completion = request.runEngineWork {
-            request.engineClient.runScoreEstimateEffectApplyPlan(
-                request = ScoreEstimateEffectLaunchRequest(
-                    effect = effect,
-                    previousSnapshots = request.previousSnapshots,
-                    token = token,
-                    currentState = request.currentState(),
-                    currentSessionGeneration = request.currentSessionGeneration(),
-                ),
+        val result = request.runEngineWork {
+            request.engineClient.runScoreEstimateWorkflowResult(
+                effect = effect,
+                previousSnapshots = request.previousSnapshots,
+                operationRequest = token.operation,
                 diagnosticEventLog = request.diagnosticEventLog,
             )
         }
-        request.applyCompletion(completion)
+        // 엔진이 답한 **뒤에** 읽는다 — 먼저 읽어 두면 그사이 바뀐 국면·세대를 못 보고 낡은 형세를 띄운다.
+        request.applyCompletion(
+            buildScoreEstimateCompletionPlan(
+                result = result,
+                token = token,
+                currentState = request.currentState(),
+                currentSessionGeneration = request.currentSessionGeneration(),
+            ).toApplyPlan(),
+        )
     }
 }

@@ -22,8 +22,8 @@ import com.worksoc.goaicoach.shared.policy.EngineOperationRequest
 import com.worksoc.goaicoach.shared.policy.EngineOperationResultGuard
 import com.worksoc.goaicoach.shared.policy.MoveAnalysisSnapshot
 
-// Top Moves is a lightweight, in-session suggestion feature. It must retain
-// the GTP engine tree and avoid the separate JSON analysis process.
+// Top Moves is a lightweight, in-session suggestion feature. It uses the GTP
+// process so that it does not start the separate JSON analysis process (0.5 GB).
 val TopMovesSearchMode = EngineSearchMode.GtpStatefulFast
 
 /**
@@ -131,17 +131,6 @@ internal data class TopMoveAnalysisExecutionContext(
     val cacheEnabled: Boolean,
 )
 
-internal data class TopMoveAnalysisEffectLaunchRequest(
-    val effect: GameSessionEffect.RunTopMoveAnalysis,
-    val context: TopMoveAnalysisExecutionContext,
-    val token: TopMoveAnalysisOperationToken,
-    val currentState: GameState,
-    val currentAnalysisKey: AnalysisCacheKey?,
-    val currentSessionGeneration: Long,
-    val targetState: GameState,
-    val topMovesEnabled: Boolean,
-)
-
 internal data class TopMoveAnalysisRunRequest(
     val engineClient: EngineAnalysisClient,
     val controllerState: GameSessionControllerState,
@@ -163,7 +152,7 @@ internal data class TopMoveAnalysisRunRequest(
     val currentAnalysisKey: () -> AnalysisCacheKey?,
     val currentSessionGeneration: () -> Long,
     val launchEngineOperation: (EngineOperationRequest, suspend () -> Unit) -> Unit,
-    val runEngineWork: suspend (suspend () -> TopMoveAnalysisCompletionApplyPlan) -> TopMoveAnalysisCompletionApplyPlan =
+    val runEngineWork: suspend (suspend () -> TopMoveAnalysisWorkflowResult) -> TopMoveAnalysisWorkflowResult =
         { block -> runEngineIo { block() } },
     val applyLaunchUpdate: (TopMoveAnalysisLaunchStateUpdate) -> Unit,
     val applyTopMoveAnalysisUpdate: (TopMoveAnalysisUpdate, AnalysisCacheKey) -> Unit,
@@ -173,6 +162,8 @@ internal data class TopMoveAnalysisRunRequest(
     val appendEngineOperationDiscardLog: (EngineOperationResultGuard.Discard) -> Unit,
     /** 엔진이 바빠 분석이 포기했을 때 — 미루고, 걸어 둔 분석 키를 푼다(refactor backlog #15). */
     val deferAfterBusy: (TopMoveAnalysisCompletionApplyPlan.Defer) -> Unit,
+    /** 결과를 버렸을 때 — 이 분석이 걸어 둔 키를 푼다. */
+    val releaseDiscardedAnalysisKey: (AnalysisCacheKey) -> Unit,
 )
 
 internal data class TopMoveAnalysisCompletionApplyRunRequest(
@@ -183,6 +174,7 @@ internal data class TopMoveAnalysisCompletionApplyRunRequest(
     val applyFailureDisplay: (TopMoveAnalysisFailureDisplayPlan) -> Unit,
     val appendEngineOperationDiscardLog: (EngineOperationResultGuard.Discard) -> Unit,
     val deferAfterBusy: (TopMoveAnalysisCompletionApplyPlan.Defer) -> Unit,
+    val releaseDiscardedAnalysisKey: () -> Unit,
 )
 
 internal sealed class ShowTopMovesPlan {
@@ -221,6 +213,7 @@ internal data class ShowTopMovesRunRequest(
     val isEngineBusy: Boolean,
     val shouldShowResumePrompt: Boolean,
     val playerSetup: PlayerSetup,
+    val everyMove: Boolean,
     val applyUpdate: (ShowTopMovesStateUpdate) -> Unit,
     val requestAnalysis: (ShowTopMovesAnalysisRequest) -> Unit,
 )

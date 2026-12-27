@@ -99,6 +99,7 @@ class EndgameRegressionTest {
         )
         val selection = EndgameScoreSelector.selectDisplayScore(
             cleanup = cleanup,
+            isCleanupJudgedByEngine = true,
             localScore = rawLocalScore,
             engineEstimate = ScoreEstimate(
                 status = EngineStatus.ready("Post-pass estimate"),
@@ -160,6 +161,7 @@ class EndgameRegressionTest {
                 state = finalState,
                 removedStones = emptyList(),
             ),
+            isCleanupJudgedByEngine = true,
             localScore = localScore,
             engineEstimate = ScoreEstimate(
                 status = EngineStatus.ready("Post-pass estimate"),

@@ -39,6 +39,7 @@ class EndgameScoreSelectorTest {
 
         val selection = EndgameScoreSelector.selectDisplayScore(
             cleanup = DeadStoneCleanupResult(GameState.empty(), emptyList()),
+            isCleanupJudgedByEngine = true,
             localScore = localScore,
             engineEstimate = engineEstimate,
         )
@@ -72,6 +73,7 @@ class EndgameScoreSelectorTest {
 
         val selection = EndgameScoreSelector.selectDisplayScore(
             cleanup = cleanup,
+            isCleanupJudgedByEngine = true,
             localScore = localScore,
             engineEstimate = ScoreEstimate(
                 status = EngineStatus.ready("Estimate"),
@@ -118,6 +120,7 @@ class EndgameScoreSelectorTest {
 
         val selection = EndgameScoreSelector.selectDisplayScore(
             cleanup = cleanup,
+            isCleanupJudgedByEngine = true,
             localScore = localScore,
             engineEstimate = ScoreEstimate(
                 status = EngineStatus.ready("Estimate"),
@@ -130,6 +133,59 @@ class EndgameScoreSelectorTest {
         assertEquals(EndgameScoreSource.UnsettledPrePassTopMoveEstimate, selection.source)
         assertEquals(StoneColor.Black, selection.displayScore.winner)
         assertEquals("B+6.9?", selection.displayScore.rawScore)
+    }
+
+    /** 사석을 엔진에 못 물어봤으면(시간 초과) 로컬이 한 알을 들어냈어도 엔진 형세와 크게 어긋난 계가를 믿지 않는다. */
+    @Test
+    fun aLocalOnlyCleanupDoesNotSilenceTheEngineEstimate() {
+        val selection = EndgameScoreSelector.selectDisplayScore(
+            cleanup = DeadStoneCleanupResult(
+                state = GameState.empty(),
+                removedStones = listOf(
+                    DeadStoneRemoval(coordinate = BoardCoordinate.fromLabel("E5", BoardSize.Nine), color = StoneColor.White),
+                ),
+            ),
+            isCleanupJudgedByEngine = false,
+            localScore = FinalScoreResult(
+                status = EngineStatus.ready("Local score"),
+                rawScore = "W+3.5",
+                winner = StoneColor.White,
+                margin = 3.5,
+                blackArea = 35.0,
+                whiteAreaWithKomi = 38.5,
+                komi = 6.5,
+                summary = "Local area",
+            ),
+            engineEstimate = ScoreEstimate(status = EngineStatus.ready("Estimate"), whiteScoreLead = -20.0, summary = "Estimate"),
+        )
+
+        assertEquals("B+20.0?", selection.displayScore.rawScore)
+    }
+
+    /** 흑이 지고 있을 때 흑이 통과하기 직전의 추천 수 — 집 차는 백 기준이라 부호를 추측해 뒤집지 않는다. */
+    @Test
+    fun aLosingBlackIsNotTurnedIntoTheWinnerByThePrePassLead() {
+        val selection = EndgameScoreSelector.selectDisplayScore(
+            cleanup = DeadStoneCleanupResult(GameState.empty(), emptyList()),
+            isCleanupJudgedByEngine = true,
+            localScore = FinalScoreResult(
+                status = EngineStatus.ready("Local score"),
+                rawScore = "W+14.5",
+                winner = StoneColor.White,
+                margin = 14.5,
+                blackArea = 30.0,
+                whiteAreaWithKomi = 44.5,
+                komi = 6.5,
+                summary = "Local area",
+            ),
+            engineEstimate = ScoreEstimate(status = EngineStatus.ready("Estimate"), whiteScoreLead = 13.4, summary = "Estimate"),
+            prePassCandidates = listOf(
+                CandidateMove(move = Move.Pass(StoneColor.Black), scoreLead = 13.4),
+                CandidateMove(move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("C5", BoardSize.Nine)), scoreLead = 13.8),
+            ),
+        )
+
+        assertEquals("W+14.5", selection.displayScore.rawScore)
     }
 
     @Test
@@ -166,6 +222,7 @@ class EndgameScoreSelectorTest {
 
         val selection = EndgameScoreSelector.selectDisplayScore(
             cleanup = cleanup,
+            isCleanupJudgedByEngine = true,
             localScore = localScore,
             engineEstimate = ScoreEstimate(
                 status = EngineStatus.ready("Estimate"),
@@ -180,7 +237,7 @@ class EndgameScoreSelectorTest {
     }
 
     @Test
-    fun keepsCleanedLocalAreaWhenBlackGtpPrePassLeadAgreesWithBlackFinal() {
+    fun keepsCleanedLocalAreaWhenBlackPrePassLeadAgreesWithBlackFinal() {
         val localScore = FinalScoreResult(
             status = EngineStatus.ready("Local score"),
             rawScore = "B+39.5",
@@ -203,16 +260,17 @@ class EndgameScoreSelectorTest {
         val prePassCandidates = listOf(
             CandidateMove(
                 move = Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("B9", BoardSize.Nine)),
-                scoreLead = 39.5561,
+                scoreLead = -39.5561,
             ),
             CandidateMove(
                 move = Move.Pass(StoneColor.Black),
-                scoreLead = 39.5,
+                scoreLead = -39.5,
             ),
         )
 
         val selection = EndgameScoreSelector.selectDisplayScore(
             cleanup = cleanup,
+            isCleanupJudgedByEngine = true,
             localScore = localScore,
             engineEstimate = ScoreEstimate(
                 status = EngineStatus.ready("Estimate"),
@@ -254,6 +312,7 @@ class EndgameScoreSelectorTest {
 
         val selection = EndgameScoreSelector.selectDisplayScore(
             cleanup = DeadStoneCleanupResult(state, emptyList()),
+            isCleanupJudgedByEngine = true,
             localScore = localScore,
             engineEstimate = ScoreEstimate(
                 status = EngineStatus.ready("Estimate"),
@@ -277,6 +336,7 @@ class EndgameScoreSelectorTest {
 
         val selection = EndgameScoreSelector.selectDisplayScore(
             cleanup = DeadStoneCleanupResult(state, emptyList()),
+            isCleanupJudgedByEngine = true,
             localScore = localScore,
             engineEstimate = ScoreEstimate(
                 status = EngineStatus.ready("Estimate"),
@@ -299,6 +359,7 @@ class EndgameScoreSelectorTest {
 
         val selection = EndgameScoreSelector.selectDisplayScore(
             cleanup = DeadStoneCleanupResult(state, emptyList()),
+            isCleanupJudgedByEngine = true,
             localScore = localScore,
             engineEstimate = ScoreEstimate(
                 status = EngineStatus.ready("Estimate"),

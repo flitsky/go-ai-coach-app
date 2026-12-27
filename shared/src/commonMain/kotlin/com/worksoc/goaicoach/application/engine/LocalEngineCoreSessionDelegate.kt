@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.application.engine
 
+import com.worksoc.goaicoach.application.concurrency.runCatchingUnlessCancelled
 import com.worksoc.goaicoach.application.diagnostic.DiagnosticEventLogPort
 import com.worksoc.goaicoach.application.diagnostic.NoopDiagnosticEventLog
 import com.worksoc.goaicoach.application.endgame.AiEndgameResolution
@@ -31,19 +32,23 @@ import com.worksoc.goaicoach.shared.playstyle.humanPlayStyle
 import com.worksoc.goaicoach.shared.policy.PlayLevelSetting
 import com.worksoc.goaicoach.shared.policy.SearchTimeSettings
 import com.worksoc.goaicoach.shared.scoring.ScoreTimeline
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.isActive
 
+/**
+ * 3계층 오퍼레이션 하나하나의 명령 묶음 — [LocalEngineSessionClient]가 락을 쥔 채 부른다.
+ *
+ * ## 판을 읽는 오퍼레이션은 언제나 제 판부터 세운다
+ * 엔진은 하나이고 화면은 여럿이라(대국·다시보기·바둑판 사진), 앞 오퍼레이션이 판을 어디에 두고 갔는지는 아무도 믿지 않는다.
+ * 예전에는 「판이 이미 이 국면」이라고 믿고 건너뛰는 길이 둘 있었고(형세 보기·AI가 통과한 판의 계가), 그 믿음이 깨지는 경우를 —
+ * 다시보기가 다른 국면을 분석했다, 신경망을 갈아 올렸다, 수순을 두다 끊겼다 — 하나 찾을 때마다 표시를 하나씩 더 달았다. 그래도
+ * **엔진 다시 시작하기·시간 초과·OS가 엔진을 죽인 뒤**는 표시가 못 잡아, 형세 보기가 빈 판의 형세를 답했다.
+ * 맞추는 값은 40수에 0.05초쯤이다(S23, 실험실 E5) — 신경망 평가 한 번(0.3~0.5초)보다 훨씬 싸다.
+ * 맞춘 뒤 도중에 판을 잃은 것은 2계층이 알아본다(`EngineBoardLostException`).
+ */
 internal class LocalEngineCoreSessionDelegate(
     private val coreApi: EngineCoreApi,
-    private val clock: EngineClock = SystemEngineClock,
     /** 사람 정책에서 수를 뽑는 주사위 — 테스트가 고정한다. */
     private val random: Random = Random.Default,
-    /** 신경망을 갈아 올릴 때 판의 행방을 적는 쪽 — 세션 클라이언트다([NetworkSwapBoardTracker]). */
-    private val swapBoardTracker: NetworkSwapBoardTracker = NetworkSwapBoardTracker.None,
 ) {
     private val benchmarkDelegate = LocalEngineBenchmarkDelegate(coreApi)
 
@@ -72,20 +77,17 @@ internal class LocalEngineCoreSessionDelegate(
         profile: EngineProfile,
         boardSize: BoardSize,
         ruleset: Ruleset,
-        handicapCount: Int = 0,
-        komi: Double = com.worksoc.goaicoach.shared.domain.DefaultKomi,
+        handicapCount: Int,
+        komi: Double,
     ): EngineStartupResult {
-        // A fresh process is intentional here. KataGo's GTP search tree can
-        // survive clear_board across repeated games, causing the next game to
-        // replay nearly instantly from retained search data.
+        // 새 대국은 프로세스를 새로 띄운다. `clear_board`는 탐색 트리만 버리고 신경망 평가 캐시는 남겨, 같은 초반을 되풀이하면
+        // 앞 판의 계산을 물려받아 거의 곧바로 둔다.
         coreApi.stop()
         // 새 대국마다 프로세스를 새로 띄우므로, 이 판의 크기로 띄운다(백로그 #215 — S23에서 13줄 새 대국의 준비가 약 1.2초 준다).
         coreApi.expectBoardSize(boardSize)
         coreApi.initialize(profile)
         val status = coreApi.newGame(boardSize, ruleset, handicapCount, komi)
-        val estimate = runCatching {
-            coreApi.estimateScore(scoreGraphAnalysisLimit(profile))
-        }.getOrNull()
+        val estimate = runCatchingUnlessCancelled { coreApi.estimateScore(scoreGraphAnalysisLimit(profile)) }.getOrNull()
         return EngineStartupResult(
             message = status.message,
             scoreSnapshot = estimate?.let { ScoreTimeline.fromEstimate(0, it) },
@@ -97,31 +99,23 @@ internal class LocalEngineCoreSessionDelegate(
      * 그 급수처럼 두려고 올린 것이지 판을 읽으려고 올린 것이 아니다(형세 오차 0.5 → 2.5집, 실험실 E6).
      * 다음 AI 차례가 제게 필요한 망을 다시 올린다([runAutoAiTurn]).
      *
-     * @return 갈아 올렸는가. 그랬다면 **새 프로세스의 판은 비어 있다** — 부른 쪽이 판부터 맞춘다.
+     * 망을 먼저, 판을 나중에 — 갈아 올린 새 프로세스의 판은 비어 있다. 사람 모델이 없는 기기에서는 망을 건드리지 않는다.
      */
-    suspend fun bringMainNetwork(): Boolean =
-        coreApi.supportsHumanNetwork && swapTo(EngineNetwork.Main)
-
-    /**
-     * [network]를 올린다. 갈아 올렸으면 참 — **새 프로세스의 판은 비어 있다.**
-     *
-     * ⚠️ 갈아 올리기는 이 함수로만 한다. **부르기 전에** 판을 모른다고 알려야 하기 때문이다([NetworkSwapBoardTracker]) —
-     * 갈아 올리다 끊기면(취소·마감) 옛 프로세스는 이미 내려갔고, 판을 다시 맞출 코드는 돌지 않는다.
-     */
-    private suspend fun swapTo(network: EngineNetwork): Boolean {
-        swapBoardTracker.swapStarting()
-        val swapped = coreApi.useNetwork(network)
-        if (!swapped) swapBoardTracker.swapNotNeeded()
-        return swapped
+    private suspend fun placeOnMainNetwork(state: GameState) {
+        bringMainNetwork()
+        coreApi.syncToGameState(state)
     }
 
-    /** 추천 수 분석 — **늘 주 모델로** 한다([bringMainNetwork]). 판은 어차피 여기서 맞추므로 갈아 올린 뒤의 빈 판도 덮인다. */
+    private suspend fun bringMainNetwork() {
+        if (coreApi.supportsHumanNetwork) coreApi.useNetwork(EngineNetwork.Main)
+    }
+
+    /** 추천 수 분석 — **늘 주 모델로** 한다([placeOnMainNetwork]). */
     suspend fun syncAndAnalyzePosition(
         state: GameState,
         limit: AnalysisLimit,
     ): AnalysisResult {
-        bringMainNetwork()
-        coreApi.syncToGameState(state)
+        placeOnMainNetwork(state)
         return coreApi.analyze(limit)
     }
 
@@ -185,17 +179,8 @@ internal class LocalEngineCoreSessionDelegate(
                 coreApi.syncToGameState(currentState)
             },
         )
-        // 형세 추정이 실패·시간 초과해도 AI의 수는 막지 않는다(삼킨다). 단 **차례 자체가 취소됐으면** 올린다
-        // — 무르기·나가기로 취소된 차례를 여기서 삼키면 끝난 결과처럼 위로 올라간다(refactor backlog #74).
-        val estimate = try {
-            coreApi.estimateScore(scoreGraphAnalysisLimit(turnProfile))
-        } catch (cancellation: CancellationException) {
-            if (!currentCoroutineContext().isActive) throw cancellation
-            null
-        } catch (failure: Throwable) {
-            currentCoroutineContext().ensureActive()
-            null
-        }
+        // 형세 추정이 실패·시간 초과해도 AI의 수는 막지 않는다.
+        val estimate = runCatchingUnlessCancelled { coreApi.estimateScore(scoreGraphAnalysisLimit(turnProfile)) }.getOrNull()
         return AutoAiTurnResult(
             turnOutcome = outcome,
             scoreEstimate = estimate,
@@ -220,7 +205,7 @@ internal class LocalEngineCoreSessionDelegate(
         turnProfile: EngineProfile,
         style: HumanPlayStyle,
     ): AutoAiTurnResult {
-        swapTo(EngineNetwork.Human)
+        coreApi.useNetwork(EngineNetwork.Human)
         coreApi.configure(turnProfile)
         coreApi.syncToGameState(currentState)
         // **통과는 종국에서만** 한다(사용자 2026-10-07) — 진 판이 이어졌고 판의 80%를 뒀으면 상대 집 안에 뜻 없는 수를 잇지 않고 통과한다.
@@ -230,16 +215,8 @@ internal class LocalEngineCoreSessionDelegate(
         val afterAi = MatchReferee.playOrThrow(currentState, move)
         val status = coreApi.playMove(move)
         val moveText = move.describe(currentState.boardSize)
-        // 형세 추정이 실패해도 수는 막지 않는다 — 주 모델 쪽 AI 차례와 같은 규칙(취소만 올린다).
-        val estimate = try {
-            coreApi.estimateScore(scoreGraphAnalysisLimit(turnProfile))
-        } catch (cancellation: CancellationException) {
-            if (!currentCoroutineContext().isActive) throw cancellation
-            null
-        } catch (failure: Throwable) {
-            currentCoroutineContext().ensureActive()
-            null
-        }
+        // 형세 추정이 실패해도 수는 막지 않는다 — 주 모델 쪽 AI 차례와 같다.
+        val estimate = runCatchingUnlessCancelled { coreApi.estimateScore(scoreGraphAnalysisLimit(turnProfile)) }.getOrNull()
         losingStreaks[aiPlayer] = streak.after(aiPlayer, estimate, afterAi)
         return AutoAiTurnResult(
             turnOutcome = TurnOutcome(
@@ -291,47 +268,29 @@ internal class LocalEngineCoreSessionDelegate(
         previousReviewCandidates: List<CandidateMove>,
         diagnosticEventLog: DiagnosticEventLogPort = NoopDiagnosticEventLog,
     ): LocalEngineMoveResult {
-        val endsTheGame = MatchReferee.shouldResolveEndgame(afterMove)
-        // **계가는 주 모델이 한다**(백로그 #215 보강 ①) — 급수 캐릭터와 두던 판은 사람 모델이 올라간 채로 끝난다.
-        // 판을 맞추기 **전에** 올린다: 갈아 올린 프로세스의 판은 비어 있다.
-        if (endsTheGame) bringMainNetwork()
-        val syncReplayStartMillis = clock.currentTimeMillis()
-        coreApi.syncToGameState(afterMove)
-        val syncReplayMs = clock.currentTimeMillis() - syncReplayStartMillis
-        return if (endsTheGame) {
-            val deadStonesProfile = profile.withAssistantJudgeDeadStonesTimeCap()
-            val finalScoreProfile = profile.withAssistantJudgeFinalScoreTimeCap()
-            LocalEngineMoveResult(
-                endgame = resolveAiEndgame(
-                    judgeGateway = LocalEndgameJudgeGateway(coreApi),
-                    originalState = afterMove,
-                    estimateLimit = scoreGraphAnalysisLimit(deadStonesProfile),
-                    prePassCandidates = if (move is Move.Pass) {
-                        previousReviewCandidates
-                    } else {
-                        emptyList()
-                    },
-                    syncReplayMs = syncReplayMs,
-                    assistantJudgeDeadStonesProfile = deadStonesProfile,
-                    assistantJudgeFinalScoreProfile = finalScoreProfile,
+        if (MatchReferee.shouldResolveEndgame(afterMove)) {
+            return LocalEngineMoveResult(
+                endgame = resolveEndgameForState(
+                    state = afterMove,
+                    profile = profile,
+                    prePassCandidates = if (move is Move.Pass) previousReviewCandidates else emptyList(),
                     diagnosticEventLog = diagnosticEventLog,
                 ),
             )
-        } else {
-            LocalEngineMoveResult(
-                estimate = coreApi.estimateScore(scoreGraphAnalysisLimit(profile)),
-            )
         }
+        // 대국 중의 형세 기록은 지금 올라가 있는 망으로 잰다 — 급수 캐릭터와 두는 동안은 사람 모델의 임시 값이고, 대국 뒤에 다시 잰다.
+        coreApi.syncToGameState(afterMove)
+        return LocalEngineMoveResult(
+            estimate = coreApi.estimateScore(scoreGraphAnalysisLimit(profile)),
+        )
     }
 
+    /** 누른 형세 보기 — 주 모델이 답한다(백로그 #215 보강 ②). */
     suspend fun estimateScoreForState(
         state: GameState,
         profile: EngineProfile,
-        syncFirst: Boolean,
     ): ScoreEstimate {
-        if (syncFirst) {
-            coreApi.syncToGameState(state)
-        }
+        placeOnMainNetwork(state)
         return coreApi.estimateScore(profile.analysisLimit)
     }
 
@@ -340,29 +299,30 @@ internal class LocalEngineCoreSessionDelegate(
         state: GameState,
         profile: EngineProfile,
     ): ScoreEstimate {
-        bringMainNetwork()
-        coreApi.syncToGameState(state)
+        placeOnMainNetwork(state)
         return coreApi.estimateScore(scoreGraphAnalysisLimit(profile))
     }
 
+    /**
+     * 계가 — 사람의 통과로 끝났든 AI의 통과로 끝났든 **이 하나**다. 주 모델이 한다(백로그 #215 보강 ①).
+     *
+     * 엔진이 도와주지 못해도 결과는 나온다: 망을 올리다·판을 맞추다·사석을 묻다 실패해도 로컬 계가가 남는다([resolveAiEndgame]).
+     * 예전에는 그중 앞의 둘이 실패하면 결과 없이 끝나, AI가 통과한 판은 기록도 이어하기도 없이 사라졌다.
+     */
     suspend fun resolveEndgameForState(
         state: GameState,
         profile: EngineProfile,
         prePassCandidates: List<CandidateMove>,
         diagnosticEventLog: DiagnosticEventLogPort = NoopDiagnosticEventLog,
     ): AiEndgameResolution {
-        // **계가는 주 모델이 한다**(백로그 #215 보강 ①) — AI가 통과해 끝난 판은 사람 모델이 올라간 채로 온다.
-        // 이 함수는 "판이 이미 이 국면"이라고 믿고 계가만 하므로, 갈아 올렸으면(새 프로세스의 판은 비어 있다) 판부터 맞춘다.
-        if (bringMainNetwork()) coreApi.syncToGameState(state)
         val deadStonesProfile = profile.withAssistantJudgeDeadStonesTimeCap()
-        val finalScoreProfile = profile.withAssistantJudgeFinalScoreTimeCap()
         return resolveAiEndgame(
-            judgeGateway = LocalEndgameJudgeGateway(coreApi),
+            judgeGateway = LocalEndgameJudgeGateway(coreApi, placeBoardOnJudge = ::placeOnMainNetwork),
             originalState = state,
             estimateLimit = scoreGraphAnalysisLimit(deadStonesProfile),
             prePassCandidates = prePassCandidates,
             assistantJudgeDeadStonesProfile = deadStonesProfile,
-            assistantJudgeFinalScoreProfile = finalScoreProfile,
+            assistantJudgeFinalScoreProfile = profile.withAssistantJudgeFinalScoreTimeCap(),
             diagnosticEventLog = diagnosticEventLog,
         )
     }
@@ -371,33 +331,16 @@ internal class LocalEngineCoreSessionDelegate(
         restoreState: GameState,
         nowMillis: Long,
         onProgress: suspend (EngineBenchmarkProgress) -> Unit,
-    ): EngineBenchmarkProfile =
-        benchmarkDelegate.runStartupBenchmark(
+    ): EngineBenchmarkProfile {
+        // 기기 측정은 주 모델의 속도다 — 급수 캐릭터와 둔 뒤에는 사람 모델이 올라가 있다.
+        bringMainNetwork()
+        return benchmarkDelegate.runStartupBenchmark(
             restoreState = restoreState,
             nowMillis = nowMillis,
             onProgress = onProgress,
         )
+    }
 }
 
 /** 사람 정책에서 뽑은 자리가 둘 수 없는 자리일 때 다시 뽑는 횟수 — 넘으면 통과한다. */
 private const val MaxHumanStyleDraws = 8
-
-/**
- * 신경망을 갈아 올릴 때 **엔진 판의 행방**을 적는 쪽(백로그 #215) — `LocalEngineSessionClient`의 `boardLeftByAnalysis`다.
- *
- * 갈아 올리면 옛 프로세스가 내려가고 새 프로세스의 판은 비어 있다. 그 뒤에 판을 맞추는 코드가 끝까지 돌면 괜찮지만,
- * 그 사이에 끊기면 판은 어느 국면도 아니다 — 형세 추정의 "판이 이미 이 국면"이라는 믿음(`syncFirst = false`)이 빈 판을 읽는다.
- */
-interface NetworkSwapBoardTracker {
-    /** 갈아 올릴지도 모르는 호출 **직전**. 이 뒤로는 판을 모른다. */
-    fun swapStarting()
-
-    /** 갈아 올릴 일이 없었다(이미 그 망이다) — 판은 [swapStarting] 전 그대로다. */
-    fun swapNotNeeded()
-
-    data object None : NetworkSwapBoardTracker {
-        override fun swapStarting() = Unit
-
-        override fun swapNotNeeded() = Unit
-    }
-}

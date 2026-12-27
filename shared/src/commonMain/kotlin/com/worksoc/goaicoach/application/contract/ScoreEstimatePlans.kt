@@ -18,6 +18,5 @@ sealed class ScoreEstimateRequestPlan {
     data class RequestEngineEstimate(
         val state: GameState,
         val profile: EngineProfile,
-        val syncFirst: Boolean,
     ) : ScoreEstimateRequestPlan()
 }

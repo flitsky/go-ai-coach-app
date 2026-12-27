@@ -3,6 +3,7 @@ package com.worksoc.goaicoach.application.engine
 import com.worksoc.goaicoach.application.endgame.AiEndgameResolution
 import com.worksoc.goaicoach.match.TurnOutcome
 import com.worksoc.goaicoach.shared.domain.GameState
+import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.enginecontract.AnalysisLimit
 import com.worksoc.goaicoach.shared.enginecontract.EngineCoreApi
 import com.worksoc.goaicoach.shared.enginecontract.EngineProfile
@@ -40,6 +41,9 @@ data class LocalEngineMoveResult(
  * (`syncStaticPosition` — GTP는 `loadsgf`, JSON 분석은 `initialStones`). 예전에는 시작 배치를 몰라 둔 수가 하나라도 있으면
  * 「새 판 + 수순」으로 맞췄고, AI가 둘째 수부터 사진의 돌이 없는 판을 봤다. 시작 배치 없이 수순도 없이 돌만 있는 국면
  * (보정 화면의 분석)은 그 돌을 시작 배치로 본다.
+ *
+ * **기권은 보내지 않는다** — 판을 바꾸지 않는 수이고, KataGo의 `play`는 `resign`을 모른다(거절한다). 보내던 때에는 기권할 때마다
+ * 동기화가 끝에서 실패했다.
  */
 suspend fun EngineCoreApi.syncToGameState(state: GameState): EngineStatus {
     val setupStones = state.setupStones.ifEmpty {
@@ -48,15 +52,16 @@ suspend fun EngineCoreApi.syncToGameState(state: GameState): EngineStatus {
     if (setupStones.isNotEmpty()) {
         val start = GameState.withHandicap(state.setup.copy(setupStones = setupStones))
         val status = syncStaticPosition(start)
-        state.moves.forEach { move -> playMove(move) }
+        replay(state.moves)
         return status
     }
     val status = newGame(state.boardSize, state.ruleset, state.handicapCount, state.komi)
-    state.moves.forEach { move ->
-        playMove(move)
-    }
+    replay(state.moves)
     return status
 }
+
+private suspend fun EngineCoreApi.replay(moves: List<Move>) =
+    moves.filterNot { move -> move is Move.Resign }.forEach { move -> playMove(move) }
 
 fun scoreGraphAnalysisLimit(profile: EngineProfile): AnalysisLimit =
     profile.turnAnalysisLimitFor(TurnAnalysisPurpose.ScoreGraph)

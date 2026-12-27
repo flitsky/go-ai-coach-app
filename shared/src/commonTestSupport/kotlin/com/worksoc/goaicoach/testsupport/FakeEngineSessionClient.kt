@@ -128,7 +128,6 @@ open class FakeEngineSessionClient : EngineSessionClient {
     override suspend fun estimateScoreForState(
         state: GameState,
         profile: EngineProfile,
-        syncFirst: Boolean,
     ): ScoreEstimate = notStubbed("estimateScoreForState")
 
     override suspend fun resolveEndgameForState(

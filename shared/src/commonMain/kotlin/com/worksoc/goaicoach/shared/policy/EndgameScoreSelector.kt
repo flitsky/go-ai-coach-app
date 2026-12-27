@@ -24,6 +24,8 @@ data class EndgameScoreSelection(
 object EndgameScoreSelector {
     fun selectDisplayScore(
         cleanup: DeadStoneCleanupResult,
+        /** 사석을 엔진이 골랐나 — 못 물어봤으면(시간 초과) 로컬이 한 알을 들어냈다고 해서 사석 정리가 됐다고 보지 않는다. */
+        isCleanupJudgedByEngine: Boolean,
         localScore: FinalScoreResult,
         engineEstimate: ScoreEstimate?,
         prePassCandidates: List<CandidateMove> = emptyList(),
@@ -31,10 +33,7 @@ object EndgameScoreSelector {
     ): EndgameScoreSelection {
         val localLead = localScore.whiteScoreLead()
         val engineLead = engineEstimate?.whiteScoreLead
-        val prePassLead = prePassCandidates.bestScoredPlayableLead(
-            localWhiteLead = localLead,
-            engineWhiteLead = engineLead,
-        )
+        val prePassLead = prePassCandidates.bestScoredPlayableLead()
         val prePassScore = prePassLead?.toUnsettledFinalScore(
             localScore = localScore,
             statusMessage = "Pre-pass Top Moves estimate complete.",
@@ -58,7 +57,7 @@ object EndgameScoreSelector {
                 source = EndgameScoreSource.UnsettledPrePassTopMoveEstimate,
             )
         } else if (
-            cleanup.removedCount == 0 &&
+            (cleanup.removedCount == 0 || !isCleanupJudgedByEngine) &&
             localLead != null &&
             engineLead != null &&
             engineScore != null &&
@@ -76,35 +75,11 @@ object EndgameScoreSelector {
         }
     }
 
-    private fun List<CandidateMove>.bestScoredPlayableLead(
-        localWhiteLead: Double?,
-        engineWhiteLead: Double?,
-    ): Double? =
+    /** 통과 직전의 최선 수로 이어 뒀을 때의 집 차 — `CandidateMove.scoreLead`가 백 기준이라 그대로 견준다. */
+    private fun List<CandidateMove>.bestScoredPlayableLead(): Double? =
         firstOrNull { candidate ->
             candidate.scoreLead != null && candidate.move is Move.Play
-        }?.normalizedPrePassWhiteLead(
-            localWhiteLead = localWhiteLead,
-            engineWhiteLead = engineWhiteLead,
-        )
-
-    private fun CandidateMove.normalizedPrePassWhiteLead(
-        localWhiteLead: Double?,
-        engineWhiteLead: Double?,
-    ): Double? {
-        val lead = scoreLead ?: return null
-        val movePlayer = move.player
-        val referenceLead = engineWhiteLead ?: localWhiteLead
-        return if (
-            movePlayer == StoneColor.Black &&
-            lead > 0.0 &&
-            referenceLead != null &&
-            referenceLead < 0.0
-        ) {
-            -lead
-        } else {
-            lead
-        }
-    }
+        }?.scoreLead
 
     private fun List<CandidateMove>.hasScoredPassCandidate(): Boolean =
         any { candidate ->

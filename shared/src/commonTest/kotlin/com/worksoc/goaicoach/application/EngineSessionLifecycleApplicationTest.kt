@@ -58,7 +58,7 @@ class EngineSessionLifecycleApplicationTest {
     @Test
     fun newGameRunnerDelegatesToEngineSessionClient() = runBlocking {
         val client = RecordingLifecycleEngineSessionClient()
-        val currentState = GameState.empty()
+        val currentState = GameState.withHandicap(BoardSize.Nine, Ruleset.Chinese, handicapCount = 2, komi = 0.5)
         val profile = EngineProfile(name = "NewGame")
 
         val result = client.runEngineBackedNewGameEffect(
@@ -79,6 +79,7 @@ class EngineSessionLifecycleApplicationTest {
         assertSame(profile, client.newGameProfile)
         assertEquals(BoardSize.Nine, client.newGameBoardSize)
         assertEquals(Ruleset.Chinese, client.newGameRuleset)
+        assertEquals(2 to 0.5, client.newGameHandicapAndKomi)
     }
 
     @Test
@@ -193,6 +194,8 @@ private class RecordingLifecycleEngineSessionClient(
     var newGameProfile: EngineProfile? = null
     var newGameBoardSize: BoardSize? = null
     var newGameRuleset: Ruleset? = null
+    var newGameHandicapAndKomi: Pair<Int, Double>? = null
+        private set
 
     override fun positionAnalysisCacheStatsText(nowMillis: Long): String =
         "entries=0"
@@ -220,6 +223,7 @@ private class RecordingLifecycleEngineSessionClient(
         newGameProfile = profile
         newGameBoardSize = boardSize
         newGameRuleset = ruleset
+        newGameHandicapAndKomi = handicapCount to komi
         newGameError?.let { throw it }
         return EngineStartupResult(
             message = "new-game",

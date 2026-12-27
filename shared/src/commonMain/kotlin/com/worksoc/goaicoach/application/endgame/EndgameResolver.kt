@@ -1,5 +1,6 @@
 package com.worksoc.goaicoach.application.endgame
 
+import com.worksoc.goaicoach.application.concurrency.runCatchingUnlessCancelled
 import com.worksoc.goaicoach.application.diagnostic.DiagnosticEventLogPort
 import com.worksoc.goaicoach.application.diagnostic.NoopDiagnosticEventLog
 import com.worksoc.goaicoach.application.diagnostic.scoreDisagreementDiagnosticEvent
@@ -20,8 +21,12 @@ import com.worksoc.goaicoach.shared.enginecontract.ScoreEstimate
 import com.worksoc.goaicoach.shared.policy.EndgameScoreSelector
 import com.worksoc.goaicoach.shared.policy.EndgameScoreSource
 import com.worksoc.goaicoach.shared.scoring.BoardScorer
+import kotlinx.coroutines.TimeoutCancellationException
 
+/** 계가를 돕는 심판(엔진). ⚠️ 어느 호출이든 실패할 수 있다 — 결과를 지키는 것은 [resolveAiEndgame]이다. */
 interface EndgameJudgeGateway {
+    /** 심판 앞에 판을 놓는다 — 물어보기 전에, 그리고 앞 물음이 실패한 뒤에(판을 잃었을 수 있다) 다시. */
+    suspend fun placeBoard(state: GameState)
     suspend fun configure(profile: EngineProfile): EngineStatus
     suspend fun deadStones(): DeadStonesResult
     suspend fun estimateScore(limit: AnalysisLimit): ScoreEstimate
@@ -154,7 +159,6 @@ suspend fun resolveAiEndgame(
     originalState: GameState,
     estimateLimit: AnalysisLimit,
     prePassCandidates: List<CandidateMove> = emptyList(),
-    syncReplayMs: Long? = null,
     assistantJudgeDeadStonesProfile: EngineProfile? = null,
     assistantJudgeFinalScoreProfile: EngineProfile? = null,
     runDiagnosticFinalScore: Boolean = true,
@@ -168,13 +172,17 @@ suspend fun resolveAiEndgame(
     // match/session generation or a separate engine worker so New Game/Undo
     // cannot receive a stale result.
     val resolverStartMillis = currentEpochMillis()
-    var deadStonesResult: DeadStonesResult? = null
-    var deadStonesError: String? = null
+    val judge = EndgameJudge(judgeGateway, originalState)
+    judge.placeBoard()
+    val syncReplayMs = currentEpochMillis() - resolverStartMillis
+
     val deadStonesStartMillis = currentEpochMillis()
-    assistantJudgeDeadStonesProfile?.let { profile -> judgeGateway.configure(profile) }
-    runCatching { judgeGateway.deadStones() }
-        .onSuccess { deadStonesResult = it }
-        .onFailure { deadStonesError = it.message ?: "Unknown error" }
+    val deadStonesAnswer = judge.ask {
+        assistantJudgeDeadStonesProfile?.let { profile -> configure(profile) }
+        deadStones()
+    }
+    val deadStonesResult = deadStonesAnswer.getOrNull()
+    val deadStonesError = deadStonesAnswer.errorTextOrNull()
     val deadStonesMs = currentEpochMillis() - deadStonesStartMillis
 
     val localDetectStartMillis = currentEpochMillis()
@@ -189,17 +197,16 @@ suspend fun resolveAiEndgame(
     val localFinalScore = BoardScorer.score(cleanup.state)
     val localCleanupScoringMs = currentEpochMillis() - localCleanupStartMillis
 
-    var engineScoreEstimate: ScoreEstimate? = null
-    var engineScoreEstimateError: String? = null
     val engineEstimateStartMillis = currentEpochMillis()
-    runCatching { judgeGateway.estimateScore(estimateLimit) }
-        .onSuccess { engineScoreEstimate = it }
-        .onFailure { engineScoreEstimateError = it.message ?: "Unknown error" }
+    val engineScoreEstimateAnswer = judge.ask { estimateScore(estimateLimit) }
+    val engineScoreEstimate = engineScoreEstimateAnswer.getOrNull()
+    val engineScoreEstimateError = engineScoreEstimateAnswer.errorTextOrNull()
     val engineEstimateMs = currentEpochMillis() - engineEstimateStartMillis
 
     val scoreSelectionStartMillis = currentEpochMillis()
     val scoreSelection = EndgameScoreSelector.selectDisplayScore(
         cleanup = cleanup,
+        isCleanupJudgedByEngine = deadStonesResult != null,
         localScore = localFinalScore,
         engineEstimate = engineScoreEstimate,
         prePassCandidates = prePassCandidates,
@@ -210,13 +217,18 @@ suspend fun resolveAiEndgame(
     var engineFinalScoreError: String? = null
     var engineFinalScoreSkippedReason: String? = null
     val finalScoreStartMillis = currentEpochMillis()
-    if (runDiagnosticFinalScore) {
-        assistantJudgeFinalScoreProfile?.let { profile -> judgeGateway.configure(profile) }
-        runCatching { judgeGateway.scoreFinal() }
-            .onSuccess { engineFinalScore = it }
-            .onFailure { engineFinalScoreError = it.message ?: "Unknown error" }
-    } else {
+    if (!runDiagnosticFinalScore) {
         engineFinalScoreSkippedReason = "skipped-by-assistant-judge-sla"
+    } else if (judge.hasFailed) {
+        // 진단용이라 결과를 바꾸지 않는다 — 이미 실패한 엔진을 이것 때문에 또 기다리게 하지 않는다.
+        engineFinalScoreSkippedReason = "skipped-after-judge-failure"
+    } else {
+        val finalScoreAnswer = judge.ask {
+            assistantJudgeFinalScoreProfile?.let { profile -> configure(profile) }
+            scoreFinal()
+        }
+        engineFinalScore = finalScoreAnswer.getOrNull()
+        engineFinalScoreError = finalScoreAnswer.errorTextOrNull()
     }
     val diagnosticFinalScoreMs = currentEpochMillis() - finalScoreStartMillis
 
@@ -230,7 +242,7 @@ suspend fun resolveAiEndgame(
         engineEstimateMs = engineEstimateMs,
         scoreSelectionMs = scoreSelectionMs,
         diagnosticFinalScoreMs = diagnosticFinalScoreMs,
-        resolverTotalMs = currentEpochMillis() - resolverStartMillis,
+        resolverTotalMs = currentEpochMillis() - resolverStartMillis - syncReplayMs,
     )
 
     val engineScore = engineFinalScore
@@ -263,3 +275,50 @@ suspend fun resolveAiEndgame(
         timings = timings,
     )
 }
+
+/**
+ * 심판에게 묻는 한 자리 — **실패해도 계가는 계속된다**. 결과의 바닥은 늘 로컬 계가이고 엔진은 그것을 더 낫게 할 뿐이다.
+ *
+ * - **엔진이 도중에 내려갔으면**(「엔진 다시 시작하기」 · OS가 죽임) 새 엔진에 판을 다시 놓고 같은 것을 **한 번 더** 묻는다. 다시
+ *   시작한 엔진은 멀쩡하므로, 여기서 포기하면 사석이 그대로 선 판을 계가한다.
+ * - **시간 초과면 다시 묻지 않는다** — 한 번 더 기다려도 같을 일이다. 다음 물음은 판을 다시 놓고 묻는다(시간 초과는 엔진을 내린다).
+ * - **판을 놓지 못하면 더 묻지 않는다** — 없는 엔진을 물음마다 마감까지 기다리면 사용자는 결과를 몇 분 뒤에 본다.
+ */
+private class EndgameJudge(
+    private val gateway: EndgameJudgeGateway,
+    private val state: GameState,
+) {
+    private var isBoardPlaced = false
+    private var unavailable: Throwable? = null
+
+    var hasFailed = false
+        private set
+
+    suspend fun placeBoard() {
+        onceMoreIfTheEngineWentDown { gateway.placeBoard(state) }
+            .onSuccess { isBoardPlaced = true }
+            .onFailure { failure -> unavailable = failure }
+    }
+
+    suspend fun <T> ask(question: suspend EndgameJudgeGateway.() -> T): Result<T> =
+        onceMoreIfTheEngineWentDown {
+            if (!isBoardPlaced && unavailable == null) placeBoard()
+            unavailable?.let { failure -> throw failure }
+            gateway.question()
+        }
+
+    private suspend fun <T> onceMoreIfTheEngineWentDown(attempt: suspend () -> T): Result<T> {
+        val first = attemptOnce(attempt)
+        val failure = first.exceptionOrNull()
+        return if (failure == null || failure is TimeoutCancellationException || unavailable != null) first else attemptOnce(attempt)
+    }
+
+    private suspend fun <T> attemptOnce(attempt: suspend () -> T): Result<T> =
+        runCatchingUnlessCancelled(attempt).onFailure {
+            hasFailed = true
+            isBoardPlaced = false
+        }
+}
+
+private fun Result<*>.errorTextOrNull(): String? =
+    exceptionOrNull()?.let { failure -> failure.message ?: "Unknown error" }

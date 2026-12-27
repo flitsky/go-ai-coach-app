@@ -1,6 +1,5 @@
 package com.worksoc.goaicoach.application.engine
 
-import com.worksoc.goaicoach.shared.domain.GameState
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -130,64 +129,6 @@ internal class LocalEngineOperationLock {
                 "re-entrant — call the private helper that runs under the held lock instead (refactor backlog #15)."
         }
     }
-}
-
-/**
- * **분석 계열 호출이 판을 두고 간 자리**(backlog #218). 대국 계열 오퍼레이션이 판을 맞추면 [AnalysisBoard.None]으로 돌아간다.
- *
- * 형세 추정의 `syncFirst = false`는 *"판이 이미 이 국면이다"* 라는 가정이다. 사람:AI·AI:AI 대국의 형세 보기가 그렇게
- * 부르고, 대국 안에서는 참이다 — AI 차례와 사람 착수가 매번 판을 맞춘다. 그런데 엔진은 하나이고 분석은 판을 **요청 국면으로
- * 바꾼다**. 대국 밖의 화면(다시보기·바둑판 사진)이 다른 국면을 분석한 뒤 대국 화면으로 돌아오면 그 가정이 깨진다 —
- * 끝난 판에서 「복기하기」로 30수째를 분석하고 돌아와 형세 보기를 누르면 30수째의 형세가 나온다.
- * 그래서 분석 계열이 판을 **다른 국면**에 두고 갔거나([AnalysisBoard.At]), 맞추다 끊겨 **어디인지 모르면**
- * ([AnalysisBoard.Unknown]) 형세 추정이 그 가정을 거두고 판부터 맞춘다(`estimateScoreForState`).
- *
- * 신경망을 **갈아 올릴 때**도 같다(백로그 #215) — 새 프로세스의 판은 비어 있다. 갈아 올리기 직전에 [AnalysisBoard.Unknown]으로
- * 적어 두고(`NetworkSwapBoardTracker`), 판을 맞춘 오퍼레이션이 끝나야 제자리로 돌아온다. 갈아 올리다 끊긴 뒤의 형세 보기가
- * 빈 판을 읽지 않는다.
- *
- * ⚠️ **대국 흐름은 그대로다.** 대국 안의 추천 수가 맞추는 국면은 지금 국면이라 [GameState]가 같고, 그 뒤의 형세 보기는
- * 예전처럼 맞추지 않는다. 빌린 쪽이 돌려놓게 하지 않은 이유: 돌려놓기는 화면이 닫힌 뒤에 돌아야 해서, 돌아온 사용자가
- * 곧바로 누른 형세 보기와 순서를 다툰다. 가정을 쓰는 쪽이 락 안에서 확인하면 다툴 순서가 없다.
- * ⚠️ 락 안에서만 읽고 쓴다.
- */
-internal sealed interface AnalysisBoard {
-    /** 마지막으로 판을 맞춘 것은 대국 계열 오퍼레이션이다 — 판은 대국의 것이다. */
-    data object None : AnalysisBoard
-
-    /** 분석 계열이 판을 맞추는 중이다(또는 그러다 끊겼다) — 판이 어느 국면인지 모른다. */
-    data object Unknown : AnalysisBoard
-
-    /** 분석 계열이 판을 [state]로 맞춰 두었다. */
-    data class At(val state: GameState) : AnalysisBoard
-
-    /** 판이 [state]가 **아닐 수 있는가** — 참이면 "판이 이미 이 국면"이라는 가정을 쓸 수 없다. */
-    fun isElsewhereThan(state: GameState): Boolean =
-        when (this) {
-            None -> false
-            Unknown -> true
-            is At -> this.state != state
-        }
-}
-
-/**
- * [AnalysisBoard] 상태와 신경망 교체 시의 판 무효화([NetworkSwapBoardTracker])를 함께 관리한다(backlog #215·#218).
- * 신경망을 갈아 올리면 새 프로세스의 판은 비어 있으므로 갈아 올리기 직전에 [AnalysisBoard.Unknown]으로 적어 둔다.
- */
-internal class AnalysisBoardTracker : NetworkSwapBoardTracker {
-    var current: AnalysisBoard = AnalysisBoard.None
-    private var beforeSwap: AnalysisBoard = AnalysisBoard.None
-
-    override fun swapStarting() {
-        beforeSwap = current
-        current = AnalysisBoard.Unknown
-    }
-
-    override fun swapNotNeeded() {
-        current = beforeSwap
-    }
-
-    fun isElsewhereThan(state: GameState): Boolean = current.isElsewhereThan(state)
 }
 
 /** 지금 이 코루틴이 [owner]의 오퍼레이션 락을 쥐고 [operation]을 돌고 있다는 표지(refactor backlog #15) — 재진입을 알아본다. */

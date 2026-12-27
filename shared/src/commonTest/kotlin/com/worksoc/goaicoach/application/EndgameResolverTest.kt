@@ -22,7 +22,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 class EndgameResolverTest {
     @Test
@@ -123,31 +125,115 @@ class EndgameResolverTest {
     }
 }
 
+/** 계가가 도는 동안 엔진이 실패해도 결과는 나온다 — 어디서 실패하든(refactor: 엔진 층 재정립, 2026-12-27). */
+class EndgameResolverJudgeFailureTest {
+    private val state = GameState.empty(ruleset = Ruleset.Japanese)
+        .play(Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("C4", BoardSize.Nine)))
+        .play(Move.Pass(StoneColor.White))
+        .play(Move.Pass(StoneColor.Black))
+
+    private fun resolve(engine: FakeEndgameJudgeGateway) = runBlocking {
+        resolveAiEndgame(
+            judgeGateway = engine,
+            originalState = state,
+            estimateLimit = AnalysisLimit(visits = 16),
+            assistantJudgeDeadStonesProfile = EngineProfile(),
+            assistantJudgeFinalScoreProfile = EngineProfile(),
+        )
+    }
+
+    /** 판조차 못 놓으면(한 번 더 해 봐도) 엔진이 없는 것이다 — 더 묻지 않고 로컬 계가로 끝낸다. */
+    @Test
+    fun anEngineThatCannotEvenTakeTheBoardIsNotAskedAgain() {
+        val engine = FakeEndgameJudgeGateway(failing = setOf("placeBoard"))
+
+        val resolution = resolve(engine)
+
+        assertEquals(listOf("placeBoard", "placeBoard"), engine.calls)
+        assertEquals(resolution.localFinalScore, resolution.finalScore)
+    }
+
+    /** 「엔진 다시 시작하기」 — 멀쩡한 새 엔진이 곧 뜬다. 판을 다시 놓고 같은 것을 한 번 더 묻는다. */
+    @Test
+    fun aQuestionCutByAnEngineRestartIsAskedAgainOnAFreshBoard() {
+        val engine = FakeEndgameJudgeGateway(failingOnce = mutableSetOf("placeBoard", "deadStones"))
+
+        val resolution = resolve(engine)
+
+        assertEquals(
+            listOf("placeBoard", "placeBoard", "configure", "deadStones", "placeBoard", "configure", "deadStones", "estimateScore"),
+            engine.calls,
+        )
+        assertEquals(null, resolution.deadStonesError)
+    }
+
+    /**
+     * 사석을 묻다 시간이 다 됐다 — 다시 묻지 않되, 시간 초과는 엔진을 내리므로 형세를 묻기 전에 판을 다시 놓는다.
+     * 예전에는 새로 뜬 엔진의 **빈 판** 형세가 최종 점수로 뽑힐 수 있었다. 진단용 `final_score`는 묻지 않는다.
+     */
+    @Test
+    fun aTimedOutQuestionIsNotAskedAgainAndTheNextOneGetsAFreshBoard() {
+        val engine = FakeEndgameJudgeGateway(timingOut = setOf("deadStones"))
+
+        val resolution = resolve(engine)
+
+        assertEquals(listOf("placeBoard", "configure", "deadStones", "placeBoard", "estimateScore"), engine.calls)
+        assertEquals(-5.0, resolution.engineScoreEstimate?.whiteScoreLead)
+        assertEquals("skipped-after-judge-failure", resolution.engineFinalScoreSkippedReason)
+    }
+
+    /** 프로필을 거는 명령(`configure`)의 실패도 마찬가지다 — 예전에는 결과 없이 판이 끝났다. */
+    @Test
+    fun aFailedConfigureStillEndsInAScore() {
+        val resolution = resolve(FakeEndgameJudgeGateway(failing = setOf("configure")))
+
+        assertEquals("configure failed", resolution.deadStonesError)
+        assertEquals(-5.0, resolution.engineScoreEstimate?.whiteScoreLead)
+    }
+}
+
 private class FakeEndgameJudgeGateway(
     private val deadStones: List<BoardCoordinate> = emptyList(),
     private val finalScoreRaw: String = "B+5.5",
     private val finalScoreMargin: Double = 5.5,
     private val estimateWhiteLead: Double = -5.0,
+    /** 이 이름의 호출은 늘 실패한다 · 처음 한 번만 실패한다 · 시간이 다 된다. */
+    private val failing: Set<String> = emptySet(),
+    private val failingOnce: MutableSet<String> = mutableSetOf(),
+    private val timingOut: Set<String> = emptySet(),
 ) : EndgameJudgeGateway {
-    override suspend fun configure(profile: EngineProfile): EngineStatus =
-        EngineStatus.ready("configured")
+    val calls = mutableListOf<String>()
 
-    override suspend fun estimateScore(limit: AnalysisLimit): ScoreEstimate =
+    private suspend fun <T> answer(call: String, value: () -> T): T {
+        calls += call
+        check(call !in failing && !failingOnce.remove(call)) { "$call failed" }
+        if (call in timingOut) withTimeout(1L) { awaitCancellation() }
+        return value()
+    }
+
+    override suspend fun placeBoard(state: GameState) = answer("placeBoard") { }
+
+    override suspend fun configure(profile: EngineProfile): EngineStatus =
+        answer("configure") { EngineStatus.ready("configured") }
+
+    override suspend fun estimateScore(limit: AnalysisLimit): ScoreEstimate = answer("estimateScore") {
         ScoreEstimate(
             status = EngineStatus.ready("estimated"),
             whiteScoreLead = estimateWhiteLead,
             whiteWinRate = 0.1,
             summary = "fake estimate",
         )
+    }
 
-    override suspend fun deadStones(): DeadStonesResult =
+    override suspend fun deadStones(): DeadStonesResult = answer("deadStones") {
         DeadStonesResult(
             status = EngineStatus.ready("dead stones"),
             coordinates = deadStones,
             summary = "fake dead stones",
         )
+    }
 
-    override suspend fun scoreFinal(): FinalScoreResult =
+    override suspend fun scoreFinal(): FinalScoreResult = answer("scoreFinal") {
         FinalScoreResult(
             status = EngineStatus.ready("final"),
             rawScore = finalScoreRaw,
@@ -155,4 +241,5 @@ private class FakeEndgameJudgeGateway(
             margin = finalScoreMargin,
             summary = "fake final",
         )
+    }
 }

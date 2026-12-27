@@ -139,6 +139,27 @@ class AutoAiTurnCancellationWiringTest {
         assertEquals("두 번째 차례를 예약하지 않는다", 1, context.dispatcher.queuedCount)
     }
 
+    /**
+     * 두 번 통과한 판에서 도는 일은 **계가**다 — 취소하면 다시 요청할 길이 없어 판이 결과 없이 끝난다. 엔진만 내리면 계가가 새 엔진에
+     * 판을 다시 놓고 이어 묻거나 로컬 계가로 끝낸다(`resolveAiEndgame`).
+     */
+    @Test
+    fun restartWhileTheGameIsBeingScoredResetsTheEngineButKeepsTheScoring() {
+        val context = FakeGoCoachAppWiringContext(inGameSession(playerSetup = AiBlackHumanWhite))
+        context.engineIsReady = true
+        wireGoCoachControllers(context).autoAiTurnController.requestAiTurn()
+        context.changeCore { core ->
+            core.copy(gameState = core.gameState.play(Move.Pass(StoneColor.Black)).play(Move.Pass(StoneColor.White)))
+        }
+        var resets = 0
+
+        wireGoCoachControllers(context).autoAiTurnController.restartEngineForStalledTurn { resets += 1 }
+
+        assertEquals(1, resets)
+        assertTrue("계가를 취소하지 않는다", context.diagnosticLog.events.none { it.code == "engine_operation_cancelled" })
+        assertEquals("둘 차례가 아니므로 새 차례도 예약하지 않는다", 1, context.dispatcher.queuedCount)
+    }
+
     @Test
     fun cancelWithNoTurnInFlightDoesNothing() {
         val context = FakeGoCoachAppWiringContext(inGameSession(playerSetup = HumanBlackAiWhite))

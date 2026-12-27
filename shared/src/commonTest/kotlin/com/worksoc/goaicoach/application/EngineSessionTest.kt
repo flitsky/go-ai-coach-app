@@ -76,6 +76,19 @@ class EngineSessionTest {
         )
     }
 
+    /** 기권은 판을 바꾸지 않고, KataGo의 `play`는 `resign`을 거절한다 — 보내지 않는다. */
+    @Test
+    fun syncToGameStateDoesNotSendAResignation() = runBlocking {
+        val engine = RecordingEngineAdapter()
+        val state = GameState.empty()
+            .play(Move.Play(StoneColor.Black, BoardCoordinate.fromLabel("E5", BoardSize.Nine)))
+            .play(Move.Resign(StoneColor.White))
+
+        engine.syncToGameState(state)
+
+        assertEquals(listOf("newGame:9:japanese", "play:Black E5"), engine.calls)
+    }
+
     @Test
     fun syncToGameStatePreservesHandicapAndWhiteToPlay() = runBlocking {
         val engine = RecordingEngineAdapter()
@@ -95,7 +108,7 @@ class EngineSessionTest {
             analysisLimit = AnalysisLimit(visits = 32, timeMillis = 500, candidateCount = 8),
         )
 
-        val result = session.startNewGame(profile, BoardSize.Nine, Ruleset.Japanese)
+        val result = session.startNewGame(profile, BoardSize.Nine, Ruleset.Japanese, handicapCount = 0, komi = 6.5)
 
         assertEquals(
             listOf(
@@ -670,7 +683,7 @@ class EngineSessionTest {
     }
 
     @Test
-    fun estimateScoreForStateOptionallySyncsBoardBeforeEstimating() = runBlocking {
+    fun estimateScoreForStateAlwaysSyncsBoardBeforeEstimating() = runBlocking {
         val engine = RecordingEngineAdapter()
         val session = LocalEngineCoreSessionDelegate(engine)
         val state = GameState.empty()
@@ -679,7 +692,6 @@ class EngineSessionTest {
         session.estimateScoreForState(
             state = state,
             profile = EngineProfile(),
-            syncFirst = true,
         )
 
         assertEquals(
