@@ -433,18 +433,18 @@ internal fun gameReplaySharePrimaryCtaFor(language: UiLanguage): String =
 
 internal fun gameReplayShareCopyCtaFor(language: UiLanguage): String =
     when (language) {
-        UiLanguage.Korean -> "웹 링크 복사"
+        UiLanguage.Korean -> "링크 복사"
         UiLanguage.English -> "Copy link"
-        UiLanguage.Japanese -> "リンクをコピー"
+        UiLanguage.Japanese -> "リンクコピー"
         UiLanguage.ChineseSimplified -> "复制链接"
     }
 
 internal fun gameReplayShareOpenWebCtaFor(language: UiLanguage): String =
     when (language) {
-        UiLanguage.Korean -> "웹 뷰어 · PNG 카드"
-        UiLanguage.English -> "Web viewer & PNG"
-        UiLanguage.Japanese -> "Webビューア・PNG"
-        UiLanguage.ChineseSimplified -> "网页回放 · PNG卡"
+        UiLanguage.Korean -> "웹 · PNG"
+        UiLanguage.English -> "Web · PNG"
+        UiLanguage.Japanese -> "Web · PNG"
+        UiLanguage.ChineseSimplified -> "网页 · PNG"
     }
 
 internal fun gameReplayShareCopiedNoticeFor(language: UiLanguage): String =

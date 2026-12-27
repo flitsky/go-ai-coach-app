@@ -5,10 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +42,7 @@ import com.worksoc.goaicoach.ui.board.GoBoard
 import com.worksoc.goaicoach.ui.designsystem.AppRadius
 import com.worksoc.goaicoach.ui.designsystem.AppSpacing
 import com.worksoc.goaicoach.ui.designsystem.ShareCardPalette
+import com.worksoc.goaicoach.ui.designsystem.StonePalette
 import com.worksoc.goaicoach.ui.foundation.LocalAppPlatform
 import com.worksoc.goaicoach.ui.foundation.rememberExternalUrlLauncher
 import com.worksoc.goaicoach.ui.foundation.rememberTextShareLauncher
@@ -194,14 +198,48 @@ internal fun GameShareCardDialog(
                         )
                     }
 
-                    Text(
-                        text = "$blackName ● : ○ $whiteName",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = ShareCardPalette.PrimaryInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(11.dp)
+                                .clip(CircleShape)
+                                .background(StonePalette.Black)
+                                .border(1.dp, ShareCardPalette.MutedInk, CircleShape),
+                        )
+                        Text(
+                            text = blackName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = ShareCardPalette.PrimaryInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Text(
+                            text = "vs",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ShareCardPalette.MutedInk,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(11.dp)
+                                .clip(CircleShape)
+                                .background(StonePalette.White),
+                        )
+                        Text(
+                            text = whiteName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = ShareCardPalette.PrimaryInk,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
 
                     if (swingLine != null) {
                         Text(
@@ -265,10 +303,12 @@ internal fun GameShareCardDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.Space8),
                 ) {
+                    val secondaryButtonPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                     OutlinedButton(
                         onClick = {
                             copiedNotice = platform.clipboard.setText(label = title, text = shareUrl)
                         },
+                        contentPadding = secondaryButtonPadding,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
@@ -279,6 +319,7 @@ internal fun GameShareCardDialog(
                     }
                     OutlinedButton(
                         onClick = { openExternalUrl(shareUrl) },
+                        contentPadding = secondaryButtonPadding,
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(
