@@ -2,7 +2,7 @@ package com.worksoc.goaicoach.application.gamehistory
 
 import com.worksoc.goaicoach.application.savedgame.SavedGameSnapshot
 import com.worksoc.goaicoach.match.PlayerSetup
-import com.worksoc.goaicoach.match.isRankMeasure
+import com.worksoc.goaicoach.match.asRegularGame
 import com.worksoc.goaicoach.shared.domain.GameState
 import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.policy.PlayLevelSetting
@@ -29,22 +29,9 @@ import com.worksoc.goaicoach.shared.scoring.ScoreSnapshot
  * **다른** 대국이 슬롯에 있으면 그것이 밀려나므로, 부르는 쪽이 먼저 경고를 띄운다.
  */
 
-/** 이 국면에서 새 대국을 시작할 수 없는 이유 — 화면은 이것마다 사유 한 줄을 적는다([branchedGameBlockAt]). */
-enum class BranchedGameBlock {
-    /** 승급 대국의 기록이다 — 어느 수순에서도 시작할 수 없다. */
-    RankMeasureGame,
-
-    /** 끝난 국면이다 — 한 수 전으로 돌아가면 풀린다. */
-    FinishedPosition,
-}
-
 /**
- * 이 기록의 이 국면에서 새 대국을 시작할 수 없는 이유. `null`이면 시작할 수 있다.
- *
- * ⚠️ **승급 대국의 기록에서는 분기할 수 없다**(백로그 #312) — 새 대국은 원 판의 좌석을 그대로 물려받으므로
- * ([buildBranchedGameSnapshot]) 승급 대국으로 기록되고, 승급 규칙은 좌석만 보고 센다(`runRankMeasureAdjustment`).
- * 막지 않으면 진 판을 유리한 수순에서 다시 시작해 이겨 급수를 올릴 수 있다. 일반 대국으로 바꿔 시작하지 않는 이유:
- * 그 급수의 AI가 다음 일반 대국의 상대로 저장된다(`keepingRegularGameSetupDuringRankMeasure`가 지키는 것은 승급 좌석일 때뿐이다).
+ * 이 국면에서 새 대국을 시작할 수 있는가. 승급 대국의 기록이어도 묻지 않는다 — 이어 두는 판은 **언제나 일반 대국**이다
+ * ([buildBranchedGameSnapshot], 백로그 #320).
  *
  * ⚠️ **끝난 국면에서는 분기할 수 없다** — 기권이 들어 있거나 연속 패스로 종국한 판을 그대로
  * 새 대국의 전반부로 삼으면, **시작하자마자 끝나 있는** 대국이 만들어진다. 마지막 수에서 여는
@@ -52,12 +39,10 @@ enum class BranchedGameBlock {
  *
  * 수순 0(시작 국면)은 **막지 않는다** — 그 판의 설정 그대로 처음부터 다시 두는 것도 뜻이 있다.
  */
-fun branchedGameBlockAt(state: GameState, playerSetup: PlayerSetup): BranchedGameBlock? = when {
-    playerSetup.isRankMeasure() -> BranchedGameBlock.RankMeasureGame
-    state.moves.any { move -> move is Move.Resign } || state.hasConsecutivePasses() || state.isBoardFull() ->
-        BranchedGameBlock.FinishedPosition
-    else -> null
-}
+fun canStartBranchedGameAt(state: GameState): Boolean =
+    state.moves.none { move -> move is Move.Resign } &&
+        !state.hasConsecutivePasses() &&
+        !state.isBoardFull()
 
 /**
  * [branchState]까지 둔 판을 전반부로 물려받는 새 대국의 스냅샷.
@@ -67,7 +52,8 @@ fun branchedGameBlockAt(state: GameState, playerSetup: PlayerSetup): BranchedGam
  *   `moves = state.moves + move`로 누적하기 때문).
  * @param playerSetup 원 대국의 좌석 설정 — 흑/백의 사람·AI와 **AI 기력까지** 여기 실려 있다
  *   (`PlayerSetupJsonCodec`가 `playLevel`을 기록에 남긴다). 대국 설정 화면을 다시 거치지
- *   않는다는 결정(2026-09-19 사용자, 구 U-39)이 이 한 줄로 지켜진다.
+ *   않는다는 결정(2026-09-19 사용자, 구 U-39)이 이 한 줄로 지켜진다. 승급 대국의 기록이면 그 표시를 떼고 **일반 대국**으로
+ *   이어 둔다([asRegularGame], 사용자 2026-12-28).
  * @param scoreSnapshots 원본 리플레이의 형세 기록 **전부** — 분기점까지만 잘라 물려준다.
  *   ⚠️ 자르지 않으면 새 대국의 그래프가 **아직 두지 않은 수의 형세**를 미리 그린다.
  * @param topMovesEnabled 지금 설정값 — 복원 경로가 이 값을 설정에 되쓰기 때문에, 원 대국의
@@ -83,7 +69,7 @@ fun buildBranchedGameSnapshot(
     val branchAtMoveNumber = branchState.moves.size
     return SavedGameSnapshot(
         gameState = branchState,
-        playerSetup = playerSetup,
+        playerSetup = playerSetup.asRegularGame(),
         playLevel = branchedGamePlayLevel(playerSetup),
         topMovesEnabled = topMovesEnabled,
         savedAtMillis = nowMillis,
@@ -91,6 +77,7 @@ fun buildBranchedGameSnapshot(
         // ⚠️ **반드시 null이다.** 값이 있으면 `buildEndedGameRestoreDisplayPlan`이 이것을
         // "끝난 대국의 결과 팝업을 되살려라"로 읽는다 — 분기는 **이어서 둘** 판이다.
         finalScoreJudgement = null,
+        inheritedMoves = branchState.moves,
     )
 }
 

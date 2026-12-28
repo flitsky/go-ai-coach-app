@@ -340,4 +340,23 @@ class GameHistoryAppendApplicationTest {
         assertTrue(second != null)
         assertEquals(2, store.loadAll().size)
     }
+
+    /** 다시보기에서 이어 두기만 하고 끝낸 판은 기록하지 않는다. 한 수라도 두면 별개의 새 기록이다(사용자 2026-12-28, 백로그 #320). */
+    @Test
+    fun aContinuedGameIsRecordedOnlyOnceThePersonPlays() {
+        val store = FakeGameHistoryStore()
+        val inherited = listOf(
+            Move.Play(StoneColor.Black, BoardCoordinate(2, 2)),
+            Move.Play(StoneColor.White, BoardCoordinate(6, 6)),
+        )
+        val resignation = Move.Resign(StoneColor.Black)
+        fun finish(moves: List<Move>, nowMillis: Long, isUntouched: Boolean) = runGameHistoryAppendIfCompleted(
+            true, null, gameStateWithMoves(moves), HumanBlackVsAiWhite, nowMillis, store, isUntouchedContinuation = isUntouched,
+        )
+
+        assertNull(finish(inherited + resignation, 1_000L, isUntouched = true))
+        assertTrue(store.loadAll().isEmpty())
+        val played = inherited + Move.Play(StoneColor.Black, BoardCoordinate(2, 6)) + resignation
+        assertTrue(finish(played, 2_000L, isUntouched = false) != null)
+    }
 }

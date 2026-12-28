@@ -64,8 +64,8 @@ class GameSessionDisplayStateApplier(
         applyCoreState(currentCoreState().applyHumanMoveLocalResult(result))
     }
 
-    fun applyAutoAiTurnDisplayPlan(display: AutoAiTurnDisplayPlan): AutoAiTurnFollowUpPlan {
-        applyCoreState(currentCoreState().applyAutoAiTurnDisplayPlan(display))
+    fun applyAutoAiTurnDisplayPlan(display: AutoAiTurnDisplayPlan, hasHumanSeat: Boolean): AutoAiTurnFollowUpPlan {
+        applyCoreState(currentCoreState().applyAutoAiTurnDisplayPlan(display, hasHumanSeat))
         return buildAutoAiTurnFollowUpPlan(display)
     }
 

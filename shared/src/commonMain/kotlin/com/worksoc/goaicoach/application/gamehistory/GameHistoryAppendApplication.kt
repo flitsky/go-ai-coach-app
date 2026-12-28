@@ -41,6 +41,9 @@ import kotlin.random.Random
  * 기권했는지 구분하지 않는다"*)은 표시 문구의 문제였지 데이터의 한계가 아니었다.
  * ⚠️ 그래서 **2026-09-18 이전 기록만** 승자를 모른다.
  *
+ * ## 이어 두기만 하고 끝낸 판은 기록하지 않는다(백로그 #320)
+ * 다시보기에서 이어 둔 뒤 한 수도 두지 않고 끝내면 원 기록과 다를 것이 없다([isUntouchedContinuation] — `GameSessionCoreState`의 것).
+ *
  * @return 실제로 새로 기록했다면 그 항목, 아니라면 `null`(아직 안 끝났거나 이미 기록됨).
  */
 fun runGameHistoryAppendIfCompleted(
@@ -51,6 +54,7 @@ fun runGameHistoryAppendIfCompleted(
     nowMillis: Long,
     store: GameHistoryStorePort,
     scoreSnapshots: List<ScoreSnapshot> = emptyList(),
+    isUntouchedContinuation: Boolean = false,
 ): GameHistoryEntry? {
     if (!isGameEnded) return null
 
@@ -58,6 +62,7 @@ fun runGameHistoryAppendIfCompleted(
     val resigned = resignMove != null
     // 기권도 계가도 아니면 아직 결과가 없다 — 판이 끝났다고 표시만 된 중간 상태다.
     if (!resigned && finalScoreJudgement == null) return null
+    if (isUntouchedContinuation) return null
 
     val winner = if (resigned) resignMove.player.opponent else finalScoreJudgement?.winner
     val margin = if (resigned) null else finalScoreJudgement?.margin

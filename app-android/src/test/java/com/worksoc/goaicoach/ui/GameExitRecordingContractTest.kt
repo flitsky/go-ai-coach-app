@@ -6,7 +6,6 @@ import com.worksoc.goaicoach.shared.domain.GameState
 import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.ui.play.LeaveGameStep
-import com.worksoc.goaicoach.ui.play.leaveGameStepFor
 import com.worksoc.goaicoach.ui.play.resignCurrentGameIfAllowed
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -99,8 +98,12 @@ class GameExitRecordingContractTest {
     fun leavingWaitsForTheScoreWhileItIsBeingCounted() {
         val playing = GameState.empty().play(Move.Pass(StoneColor.Black))
         val bothPassed = playing.play(Move.Pass(StoneColor.White))
+        fun leaveGameStepFor(isGameEnded: Boolean, state: GameState, isEngineBlockingBusy: Boolean, untouched: Boolean = false) =
+            com.worksoc.goaicoach.ui.play.leaveGameStepFor(isGameEnded, state, isEngineBlockingBusy, isUntouchedContinuation = untouched)
 
         assertEquals(LeaveGameStep.AskToResign, leaveGameStepFor(isGameEnded = false, playing, isEngineBlockingBusy = true))
+        // 다시보기에서 이어 두기만 한 판은 기록할 것이 없어 묻지 않고 나간다(#320).
+        assertEquals(LeaveGameStep.Leave, leaveGameStepFor(isGameEnded = false, playing, isEngineBlockingBusy = true, untouched = true))
         assertEquals(LeaveGameStep.WaitForScore, leaveGameStepFor(isGameEnded = false, bothPassed, isEngineBlockingBusy = true))
         // 계가가 결과 없이 멎었으면 갇히지 않게 예전처럼 묻는다.
         assertEquals(LeaveGameStep.AskToResign, leaveGameStepFor(isGameEnded = false, bothPassed, isEngineBlockingBusy = false))
@@ -108,6 +111,18 @@ class GameExitRecordingContractTest {
     }
 
     /** 주석을 걷어낸 코드만 남긴다 — 처방이 KDoc에도 적혀 있어 걷어내지 않으면 거짓 통과한다. */
+    /**
+     * 승급 대국의 결과 창에서 바로 복기로 가 일반 대국으로 이어 둘 수 있다(#320). ① 판을 되살리면 판 크기·접바둑·덤을 그 판에 맞춘다 —
+     * 안 그러면 승급 대국의 것이 다음 대국 설정으로 저장된다 ② 답하지 않은 승급 창은 승급 대국의 화면에만 뜬다.
+     */
+    @Test
+    fun aContinuedRankMatchLeavesNothingOfTheRankMatchBehind() {
+        val restore = shell.substringAfter("savedSessionController.restore(snap)").substringBefore("ScreenDestination.InGame")
+        assertTrue(restore.contains("settingsState = settingsState.withBoardOfRestoredGame(snap, preferencesStore.load())"))
+        val content = codeOnly(RepoPaths.uiFile("GoCoachContent.kt").readContractSource())
+        assertTrue(content.contains("screenState.playerSetup.isRankMeasure()) RankMeasureChangeDialog("))
+    }
+
     private fun codeOnly(source: String): String = source
         .replace(Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL), "")
         .lines()

@@ -42,13 +42,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.worksoc.goaicoach.application.gamehistory.BranchedGameBlock
 import com.worksoc.goaicoach.application.gamehistory.GameHistoryEntry
 import com.worksoc.goaicoach.application.gamehistory.GameReplayData
 import com.worksoc.goaicoach.application.gamehistory.ScoreSwingHighlight
-import com.worksoc.goaicoach.application.gamehistory.branchedGameBlockAt
 import com.worksoc.goaicoach.application.gamehistory.buildGameReplayTimeline
 import com.worksoc.goaicoach.application.gamehistory.canMeasureScoreSwings
+import com.worksoc.goaicoach.application.gamehistory.canStartBranchedGameAt
 import com.worksoc.goaicoach.application.gamehistory.deriveReplayMoveEvaluations
 import com.worksoc.goaicoach.application.gamehistory.deriveScoreSwingHighlights
 import com.worksoc.goaicoach.presentation.KaTrainUxOptions
@@ -117,7 +116,7 @@ internal fun GameReplayScreen(
     replay: GameReplayData,
     onBackClick: () -> Unit,
     /**
-     * 「현 지점부터 커스텀 새 대국하기」(백로그 #172) — 지금 보고 있는 [GameState]를 그대로 준다.
+     * 「N수부터 일반 대국으로 이어하기」(백로그 #172 · #320) — 지금 보고 있는 [GameState]를 그대로 준다.
      *
      * ⚠️ **스냅샷을 여기서 짓지 않는다.** 분기 대국은 결국 셸이 목적지를 `InGame`으로 바꿔야
      * 시작되는데, 이 화면은 셸을 모르고(#156이 지킨 경계) 셸도 다시보기를 모른다
@@ -242,7 +241,7 @@ internal fun GameReplayScreen(
         // ⚠️ **광고와 칩 사이의 완충은 이제 이 섹션 간격(`ReplaySectionGap`) 하나가 맡는다** —
         // 예전에 블런더 섹션 자신이 `top = 12.dp`로 더 얹어 두던 것을 걷어냈다. AdMob의
         // 「실수 클릭 유도 배치 금지」는 여전히 지킨다 — 간격이 0이 아니면 충분하다.
-        // ⚠️ **큰 그래프가 열려 있는 동안은 변곡점 줄과 맨 아래 「새 대국」 버튼을 접는다**(백로그 #226) — 그래프가 화면의 1/3을 쓰는데
+        // ⚠️ **큰 그래프가 열려 있는 동안은 변곡점 줄과 맨 아래 「이어하기」 버튼을 접는다**(백로그 #226) — 그래프가 화면의 1/3을 쓰는데
         // 이 화면에는 스크롤 부모가 없어, 그대로 두면 판에 남는 높이가 없다(S23에서 판이 거의 사라졌다). 넘겨 보는 동안 필요한 것은
         // 그래프·판·이동 버튼이다. 그래프를 닫으면 둘 다 돌아온다.
         if (!isScoreExpanded) {
@@ -307,11 +306,11 @@ internal fun GameReplayScreen(
         )
 
         // ⚠️ **맨 아래다 — 이동 도구와 섞지 않는다.** 위의 이동 버튼은 이 화면 안에서 위치를
-        // 옮기는 것이고, 이것은 **화면을 떠나 새 대국을 시작하는** 버튼이다. 같은 줄에 두면
+        // 옮기는 것이고, 이것은 **화면을 떠나 일반 대국으로 이어 두는** 버튼이다. 같은 줄에 두면
         // 「다음 수」 옆에서 잘못 눌린다.
         onBranchFromHere?.takeIf { !isScoreExpanded }?.let { startBranch ->
             ReplayBranchSection(
-                block = branchedGameBlockAt(state, entry.playerSetup),
+                canBranch = canStartBranchedGameAt(state),
                 moveNumber = moveNumber,
                 language = strings.language,
                 onStartBranch = { startBranch(state) },
@@ -334,16 +333,16 @@ internal fun GameReplayScreen(
 }
 
 /**
- * 「현 지점부터 커스텀 새 대국하기」(백로그 #172).
+ * 「N수부터 일반 대국으로 이어하기」(백로그 #172 · #320) — 어느 기록에서 시작하든 **일반 대국**이다.
  *
- * ⚠️ **끝난 국면과 승급 대국의 기록(#312)에서는 비활성이고, 그 사유를 글로 적는다**(함정 42) — 다시보기는 마지막 수에서
+ * ⚠️ **끝난 국면에서는 비활성이고, 그 사유를 글로 적는다**(함정 42) — 다시보기는 마지막 수에서
  * 열리므로(#156) 기권·종국으로 끝난 판에서는 **들어오자마자** 눌리지 않는 버튼을 만난다.
- * 판정은 `branchedGameBlockAt`(shared) 하나가 갖는다 — 화면이 자기 조건을 따로 쓰면
+ * 판정은 `canStartBranchedGameAt`(shared) 하나가 갖는다 — 화면이 자기 조건을 따로 쓰면
  * 스냅샷을 짓는 쪽과 어긋난다.
  */
 @Composable
 private fun ReplayBranchSection(
-    block: BranchedGameBlock?,
+    canBranch: Boolean,
     moveNumber: Int,
     language: UiLanguage,
     onStartBranch: () -> Unit,
@@ -356,7 +355,7 @@ private fun ReplayBranchSection(
     ) {
         Button(
             onClick = onStartBranch,
-            enabled = block == null,
+            enabled = canBranch,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
@@ -365,9 +364,9 @@ private fun ReplayBranchSection(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (block != null) {
+        if (!canBranch) {
             Text(
-                text = gameReplayBranchBlockedFor(language, block),
+                text = gameReplayBranchBlockedFor(language),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary,
             )

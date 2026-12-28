@@ -43,6 +43,7 @@ import com.worksoc.goaicoach.application.gamehistory.countReviewRecommendationMi
 import com.worksoc.goaicoach.application.guide.GuideSurface
 import com.worksoc.goaicoach.application.rankmeasure.rankMeasureMatchup
 import com.worksoc.goaicoach.application.session.GameSessionTurnTimeState
+import com.worksoc.goaicoach.match.isRankMeasure
 import com.worksoc.goaicoach.presentation.GameScreenState
 import com.worksoc.goaicoach.presentation.GameUiEvent
 import com.worksoc.goaicoach.presentation.shouldCollapseMenuAfterEvent
@@ -202,9 +203,10 @@ internal fun GoCoachContent(
     }
 
     // 기력 변동 팝업(백로그 #219, 사용자 2026-10-07) — **판정 결과 창이 닫힌 뒤에** 띄운다. 둘은 별도 윈도우라 함께 뜨면
-    // 위아래가 정해지지 않는다(함정 7). 승급 대국이 아니면 띄울 것이 없어 아무것도 그리지 않는다.
+    // 위아래가 정해지지 않는다(함정 7). **그 승급 대국의 화면에만** 띄운다 — 결과 창에서 바로 복기로 가 일반 대국으로 이어 두면(#320)
+    // 아직 답하지 않은 승급 창이 남아 있는데, 그 판의 일이 아니다. 나가면 홈이 띄운다.
     val rankMeasureUiState = LocalRankMeasureUiState.current
-    if (finalJudgementToShow == null) RankMeasureChangeDialog(rankMeasureUiState)
+    if (finalJudgementToShow == null && screenState.playerSetup.isRankMeasure()) RankMeasureChangeDialog(rankMeasureUiState)
 
     StoreReviewPromptHost(
         completedJudgementKey = finalJudgementKey?.takeIf {

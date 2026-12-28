@@ -54,6 +54,7 @@ import com.worksoc.goaicoach.application.premium.state.FeatureAccessPolicy
 import com.worksoc.goaicoach.application.premium.state.FeatureId
 import com.worksoc.goaicoach.application.premium.state.MatchInPlay
 import com.worksoc.goaicoach.application.rankmeasure.rankMeasureMatchup
+import com.worksoc.goaicoach.application.rankmeasure.withBoardOfRestoredGame
 import com.worksoc.goaicoach.application.rankmeasure.withEndedRankMeasureGame
 import com.worksoc.goaicoach.application.runtime.RuntimeEventLogPort
 import com.worksoc.goaicoach.application.runtime.RuntimeLogContext
@@ -517,6 +518,7 @@ private fun GoCoachScreen(
             // 않는다. 여기서 넘기지 않으면 대국이 끝나는 순간 그대로 버려진다. 손실집수는
             // 더 이상 여기서 넘기지 않는다 — 호출된 함수가 이 형세로부터 직접 계산한다.
             scoreSnapshots = scoreState.scoreSnapshots,
+            isUntouchedContinuation = sessionSnapshot.core.isUntouchedContinuation,
         )
     }
     val deferredTopMoveAnalysis = remember { TopMoveAnalysisDeferral() }
@@ -627,7 +629,7 @@ private fun GoCoachScreen(
         // 판을 적용해 `Move.Resign`을 지운다. 순서를 바꾸면 뒤로가기 기권이 다시 안 남는다.
         recordFinishedGameOnExit(
             platform.stores.gameHistory, true, scoreState.finalScoreJudgement, gameState, playerSetup,
-            scoreState.scoreSnapshots,
+            scoreState.scoreSnapshots, sessionSnapshot.core.isUntouchedContinuation,
         )
         // 승급 대국이었으면 방금 기록한 판을 기력에 반영하고 일반 대국 설정으로 되돌린다 — 기록 **뒤**, 갈아엎기 **전**(#219).
         leaveRankMeasureGame(playerSetup, rankMeasureUiState, preferencesStore, controllers.settingsController)
@@ -666,6 +668,7 @@ private fun GoCoachScreen(
                 restoreSavedSession = { snap ->
                     if (controllers.savedSessionController.restore(snap)) {
                         sessionStore.save(snap)
+                        settingsState = settingsState.withBoardOfRestoredGame(snap, preferencesStore.load())
                         savedSessionUiState = savedSessionUiState.dismiss()
                         currentDestination = ScreenDestination.InGame
                     } else {
@@ -809,7 +812,7 @@ private fun GoCoachScreen(
         )
     }
 
-    fun leaveGameStep() = leaveGameStepFor(isGameEnded, gameState, isEngineBlockingBusy)
+    fun leaveGameStep() = leaveGameStepFor(isGameEnded, gameState, isEngineBlockingBusy, sessionSnapshot.core.isUntouchedContinuation)
     fun leaveGame() = when (leaveGameStep()) {
         LeaveGameStep.AskToResign -> showResignConfirmFromBack = true
         LeaveGameStep.WaitForScore -> Unit
@@ -1052,7 +1055,8 @@ private fun GoCoachScreen(
                 onFinalJudgementReview = ::activateEndgameJudgementReview,
                 // 백로그 #185. 상태를 여기 두지 않는다 — 훅 예산이 0이라(`FinishedGameFlow` KDoc).
                 onReviewFinishedGame = {
-                    FinishedGameFlow.request(screenState.gameState.moves.size)
+                    // 이어 두기만 하고 끝낸 판(#320)은 기록이 없어 펼칠 것이 없다 — 목록을 보여 준다.
+                    if (!sessionSnapshot.core.isUntouchedContinuation) FinishedGameFlow.request(screenState.gameState.moves.size)
                     currentDestination = ScreenDestination.GameHistory
                 },
                 onOpenGameSetup = { leaveRankMeasureGame(playerSetup, rankMeasureUiState, preferencesStore, controllers.settingsController); currentDestination = ScreenDestination.GameSetup },

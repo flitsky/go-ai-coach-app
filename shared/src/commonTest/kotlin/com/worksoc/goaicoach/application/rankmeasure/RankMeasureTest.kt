@@ -2,6 +2,7 @@ package com.worksoc.goaicoach.application.rankmeasure
 
 import com.worksoc.goaicoach.application.gamehistory.GameHistoryEntry
 import com.worksoc.goaicoach.application.gamehistory.GameReplayData
+import com.worksoc.goaicoach.application.preferences.UserPreferencesSnapshot
 import com.worksoc.goaicoach.application.savedgame.SavedGameSnapshot
 import com.worksoc.goaicoach.application.score.FinalScoreJudgement
 import com.worksoc.goaicoach.application.session.GameSessionSettingsState
@@ -10,6 +11,7 @@ import com.worksoc.goaicoach.match.HumanGameType
 import com.worksoc.goaicoach.match.PlayerSetup
 import com.worksoc.goaicoach.match.SeatController
 import com.worksoc.goaicoach.match.SidePlayerSetup
+import com.worksoc.goaicoach.match.asRegularGame
 import com.worksoc.goaicoach.match.isRankMeasure
 import com.worksoc.goaicoach.shared.domain.BoardSize
 import com.worksoc.goaicoach.shared.domain.GameState
@@ -395,6 +397,16 @@ class RankMeasureTest {
         assertEquals(GameState.empty(boardSize = BoardSize.Thirteen).komi, restored.komi)
         assertTrue(restored.topMovesEnabled, "nothing else changes")
         assertEquals(regular, regular.withEndedRankMeasureGame(snapshot(PlayerSetup(), ended = true)), "a regular game keeps the live settings")
+        val continued = seats.asRegularGame()
+        assertEquals(
+            regular.copy(playerSetup = continued), regular.withEndedRankMeasureGame(snapshot(continued, ended = true)),
+            "a rank match record continued as a regular game (#320) brings only its seats back",
+        )
+        // 진행 중인 판을 되살리는 길(이어하기 · 다시보기) — 승급 대국은 그 판으로, 일반 대국은 승급 대국의 판이 남아 있어도 일반 설정으로.
+        val stored = UserPreferencesSnapshot(boardSize = BoardSize.Nineteen, handicapCount = 4, komi = 0.5)
+        val rankBoard = regular.copy(boardSize = BoardSize.Thirteen, handicapCount = 0, komi = GameState.empty(boardSize = BoardSize.Thirteen).komi)
+        assertEquals(rankBoard, regular.withBoardOfRestoredGame(snapshot(seats, ended = false), stored))
+        assertEquals(regular, rankBoard.withBoardOfRestoredGame(snapshot(continued, ended = false), stored))
         assertEquals(regular, regular.withEndedRankMeasureGame(snapshot(seats, ended = false)), "a game still in progress is restored by the resume path")
     }
 

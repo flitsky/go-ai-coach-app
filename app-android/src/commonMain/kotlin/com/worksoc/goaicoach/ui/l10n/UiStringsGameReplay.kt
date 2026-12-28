@@ -1,6 +1,5 @@
 package com.worksoc.goaicoach.ui.l10n
 
-import com.worksoc.goaicoach.application.gamehistory.BranchedGameBlock
 import com.worksoc.goaicoach.application.gamehistory.ScoreSwingMaxCount
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -145,7 +144,10 @@ private val NoScoreSwings: Map<UiLanguage, String> = mapOf(
 )
 
 /**
- * 「현 지점부터 커스텀 새 대국하기」 버튼(백로그 #172).
+ * 「N수부터 일반 대국으로 이어하기」 버튼(백로그 #172 · #320).
+ *
+ * ⚠️ **「일반 대국」이라고 말한다**(사용자 2026-12-28) — 승급 대국의 기록에서 이어 두어도 일반 대국이라, 승급 대국이 이어지는 것으로
+ * 읽히면 안 된다. 홈 카드([UiStrings.startMatch])와 같은 이름을 쓴다.
  *
  * ⚠️ **수순 번호를 문구에 넣는다** — 이 버튼은 *"지금 보고 있는 그 자리"* 에서 갈라진다는 것이
  * 전부이고, 번호가 없으면 어느 국면에서 시작하는지 화면 어디에서도 다시 확인할 수 없다
@@ -153,41 +155,32 @@ private val NoScoreSwings: Map<UiLanguage, String> = mapOf(
  * 한 것이다(2026-09-20 결정).
  */
 private val BranchLabels: Map<UiLanguage, (Int) -> String> = mapOf(
-    UiLanguage.Korean to { moveNumber: Int -> "${moveNumber}수부터 새 대국" },
-    UiLanguage.English to { moveNumber: Int -> "New game from move $moveNumber" },
-    UiLanguage.Japanese to { moveNumber: Int -> "$moveNumber 手目から新規対局" },
-    UiLanguage.ChineseSimplified to { moveNumber: Int -> "从第 $moveNumber 手开始新对局" },
+    UiLanguage.Korean to { moveNumber: Int -> "${moveNumber}수부터 일반 대국으로 이어하기" },
+    UiLanguage.English to { moveNumber: Int -> "Continue as Normal Match from move $moveNumber" },
+    UiLanguage.Japanese to { moveNumber: Int -> "$moveNumber 手目から通常対局で続ける" },
+    UiLanguage.ChineseSimplified to { moveNumber: Int -> "从第 $moveNumber 手以普通对局继续" },
 )
 
 /** 0수(시작 국면)에서 갈라질 때 — 붙일 번호가 없다. */
 private val BranchFromStartLabels: Map<UiLanguage, String> = mapOf(
-    UiLanguage.Korean to "시작 국면부터 새 대국",
-    UiLanguage.English to "New game from the start",
-    UiLanguage.Japanese to "開始局面から新規対局",
-    UiLanguage.ChineseSimplified to "从开局开始新对局",
+    UiLanguage.Korean to "처음부터 일반 대국으로 시작하기",
+    UiLanguage.English to "Normal Match from the start",
+    UiLanguage.Japanese to "最初から通常対局を始める",
+    UiLanguage.ChineseSimplified to "从头开始普通对局",
 )
 
 /**
- * 새 대국을 시작할 수 없을 때 버튼 아래 붙는 사유 — 이유([BranchedGameBlock])마다 한 줄. 승급 대국의 기록이면 어느 수순에서도
- * 풀리지 않으므로 「한 수 전으로 돌아가라」고 말하지 않는다(#312).
+ * 이어 둘 수 없을 때(끝난 국면) 버튼 아래 붙는 사유.
  *
  * ⚠️ **비활성만으로는 이유가 안 보인다**(함정 42) — 다시보기는 **마지막 수에서 열리므로**(#156)
  * 기권·종국으로 끝난 판에서는 들어오자마자 눌리지 않는 버튼을 보게 된다. "왜"가 없으면 고장이다.
  * 기조대로 *"기다리면 된다"* 고 말하지 않는다 — 한 수 전으로 돌아가면 **지금** 풀린다.
  */
-private val BranchBlockedReasons: Map<BranchedGameBlock, Map<UiLanguage, String>> = mapOf(
-    BranchedGameBlock.FinishedPosition to mapOf(
-        UiLanguage.Korean to "이미 끝난 국면입니다. 한 수 전으로 돌아가면 그 자리에서 새 대국을 시작할 수 있습니다.",
-        UiLanguage.English to "This position is already finished. Step back one move to branch from there.",
-        UiLanguage.Japanese to "すでに終局した局面です。一手戻ればそこから新規対局を始められます。",
-        UiLanguage.ChineseSimplified to "该局面已经结束。回退一手即可从那里开始新对局。",
-    ),
-    BranchedGameBlock.RankMeasureGame to mapOf(
-        UiLanguage.Korean to "승급 대국 기록에서는 새 대국을 시작할 수 없습니다.",
-        UiLanguage.English to "You can't start a new game from a Rank Match record.",
-        UiLanguage.Japanese to "昇級対局の記録からは新規対局を始められません。",
-        UiLanguage.ChineseSimplified to "无法从升级对局的记录开始新对局。",
-    ),
+private val BranchBlockedReasons: Map<UiLanguage, String> = mapOf(
+    UiLanguage.Korean to "이미 끝난 국면입니다. 한 수 전으로 돌아가면 그 자리에서 이어 둘 수 있습니다.",
+    UiLanguage.English to "This position is already finished. Step back one move to play on from there.",
+    UiLanguage.Japanese to "すでに終局した局面です。一手戻ればそこから続けて打てます。",
+    UiLanguage.ChineseSimplified to "该局面已经结束。回退一手即可从那里继续下。",
 )
 
 /**
@@ -202,19 +195,19 @@ private val BranchBlockedReasons: Map<BranchedGameBlock, Map<UiLanguage, String>
 private val BranchOverwriteMessages: Map<UiLanguage, (Int) -> String> = mapOf(
     UiLanguage.Korean to { moveNumber: Int ->
         "저장된 대국이 있습니다. 새 대국을 시작하면 그 대국은 이어서 둘 수 없습니다. " +
-            "${moveNumber}수 자리에서 새 대국을 시작할까요?"
+            "${moveNumber}수 자리에서 일반 대국을 시작할까요?"
     },
     UiLanguage.English to { moveNumber: Int ->
         "A saved match exists. Starting a new match means you can no longer resume it. " +
-            "Start a new game from move $moveNumber?"
+            "Start a Normal Match from move $moveNumber?"
     },
     UiLanguage.Japanese to { moveNumber: Int ->
         "保存された前回の対局が存在します。新しい対局を開始すると前回の対局は再開できなくなります。" +
-            "$moveNumber 手目から新しい対局を始めますか？"
+            "$moveNumber 手目から通常対局を始めますか？"
     },
     UiLanguage.ChineseSimplified to { moveNumber: Int ->
         "存在已保存的前局。开始新对局后将无法继续之前的对局。" +
-            "要从第 $moveNumber 手开始新对局吗？"
+            "要从第 $moveNumber 手开始普通对局吗？"
     },
 )
 
@@ -296,8 +289,7 @@ internal fun gameReplayBranchLabelFor(language: UiLanguage, moveNumber: Int): St
         BranchLabels.getValue(language)(moveNumber)
     }
 
-internal fun gameReplayBranchBlockedFor(language: UiLanguage, block: BranchedGameBlock): String =
-    BranchBlockedReasons.getValue(block).getValue(language)
+internal fun gameReplayBranchBlockedFor(language: UiLanguage): String = BranchBlockedReasons.getValue(language)
 
 internal fun gameReplayBranchOverwriteMessageFor(language: UiLanguage, moveNumber: Int): String =
     BranchOverwriteMessages.getValue(language)(moveNumber)

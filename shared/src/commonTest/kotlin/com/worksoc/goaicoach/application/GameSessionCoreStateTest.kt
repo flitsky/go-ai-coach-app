@@ -87,6 +87,7 @@ class GameSessionCoreStateTest {
         )
 
         val next = baseCoreState(isGameEnded = true)
+            .copy(inheritedMoves = listOf(Move.Pass(StoneColor.Black)))
             .applyGameSessionResetPlan(reset)
 
         assertEquals(reset.gameState, next.gameState)
@@ -101,6 +102,7 @@ class GameSessionCoreStateTest {
         // 새 대국 시작은 프리미엄 매치 바인딩용 matchGeneration도 함께 증가시켜야 한다.
         assertEquals(1L, next.runtimeState.matchGeneration)
         assertEquals("New game started.", next.engineMessage)
+        assertNull(next.inheritedMoves, "a new game does not continue a recorded one")
     }
 
     @Test
@@ -131,7 +133,7 @@ class GameSessionCoreStateTest {
             nextAnalysisState = afterMove,
         )
 
-        val next = baseCoreState().applyAutoAiTurnDisplayPlan(display)
+        val next = baseCoreState().applyAutoAiTurnDisplayPlan(display, hasHumanSeat = true)
 
         assertEquals(afterMove, next.gameState)
         assertEquals(playLevel, next.runtimeState.playLevel)
@@ -144,6 +146,32 @@ class GameSessionCoreStateTest {
         assertEquals("Black E5", next.moveReviewState.lastMoveText)
         assertEquals("Score estimate complete.", next.engineMessage)
     }
+
+    private fun undoTo(state: GameState, vararg reviews: MoveReviewMarker) = UndoLocalStatePlan(
+        gameState = state,
+        candidateText = "Undo cleared current Top Moves.",
+        reviewAnalysis = MoveAnalysisSnapshot.empty(state),
+        scoreText = "Score estimate not current.",
+        scoreSnapshots = emptyList(),
+        moveReviewText = "Move review cleared by undo.",
+        moveReviews = reviews.toList(),
+        lastMoveText = "Black D4",
+        endgameLog = "Endgame log cleared by undo.",
+    )
+
+    private fun aiTurnDisplay(afterMove: GameState) = AutoAiTurnDisplayPlan(
+        playLevel = PlayLevelSetting(),
+        profile = EngineProfile(),
+        analysisPreset = PlayLevelSetting().analysisPreset,
+        gameState = afterMove,
+        turnEngineMessage = "",
+        candidateText = "",
+        lastMoveText = "",
+        scoreDisplay = ScoreEstimateDisplayPlan("", null, listOf(localScoreSnapshot(afterMove)), ""),
+        shouldResolveEndgame = false,
+        endgamePrePassCandidates = emptyList(),
+        nextAnalysisState = afterMove,
+    )
 
     @Test
     fun applyAutoAiTurnFailureDisplayPlanKeepsBoardAndScoreState() {
@@ -304,17 +332,7 @@ class GameSessionCoreStateTest {
             moveNumber = 1,
             tone = MoveReviewTone.Good,
         )
-        val undo = UndoLocalStatePlan(
-            gameState = GameState.empty(),
-            candidateText = "Undo cleared current Top Moves.",
-            reviewAnalysis = MoveAnalysisSnapshot.empty(GameState.empty()),
-            scoreText = "Score estimate not current.",
-            scoreSnapshots = emptyList(),
-            moveReviewText = "Move review cleared by undo.",
-            moveReviews = listOf(marker),
-            lastMoveText = "Black D4",
-            endgameLog = "Endgame log cleared by undo.",
-        )
+        val undo = undoTo(GameState.empty(), marker)
 
         val next = baseCoreState(isGameEnded = true, engineMessage = "previous message")
             .applyUndoLocalStatePlan(undo)
@@ -356,6 +374,7 @@ class GameSessionCoreStateTest {
             lastMoveText = "None",
             endgameLog = "restored endgame log",
             engineMessage = "Saved game restored.",
+            inheritedMoves = listOf(Move.Pass(StoneColor.Black)),
         )
 
         val next = baseCoreState(isGameEnded = true).applySavedGameRestorePlan(restore)
@@ -363,6 +382,34 @@ class GameSessionCoreStateTest {
         assertEquals(1L, next.runtimeState.sessionGeneration)
         // 저장된 대국 로드는 새 매치를 여는 것과 동등하므로 matchGeneration도 함께 증가한다.
         assertEquals(1L, next.runtimeState.matchGeneration)
+        assertEquals(restore.inheritedMoves, next.inheritedMoves)
+    }
+
+    /**
+     * 「한 수도 안 둔 판」(백로그 #320) — 사람이 두기 전에 AI가 이은 수와 기권은 둔 것이 아니다. 무른 뒤에 두었으면 원 기록과
+     * 같은 자리여도 둔 것이고, AI끼리 두는 판에서는 AI의 수가 곧 둔 수다. 좌석을 보고 재지 않으므로 끝난 판에서 다음 대국의 좌석을 골라도 답이 바뀌지 않는다.
+     */
+    @Test
+    fun aContinuedGameIsUntouchedUntilAPersonPlays() {
+        fun play(row: Int, column: Int, player: StoneColor) = Move.Play(player, BoardCoordinate(row, column))
+        val inherited = GameState.empty().play(play(2, 2, StoneColor.Black))
+        val continued = baseCoreState().copy(gameState = inherited, inheritedMoves = inherited.moves)
+        fun GameSessionCoreState.on(state: GameState) = copy(gameState = state)
+        fun GameSessionCoreState.aiPlays(move: Move, hasHumanSeat: Boolean = true) =
+            applyAutoAiTurnDisplayPlan(aiTurnDisplay(gameState.play(move)), hasHumanSeat)
+        val answered = continued.aiPlays(play(6, 6, StoneColor.White))
+
+        assertTrue(continued.isUntouchedContinuation)
+        assertTrue(answered.isUntouchedContinuation, "the AI answered, the person has not played")
+        assertTrue(answered.on(answered.gameState.play(Move.Resign(StoneColor.Black))).isUntouchedContinuation)
+        assertFalse(answered.on(answered.gameState.play(Move.Pass(StoneColor.Black))).isUntouchedContinuation)
+        val played = answered.on(answered.gameState.play(play(2, 6, StoneColor.Black)))
+        assertFalse(played.aiPlays(play(6, 2, StoneColor.White)).isUntouchedContinuation, "the next AI move does not hide the person's move")
+        val undone = continued.applyUndoLocalStatePlan(undoTo(GameState.empty()))
+        assertTrue(undone.isUntouchedContinuation, "going back is not playing")
+        assertFalse(undone.on(inherited).aiPlays(play(4, 4, StoneColor.White)).isUntouchedContinuation, "played the recorded move again, by hand")
+        assertFalse(continued.aiPlays(play(6, 6, StoneColor.White), hasHumanSeat = false).isUntouchedContinuation, "nobody sits here, so an AI move counts")
+        assertFalse(continued.copy(inheritedMoves = null).isUntouchedContinuation, "not a continued game")
     }
 
     @Test

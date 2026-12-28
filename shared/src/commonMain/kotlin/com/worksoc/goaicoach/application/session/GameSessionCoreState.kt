@@ -15,6 +15,7 @@ import com.worksoc.goaicoach.application.undo.UndoLocalStatePlan
 import com.worksoc.goaicoach.shared.domain.BoardSize
 import com.worksoc.goaicoach.shared.domain.GameSetup
 import com.worksoc.goaicoach.shared.domain.GameState
+import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.domain.Ruleset
 import com.worksoc.goaicoach.shared.policy.MoveAnalysisSnapshot
 
@@ -27,7 +28,23 @@ data class GameSessionCoreState(
     val moveReviewState: GameSessionMoveReviewState,
     val engineMessage: String,
     val turnTimeState: GameSessionTurnTimeState = GameSessionTurnTimeState.reset(gameState, 0L),
+    /**
+     * 다시보기에서 이어 둔 판이면 **사람이 두지 않은 앞부분** — 물려받은 수순과, 사람이 두기 전에 AI가 이은 수([applyAutoAiTurnDisplayPlan]).
+     * 무르면 남은 데까지만 남는다([applyUndoLocalStatePlan]) — 그 뒤에 둔 수는 원 기록과 같은 자리여도 둔 것이다.
+     * 이어 둔 판이 아니면 `null`. 판을 새로 열 때마다 갈린다.
+     */
+    val inheritedMoves: List<Move>? = null,
 ) {
+    /**
+     * **이어 두기만 하고 한 수도 두지 않은 판**인가(백로그 #320, 사용자 2026-12-28) — 그대로 끝내도 원 기록과 다를 것이 없어 대국 기록에 새로
+     * 남기지 않는다. 기권은 둔 수가 아니고 통과는 둔 수다. ⚠️ 좌석을 보고 재지 않는다 — 좌석은 대국 중에도, 끝난 판에서도 바뀐다.
+     */
+    val isUntouchedContinuation: Boolean
+        get() {
+            val inherited = inheritedMoves ?: return false
+            return gameState.moves.drop(inherited.size).all { move -> move is Move.Resign }
+        }
+
     fun applyScoreEstimateDisplayPlan(score: ScoreEstimateDisplayPlan): GameSessionCoreState =
         copy(
             scoreState = scoreState.applyScoreEstimateDisplayPlan(score),
@@ -121,6 +138,7 @@ data class GameSessionCoreState(
                 state = reset.gameState,
                 nowMillis = currentEpochMillis(),
             ),
+            inheritedMoves = null,
         )
 
     /**
@@ -177,11 +195,13 @@ data class GameSessionCoreState(
                 state = restore.gameState,
                 nowMillis = currentEpochMillis(),
             ),
+            inheritedMoves = restore.inheritedMoves,
         )
 
     fun applyUndoLocalStatePlan(undo: UndoLocalStatePlan): GameSessionCoreState =
         copy(
             gameState = undo.gameState,
+            inheritedMoves = inheritedMoves?.take(undo.gameState.moves.size),
             isGameEnded = false,
             runtimeState = runtimeState.nextSessionGeneration(),
             analysisState = GameSessionAnalysisState.reset(
@@ -231,9 +251,11 @@ data class GameSessionCoreState(
             engineMessage = failure.engineMessage,
         )
 
-    fun applyAutoAiTurnDisplayPlan(display: AutoAiTurnDisplayPlan): GameSessionCoreState =
+    /** @param hasHumanSeat 사람이 앉은 판인가 — AI끼리 두는 판에서는 AI의 수가 곧 둔 수다([isUntouchedContinuation]). */
+    fun applyAutoAiTurnDisplayPlan(display: AutoAiTurnDisplayPlan, hasHumanSeat: Boolean): GameSessionCoreState =
         copy(
             gameState = display.gameState,
+            inheritedMoves = if (hasHumanSeat && isUntouchedContinuation) display.gameState.moves else inheritedMoves,
             runtimeState = runtimeState.applyAutoAiTurnDisplayPlan(display),
             analysisState = analysisState
                 .copy(

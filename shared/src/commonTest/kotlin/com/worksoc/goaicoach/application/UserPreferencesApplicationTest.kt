@@ -7,6 +7,7 @@ import com.worksoc.goaicoach.match.HumanGameType
 import com.worksoc.goaicoach.match.PlayerSetup
 import com.worksoc.goaicoach.match.SeatController
 import com.worksoc.goaicoach.match.SidePlayerSetup
+import com.worksoc.goaicoach.match.asRegularGame
 import com.worksoc.goaicoach.shared.domain.BoardSize
 import com.worksoc.goaicoach.shared.domain.Ruleset
 import com.worksoc.goaicoach.shared.domain.StoneColor
@@ -298,16 +299,22 @@ class UserPreferencesApplicationTest {
     @Test
     fun autosaveKeepsTheRegularGameSetupWhileARankMeasureGameIsLive() {
         val regularOpponent = PlayerSetup(white = SidePlayerSetup(SeatController.Ai, playLevel = PlayLevelSetting(level = 3)))
+        val rankMeasure = PlayerSetup(
+            black = SidePlayerSetup(SeatController.Human, humanGameType = HumanGameType.RankMeasure),
+            white = SidePlayerSetup(SeatController.Ai, playLevel = KgsRank.kyu(15).toPlayLevelSetting()),
+        )
+        // 그 기록을 일반 대국으로 이어 둔 판(#320)도 상대가 급수 AI라 같다.
+        listOf(rankMeasure, rankMeasure.asRegularGame()).forEach { live -> assertRegularSetupSurvives(regularOpponent, live) }
+    }
+
+    private fun assertRegularSetupSurvives(regularOpponent: PlayerSetup, live: PlayerSetup) {
         val store = RecordingUserPreferencesStore()
         store.save(UserPreferencesSnapshot(playerSetup = regularOpponent, boardSize = BoardSize.Nineteen, handicapCount = 3, komi = 0.5))
 
         runUserPreferencesAutosave(
             request = UserPreferencesAutosaveRequest(
                 settingsState = GameSessionSettingsState(
-                    playerSetup = PlayerSetup(
-                        black = SidePlayerSetup(SeatController.Human, humanGameType = HumanGameType.RankMeasure),
-                        white = SidePlayerSetup(SeatController.Ai, playLevel = KgsRank.kyu(15).toPlayLevelSetting()),
-                    ),
+                    playerSetup = live,
                     autoPlayDelaySetting = AutoPlayDelaySetting.Default,
                     searchTimeSettings = SearchTimeSettings(SearchTimeLimit.WithinTenSeconds),
                     topMovesEnabled = false,

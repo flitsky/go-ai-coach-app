@@ -54,6 +54,7 @@ import com.worksoc.goaicoach.application.rankmeasure.runRankMeasureAdjustment
 import com.worksoc.goaicoach.application.rankmeasure.started
 import com.worksoc.goaicoach.application.rankmeasure.withRankForNextMeasureGame
 import com.worksoc.goaicoach.match.PlayerSetup
+import com.worksoc.goaicoach.match.isKeptOutOfRegularSettings
 import com.worksoc.goaicoach.match.isRankMeasure
 import com.worksoc.goaicoach.platform.AppNotice
 import com.worksoc.goaicoach.shared.domain.BoardSize
@@ -209,7 +210,7 @@ internal data class RankMeasureStart(
  * - 늘 **호선 · 기본 덤**이다. 기력을 재는 판에 접바둑을 걸면 이긴 것이 그 급수를 이긴 것이 아니게 된다.
  * - 고른 판 크기가 그 기력에서 못 두는 판이면 둘 수 있는 가장 작은 판으로 옮긴다(`rankMeasureBoardSizeFor`).
  *
- * ⚠️ 이 설정은 **일반 대국 설정을 덮어쓰지 않는다** — 자동저장이 건너뛰고(`keepingRegularGameSetupDuringRankMeasure`),
+ * ⚠️ 이 설정은 **일반 대국 설정을 덮어쓰지 않는다** — 자동저장이 건너뛰고(`keepingRegularGameSetup`),
  * 이 판을 나가면 [leaveRankMeasureGame]이 저장돼 있던 일반 설정으로 되돌린다.
  */
 internal fun beginRankMeasureGame(
@@ -253,7 +254,8 @@ internal fun prepareNextRankMeasureGame(
 }
 
 /**
- * 승급 대국을 **나간다** — 일반 대국에서 부르면 아무 일도 하지 않는다.
+ * 승급 대국을 **나간다** — 일반 대국에서 부르면 아무 일도 하지 않는다. 승급 대국의 기록을 일반 대국으로 이어 둔 판(#320)은 2만 한다:
+ * 기력에 셀 판은 아니지만 상대가 급수 AI라 설정은 되돌려야 한다.
  *
  * 1. 방금 기록된 판을 기력에 반영한다. 뒤로 가기로 기권한 판은 나가는 순간에 기록되고 곧 화면에서 사라지므로 여기서 센다
  *    (이미 센 판이면 건너뛴다). 기력이 바뀌면 나간 자리(홈)에서 팝업이 뜬다([RankMeasureChangeDialog]).
@@ -269,8 +271,8 @@ internal fun leaveRankMeasureGame(
     preferencesStore: UserPreferencesStorePort,
     settings: GameSettingsController,
 ) {
-    if (!playerSetup.isRankMeasure()) return
-    rankMeasure.countLatestRecordedGame()
+    if (playerSetup.isRankMeasure()) rankMeasure.countLatestRecordedGame()
+    if (!playerSetup.isKeptOutOfRegularSettings()) return
     val regular = preferencesStore.load()
     settings.changePlayerSetup(regular.playerSetup)
     settings.changeBoardSize(regular.boardSize)

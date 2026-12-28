@@ -6,6 +6,7 @@ import com.worksoc.goaicoach.application.engine.localScoreSnapshot
 import com.worksoc.goaicoach.application.score.FinalScoreDisplayPlan
 import com.worksoc.goaicoach.match.PlayerSetup
 import com.worksoc.goaicoach.shared.domain.GameState
+import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.domain.describe
 import com.worksoc.goaicoach.shared.enginecontract.EngineProfile
 import com.worksoc.goaicoach.shared.policy.MoveAnalysisSnapshot
@@ -26,6 +27,8 @@ data class SavedGameRestorePlan(
     val lastMoveText: String,
     val endgameLog: String,
     val engineMessage: String,
+    /** [SavedGameSnapshot.inheritedMoves] 그대로. */
+    val inheritedMoves: List<Move>? = null,
 )
 
 internal sealed class SavedGameRestoreRequestPlan {
@@ -63,6 +66,7 @@ internal fun buildSavedGameRestorePlan(
         lastMoveText = state.moves.lastOrNull()?.describe(state.boardSize) ?: "None",
         endgameLog = "No endgame result recorded after restore.",
         engineMessage = "Previous game restored at move ${state.moves.size}.",
+        inheritedMoves = snapshot.inheritedMoves,
     )
 }
 

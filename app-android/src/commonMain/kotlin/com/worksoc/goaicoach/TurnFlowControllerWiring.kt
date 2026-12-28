@@ -14,6 +14,7 @@ import com.worksoc.goaicoach.application.session.TurnTimeMoveUpdate
 import com.worksoc.goaicoach.application.time.currentEpochMillis
 import com.worksoc.goaicoach.application.topmoves.TopMovesController
 import com.worksoc.goaicoach.application.undo.UndoController
+import com.worksoc.goaicoach.match.hasHumanSeat
 import com.worksoc.goaicoach.shared.domain.GameState
 
 /**
@@ -128,7 +129,7 @@ internal fun wireAutoAiTurnController(
         applyAutoAiTurnCancelled = { cancel: AutoAiTurnScheduleValidationPlan -> context.setAutoAiTurnUiState(context.autoAiTurnUiState().applyAutoAiTurnScheduleValidationPlan(cancel)) },
         recordTurnMove = { player, nowMillis, nextPlayer -> context.turnTimeState().recordMove(player = player, nowMillis = nowMillis, nextPlayer = nextPlayer) },
         applyTurnTimeUpdate = { update: TurnTimeMoveUpdate -> context.setTurnTimeState(update.after) },
-        applyTurnDisplay = { display: AutoAiTurnDisplayPlan -> if (display.shouldResolveEndgame) context.activateEndgameJudgementReview(); context.displayStateApplier.applyAutoAiTurnDisplayPlan(display) },
+        applyTurnDisplay = { display: AutoAiTurnDisplayPlan -> if (display.shouldResolveEndgame) context.activateEndgameJudgementReview(); context.displayStateApplier.applyAutoAiTurnDisplayPlan(display, context.playerSetup().hasHumanSeat()) },
         applyTurnFailureDisplay = { error: Throwable -> context.displayStateApplier.applyAutoAiTurnFailureDisplayPlan(buildAutoAiTurnFailureDisplayPlan(error)) },
         completeAutoAiTurnRun = { context.setAutoAiTurnUiState(context.autoAiTurnUiState().completeAutoAiTurnRun()) },
         appendEngineOperationDiscardLog = context.lifecycleController::appendDiscardLog,

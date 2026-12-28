@@ -26,13 +26,19 @@ internal enum class LeaveGameStep {
      */
     WaitForScore,
 
-    /** 끝난 판 — 바로 나간다. */
+    /** 끝난 판, 또는 다시보기에서 이어 두기만 하고 한 수도 두지 않은 판(기록할 것이 없다 — #320) — 바로 나간다. */
     Leave,
 }
 
-internal fun leaveGameStepFor(isGameEnded: Boolean, gameState: GameState, isEngineBlockingBusy: Boolean): LeaveGameStep =
+internal fun leaveGameStepFor(
+    isGameEnded: Boolean,
+    gameState: GameState,
+    isEngineBlockingBusy: Boolean,
+    isUntouchedContinuation: Boolean,
+): LeaveGameStep =
     when {
         isGameEnded -> LeaveGameStep.Leave
         isEngineBlockingBusy && MatchReferee.shouldResolveEndgame(gameState) -> LeaveGameStep.WaitForScore
+        isUntouchedContinuation -> LeaveGameStep.Leave
         else -> LeaveGameStep.AskToResign
     }

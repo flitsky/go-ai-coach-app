@@ -2,6 +2,7 @@ package com.worksoc.goaicoach.match
 
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.policy.PlayLevelSetting
+import com.worksoc.goaicoach.shared.policy.customRank
 
 val HumanPlayer = StoneColor.Black
 val AiPlayer = StoneColor.White
@@ -151,6 +152,22 @@ data class SidePlayerSetup(
  */
 fun PlayerSetup.isRankMeasure(): Boolean =
     listOf(black, white).any { side -> side.controller == SeatController.Human && side.humanGameType == HumanGameType.RankMeasure }
+
+/**
+ * 같은 두 상대가 **일반 대국**으로 두는 좌석 배치(백로그 #320) — 사람 좌석의 「승급 대국」 표시만 뗀다. 상대는 그 급수의 AI 그대로다.
+ * 다시보기에서 이어 두는 판이 쓴다: 표시가 남으면 진 판을 유리한 수순에서 다시 시작해 이겨 급수를 올릴 수 있다(#312).
+ */
+fun PlayerSetup.asRegularGame(): PlayerSetup {
+    fun SidePlayerSetup.regular() = if (humanGameType == HumanGameType.RankMeasure) copy(humanGameType = HumanGameType.Normal) else this
+    return copy(black = black.regular(), white = white.regular())
+}
+
+/**
+ * **일반 대국 설정에 남기지 않는** 좌석 배치인가 — 승급 대국, 그리고 승급 대국의 기록을 일반 대국으로 이어 둔 판([asRegularGame]).
+ * 둘 다 상대가 급수를 직접 정한 AI라 대국 설정에서 고를 수 없는 좌석이다. 남기면 다음 「일반 대국」이 캐릭터가 아니라 급수 AI와 열린다.
+ */
+fun PlayerSetup.isKeptOutOfRegularSettings(): Boolean =
+    isRankMeasure() || listOf(black, white).any { side -> side.controller == SeatController.Ai && side.playLevel.customRank() != null }
 
 /**
  * 이 좌석 배치에 **그룹 기본보다 더 깊이 읽는 AI**(초고수)가 앉아 있는가(백로그 #215) — 그런 AI는 「AI 생각 시간 제한」이

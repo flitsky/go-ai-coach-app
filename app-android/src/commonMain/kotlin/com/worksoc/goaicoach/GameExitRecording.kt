@@ -48,7 +48,8 @@ internal fun recordFinishedGameOnExit(
     finalScoreJudgement: FinalScoreJudgement?,
     gameState: GameState,
     playerSetup: PlayerSetup,
-    scoreSnapshots: List<ScoreSnapshot> = emptyList(),
+    scoreSnapshots: List<ScoreSnapshot>,
+    isUntouchedContinuation: Boolean,
 ) {
     runGameHistoryAppendIfCompleted(
         isGameEnded = isGameEnded,
@@ -61,5 +62,6 @@ internal fun recordFinishedGameOnExit(
         // 여기서 기록되므로, 빠뜨리면 **그 판만 형세 없는** 기록이 된다. 손실집수는
         // 넘길 필요가 없다 — 호출된 함수가 이 형세로부터 직접 계산한다.
         scoreSnapshots = scoreSnapshots,
+        isUntouchedContinuation = isUntouchedContinuation,
     )
 }

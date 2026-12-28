@@ -47,6 +47,14 @@ class ReplayRecordingContractTest {
         )
     }
 
+    /** 이어 두기만 하고 끝낸 판을 거르려면(#320) 두 경로가 모두 그 판정을 넘겨야 한다 — 한쪽만 빠지면 그 길로 기록이 새로 쌓인다. */
+    @Test
+    fun bothRecordingPathsSkipAnUntouchedContinuation() {
+        assertTrue(goCoachApp.contains("isUntouchedContinuation = sessionSnapshot.core.isUntouchedContinuation"))
+        assertTrue(goCoachApp.contains("scoreState.scoreSnapshots, sessionSnapshot.core.isUntouchedContinuation,"))
+        assertTrue(exitRecording.contains("isUntouchedContinuation = isUntouchedContinuation"))
+    }
+
     /**
      * ⚠️ **U-35(2026-09-18)의 강제 상시 탐색은 2026-09-20에 걷어냈다** — "추천 수 보기"를 꺼도
      * 매 턴 사전 분석이 돌아 대국 진행을 방해한다는 제보 때문이다(백로그 #151 개정).

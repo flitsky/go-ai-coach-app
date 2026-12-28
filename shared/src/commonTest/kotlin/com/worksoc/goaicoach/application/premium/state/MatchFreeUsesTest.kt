@@ -5,6 +5,7 @@ import com.worksoc.goaicoach.application.rankmeasure.rankMeasurePlayerSetup
 import com.worksoc.goaicoach.match.PlayerSetup
 import com.worksoc.goaicoach.match.SeatController
 import com.worksoc.goaicoach.match.SidePlayerSetup
+import com.worksoc.goaicoach.match.asRegularGame
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.policy.KgsRank
 import kotlin.test.Test
@@ -66,11 +67,11 @@ class MatchFreeUsesTest {
     }
 
     /**
-     * 무료 사용을 주는 판은 **사람이 캐릭터와 두는 판**이다(사용자: *"캐릭터와 대국할 때"*). 승급 대국에서는 형세 보기·추천 수가
-     * 누구에게나 꺼져 있고(#219), AI끼리·사람끼리 두는 판은 캐릭터와 두는 판이 아니다.
+     * 무료 사용을 주는 판은 **사람이 AI와 두는 일반 대국**이다(사용자: *"캐릭터와 대국할 때"*) — 승급 대국의 기록을 일반 대국으로 이어 둔
+     * 판도 그렇다(#320). 승급 대국에서는 형세 보기·추천 수가 누구에게나 꺼져 있고(#219), AI끼리·사람끼리 두는 판은 아니다.
      */
     @Test
-    fun onlyAGameBetweenAPersonAndACharacterGetsTheFreeUses() {
+    fun onlyARegularGameBetweenAPersonAndAnAiGetsTheFreeUses() {
         val humanVsCharacter = PlayerSetup()
         val characterVsHuman = PlayerSetup(black = SidePlayerSetup(SeatController.Ai), white = SidePlayerSetup(SeatController.Human))
         val aiVsAi = PlayerSetup(black = SidePlayerSetup(SeatController.Ai), white = SidePlayerSetup(SeatController.Ai))
@@ -78,7 +79,9 @@ class MatchFreeUsesTest {
 
         assertTrue(isFreeUseMatch(humanVsCharacter))
         assertTrue(isFreeUseMatch(characterVsHuman))
-        assertFalse(isFreeUseMatch(rankMeasurePlayerSetup(StoneColor.Black, KgsRank.kyu(10))))
+        val rankMatch = rankMeasurePlayerSetup(StoneColor.Black, KgsRank.kyu(10))
+        assertFalse(isFreeUseMatch(rankMatch))
+        assertTrue(isFreeUseMatch(rankMatch.asRegularGame()))
         assertFalse(isFreeUseMatch(aiVsAi))
         assertFalse(isFreeUseMatch(humanVsHuman))
     }

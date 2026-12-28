@@ -2,14 +2,17 @@ package com.worksoc.goaicoach.application.rankmeasure
 
 import com.worksoc.goaicoach.application.gamehistory.GameHistoryEntry
 import com.worksoc.goaicoach.application.gamehistory.GameReplayData
+import com.worksoc.goaicoach.application.preferences.UserPreferencesSnapshot
 import com.worksoc.goaicoach.application.savedgame.SavedGameSnapshot
 import com.worksoc.goaicoach.application.session.GameSessionSettingsState
 import com.worksoc.goaicoach.match.HumanGameType
 import com.worksoc.goaicoach.match.PlayerSetup
 import com.worksoc.goaicoach.match.SeatController
 import com.worksoc.goaicoach.match.SidePlayerSetup
+import com.worksoc.goaicoach.match.isKeptOutOfRegularSettings
 import com.worksoc.goaicoach.match.isRankMeasure
 import com.worksoc.goaicoach.shared.domain.BoardSize
+import com.worksoc.goaicoach.shared.domain.GameState
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.policy.KgsRank
 import com.worksoc.goaicoach.shared.policy.customRank
@@ -228,14 +231,30 @@ fun PlayerSetup.withRankForNextMeasureGame(state: RankMeasureState): PlayerSetup
  * 끝난 판의 복원은 판과 판정만 되살리고 좌석은 살아 있는 설정의 것을 쓴다. 일반 대국은 그 설정이 곧 그 판의 설정이라 문제가 없었지만,
  * 승급 대국의 좌석·판 크기·호선은 **일반 설정에 저장되지 않는다**([rankMeasurePlayerSetup] 참고) — 그대로 두면 되살아난 판이
  * 캐릭터와 둔 일반 대국으로 보이고(상대 이름·진영이 틀린다), 「재대국」이 일반 대국으로 시작하며, 이어하기 저장분도 그렇게 덮인다
- * (2026-10-06 에뮬레이터). 그래서 그 판의 것을 설정에 다시 올린다. 일반 대국이거나 아직 진행 중인 판이면 그대로 돌려준다.
+ * (2026-10-06 에뮬레이터). 그래서 그 판의 것을 설정에 다시 올린다. 승급 기록을 일반 대국으로 이어 둔 판(#320)은 **좌석만** 올린다 —
+ * 「재대국」은 여느 이어 둔 판처럼 일반 대국 설정의 판으로 연다. 여느 일반 대국이거나 아직 진행 중인 판이면 그대로 돌려준다.
  */
-fun GameSessionSettingsState.withEndedRankMeasureGame(snapshot: SavedGameSnapshot): GameSessionSettingsState =
-    if (snapshot.finalScoreJudgement == null || !snapshot.playerSetup.isRankMeasure()) {
-        this
+fun GameSessionSettingsState.withEndedRankMeasureGame(snapshot: SavedGameSnapshot): GameSessionSettingsState {
+    if (snapshot.finalScoreJudgement == null || !snapshot.playerSetup.isKeptOutOfRegularSettings()) return this
+    val seated = copy(playerSetup = snapshot.playerSetup)
+    return if (snapshot.playerSetup.isRankMeasure()) seated.withRankMeasureBoard(snapshot.gameState) else seated
+}
+
+/**
+ * 판을 되살릴 때(이어하기 · 다시보기에서 이어 두기 · 사진) 살아 있는 **판 크기·접바둑·덤**을 맞춘다(백로그 #320) — 승급 대국이면 그 판의 것,
+ * 아니면 저장된 일반 대국 설정([regular]). 되살리기는 좌석만 그 판의 것으로 바꾸므로 안 맞추면 둘이 섞인다: 승급 대국이 끝난 화면에서 곧장
+ * 다른 판을 이어 두면 승급 대국의 판이 일반 설정으로 저장되고, 앱이 꺼졌다 이어한 승급 대국의 「재대국」은 일반 설정의 접바둑으로 열려 기력에 세어진다.
+ */
+fun GameSessionSettingsState.withBoardOfRestoredGame(snapshot: SavedGameSnapshot, regular: UserPreferencesSnapshot): GameSessionSettingsState =
+    if (snapshot.playerSetup.isRankMeasure()) {
+        withRankMeasureBoard(snapshot.gameState)
     } else {
-        copy(playerSetup = snapshot.playerSetup, boardSize = snapshot.gameState.boardSize, handicapCount = 0, komi = snapshot.gameState.komi)
+        copy(boardSize = regular.boardSize, handicapCount = regular.handicapCount, komi = regular.komi)
     }
+
+/** 승급 대국은 늘 호선이다. */
+private fun GameSessionSettingsState.withRankMeasureBoard(game: GameState): GameSessionSettingsState =
+    copy(boardSize = game.boardSize, handicapCount = 0, komi = game.komi)
 
 /**
  * 끝난 판이 기력을 어떻게 옮겼는가 — 사용자에게 **팝업으로** 알릴 일이다. 오를 수 있는 승리는 여기가 아니라

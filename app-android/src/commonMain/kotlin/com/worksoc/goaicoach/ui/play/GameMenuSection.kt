@@ -39,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.worksoc.goaicoach.match.hasDeepSearchingAi
-import com.worksoc.goaicoach.match.isRankMeasure
+import com.worksoc.goaicoach.match.isKeptOutOfRegularSettings
 import com.worksoc.goaicoach.platform.appBuildInfo
 import com.worksoc.goaicoach.presentation.GameActionButtonRole
 import com.worksoc.goaicoach.presentation.GameScreenState
@@ -258,7 +258,8 @@ internal fun ExpandedGameMenuSection(
             // ⚠️ **엔진이 바빠도 잠그지 않는다**(2026-09-30) — AI 대 AI에서는 늘 바빠 「사람」으로 되돌릴 수 없었다.
             //   바꾼 좌석은 다음 수부터 적용된다(`buildPlayerSetupChangePlan`).
             // ⚠️ 승급 대국의 좌석은 잠근다(백로그 #219) — 상대를 캐릭터로 바꾸거나 AI에게 넘기면 그 판은 더는 기력을 재는 판이 아니다.
-            enabled = !screenState.playerSetup.isRankMeasure(),
+            //   그 기록을 일반 대국으로 이어 둔 판(#320)도 같다 — 급수 AI는 여기서 고르는 상대가 아니라, 바꾸면 되돌릴 길이 없다.
+            enabled = !screenState.playerSetup.isKeptOutOfRegularSettings(),
             onPlayerSetupChange = { setup -> onEvent(GameUiEvent.ChangePlayerSetup(setup)) },
         )
 

@@ -105,7 +105,7 @@ import com.worksoc.goaicoach.application.guide.GuideTarget
 import com.worksoc.goaicoach.application.premium.state.FeatureId
 import com.worksoc.goaicoach.match.PlayerSetup
 import com.worksoc.goaicoach.match.SeatController
-import com.worksoc.goaicoach.match.isRankMeasure
+import com.worksoc.goaicoach.match.isKeptOutOfRegularSettings
 import com.worksoc.goaicoach.presentation.KaTrainUxOptions
 import com.worksoc.goaicoach.shared.domain.BoardCoordinate
 import com.worksoc.goaicoach.shared.domain.BoardSize
@@ -1394,18 +1394,18 @@ private const val FallbackAiCharacterLevel = 3
  * 2. 아니면(첫 설정 그대로 · 승급 대국의 좌석) 대국 기록에서 가장 최근의 일반 대국의 상대. 기록은 이때만 읽는다([history]는 그래서 함수다).
  * 3. 일반 대국을 둔 적이 없으면 `null` — 카드는 흑백 돌을 그린다. 마지막 판이 둘이서였으면 역시 `null`이다(상대가 캐릭터가 아니다).
  * ⚠️ 첫 설정(흑 사람 · 백 판다)만으로는 「한 번도 안 뒀다」와 「기본 판다와 뒀다」를 가를 수 없다 — 그래서 2가 기록을 본다.
- * 승급 대국의 상대는 급수로 정한 AI라 캐릭터가 아니다 — 그 판의 좌석은 건너뛴다.
+ * 승급 대국의 상대는 급수로 정한 AI라 캐릭터가 아니다 — 그 판과 그 기록을 일반 대국으로 이어 둔 판(#320)의 좌석은 건너뛴다.
  */
 internal fun lastPlayedCharacterOrNull(
     playerSetup: PlayerSetup,
     hasResumableSession: Boolean,
     history: () -> List<GameHistoryEntry>,
 ): BotCharacter? {
-    if (!playerSetup.isRankMeasure() && (hasResumableSession || playerSetup != DefaultPlayerSetup)) {
+    if (!playerSetup.isKeptOutOfRegularSettings() && (hasResumableSession || playerSetup != DefaultPlayerSetup)) {
         return aiSeatCharacterOrNull(playerSetup)
     }
     val lastNormalGame = history()
-        .filter { entry -> entry.id != ReferenceGameHistoryId && !entry.playerSetup.isRankMeasure() }
+        .filter { entry -> entry.id != ReferenceGameHistoryId && !entry.playerSetup.isKeptOutOfRegularSettings() }
         .maxByOrNull { entry -> entry.playedAtMillis }
         ?: return null
     return aiSeatCharacterOrNull(lastNormalGame.playerSetup)
