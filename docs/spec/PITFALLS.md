@@ -1273,6 +1273,8 @@
     - 처방: 끝난 판을 되살리는 자리에서 그 판의 좌석·판 크기·호선을 설정 상태에 다시 올린다 — `GameSessionSettingsState.withEndedRankMeasureGame`(`application/rankmeasure/RankMeasure.kt`).
     - ⚠️ **설정 컨트롤러로 올리지 말 것.** `GameSettingsController.changeBoardSize`·`changeHandicapCount`·`changeKomi`는 끝난 판에서 불리면 `refreshNewGamePreview()`로 **판을 새 대국 미리보기로 갈아엎는다** —
       되살린 판이 빈 판이 된다. 설정 상태를 직접 고친다. (새 대국을 여는 길 — `beginRankMeasureGame`·`prepareNextRankMeasureGame` — 에서는 어차피 판을 새로 만드니 컨트롤러로 바꿔도 된다.)
+    - ⚠️ **좌석만 바꿔도 새어 나간다**(#320 검토, 2026-12-28) — 승급 대국이 끝난 화면에서 복기로 가 다른 판을 이어 두면 좌석은 그 판의 것이 되지만, 살아 있는 판 크기·접바둑·덤은
+      아직 승급 대국의 것이다. 거기서 캐릭터와 둔 기록을 열면 자동저장이 그것을 일반 설정으로 적는다. 그래서 판을 되살리는 한 길목(`restoreSavedSession`)이 판 설정을 맞춘다(`withBoardOfRestoredGame` — 승급 대국이면 그 판의 것, 아니면 저장된 일반 설정).
     - ⚠️ 같은 날 드러난 이웃: 대국 기록의 중복 판정이 **수순 개수·승자·기권 여부** 셋만 견줘, 그 셋이 우연히 같은 다음 판을 "이미 기록됨"으로 버렸다(기록이 없으니 기력에도 반영되지 않는다).
       지금은 본문의 수순 전체까지 견준다(`runGameHistoryAppendIfCompleted`). 수순까지 같은 두 판(둘 다 첫 수 전에 기권)은 여전히 하나로 본다 — 판을 가르는 식별자가 없다.
       #319부터는 AI의 첫 수를 기다리다 연달아 기권한 두 판도 여기 든다 — 두 번째는 기록에도 승급 대국의 연패에도 안 들어간다(에뮬레이터 확인 2026-12-28).
