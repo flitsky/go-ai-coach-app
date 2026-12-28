@@ -280,8 +280,9 @@ data class GameState(
             handicapCount = handicapCount,
             komi = komi,
             setupStones = setupStones,
-            // 둔 수가 있으면 첫 수의 색이 첫 차례다 — 없으면 지금 차례가 곧 첫 차례.
-            firstPlayer = moves.firstOrNull()?.player ?: nextPlayer,
+            // 둔 수가 있으면 첫 수의 색이 첫 차례다 — 없으면 지금 차례가 곧 첫 차례. 기권은 차례와 무관하게 들어오고 차례를
+            // 넘기지도 않으므로 세지 않는다 — 상대의 첫 수를 기다리다 기권한 판의 첫 차례는 상대다(백로그 #319).
+            firstPlayer = moves.firstOrNull { it !is Move.Resign }?.player ?: nextPlayer,
         )
 
     fun stoneAt(coordinate: BoardCoordinate): StoneColor? = stones[coordinate]

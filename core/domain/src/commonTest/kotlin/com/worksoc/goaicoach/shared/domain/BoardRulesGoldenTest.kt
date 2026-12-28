@@ -143,6 +143,22 @@ class BoardRulesGoldenTest {
     }
 
     /**
+     * **기권은 상대 차례에도 받는다**(백로그 #319) — 상대가 생각하는 동안 던질 수 있다. 상대의 첫 수도 나오기 전에 던져도 그 판의
+     * **첫 차례는 상대**다 — 기권한 색을 첫 차례로 읽으면 다시보기가 판을 거꾸로 연다.
+     */
+    @Test
+    fun resigningOnTheOpponentsTurnIsAcceptedAndDoesNotChangeWhoPlaysFirst() {
+        val before = GameState.empty(boardSize = BoardSize.Nine)
+
+        val resigned = before.play(Move.Resign(StoneColor.White))
+
+        assertEquals(listOf<Move>(Move.Resign(StoneColor.White)), resigned.moves)
+        assertEquals(StoneColor.Black, resigned.nextPlayer)
+        assertEquals(before.setup, resigned.setup)
+        assertEquals(resigned, GameStateReplayer.replay(resigned.setup, resigned.moves))
+    }
+
+    /**
      * **여러 점을 이어 놓는 자살수도 거부된다.**
      *
      * 기존 `suicideMoveIsRejected`는 단점 자살수만 본다. 여기서는 착수로 세 점짜리 그룹이 완성되며
@@ -187,12 +203,6 @@ class BoardRulesGoldenTest {
             name = "차례가 아닌 쪽의 통과",
             state = plainState(nextPlayer = StoneColor.Black),
             move = Move.Pass(StoneColor.White),
-            expectedMessagePart = "Expected Black",
-        ),
-        RejectionCase(
-            name = "차례가 아닌 쪽의 기권",
-            state = plainState(nextPlayer = StoneColor.Black),
-            move = Move.Resign(StoneColor.White),
             expectedMessagePart = "Expected Black",
         ),
         RejectionCase(

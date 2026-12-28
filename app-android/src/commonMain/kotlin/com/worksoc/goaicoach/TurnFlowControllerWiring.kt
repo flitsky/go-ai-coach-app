@@ -177,6 +177,7 @@ internal fun wireHumanMoveController(
         isEngineReady = { context.isEngineReady() },
         isEngineBlockingBusy = { context.isEngineBlockingBusy() },
         cancelBackgroundOperations = context.lifecycleController::cancelBackgroundOperations,
+        cancelInFlightAiTurn = context.lifecycleController::cancelInFlightAutoAiTurn,
         onEngineMessage = { message -> context.setEngineMessage(message) },
         onConsecutivePassesDetected = context::activateEndgameJudgementReview,
         clearUndoEngineInterventionQuietWindow = context::clearUndoEngineInterventionQuietWindow,

@@ -163,6 +163,13 @@ fun PlayerSetup.hasDeepSearchingAi(): Boolean =
 fun PlayerSetup.hasHumanSeat(): Boolean =
     listOf(black, white).any { side -> side.controller == SeatController.Human }
 
+/**
+ * 지금 기권한다면 **누가** 던지는가(백로그 #319) — 둘 차례인 사람, 상대(AI)의 차례면 그것을 기다리는 사람이다. AI끼리 두는
+ * 판에는 기권할 사람이 없다(`null`).
+ */
+fun PlayerSetup.resigningPlayer(nextPlayer: StoneColor): StoneColor? =
+    listOf(nextPlayer, nextPlayer.opponent).firstOrNull { color -> sideFor(color).controller == SeatController.Human }
+
 fun SidePlayerSetup.aiCharacterProfile(): AiCharacterProfile? =
     if (controller == SeatController.Ai) {
         AiCharacterProfile(playLevel = playLevel)

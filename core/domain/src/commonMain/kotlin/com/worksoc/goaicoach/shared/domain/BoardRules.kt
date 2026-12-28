@@ -16,7 +16,7 @@ package com.worksoc.goaicoach.shared.domain
  * ([BoardRulesValidateTest]의 무작위 대조 테스트가 이것을 지킨다).
  */
 sealed class MoveRejection {
-    /** 차례가 아닌 쪽의 착수·통과·기권. */
+    /** 차례가 아닌 쪽의 착수·통과. 기권은 차례를 가리지 않는다(`BoardRules.resign`). */
     data object WrongTurn : MoveRejection()
 
     /** 좌표가 판 밖(착수에만 해당). */
@@ -66,7 +66,7 @@ object BoardRules {
         when (move) {
             is Move.Play -> validatePlay(state, move)
             is Move.Pass -> validateTurn(state, move)
-            is Move.Resign -> validateTurn(state, move)
+            is Move.Resign -> null
         }
 
     private fun validateTurn(
@@ -171,15 +171,14 @@ object BoardRules {
         )
     }
 
+    /**
+     * 기권은 **차례를 가리지 않는다**(백로그 #319) — 상대가 생각하는 동안에도 던질 수 있다. 차례를 넘기지도 않으므로
+     * [GameState.nextPlayer]는 기권하기 전 그대로다. 던진 쪽은 차례가 아니라 [Move.Resign.player]가 말한다.
+     */
     private fun resign(
         state: GameState,
         move: Move.Resign,
-    ): GameState {
-        require(move.player == state.nextPlayer) {
-            "Expected ${state.nextPlayer.label}, got ${move.player.label}"
-        }
-        return state.copy(moves = state.moves + move, koPoint = null, koForbiddenFor = null)
-    }
+    ): GameState = state.copy(moves = state.moves + move, koPoint = null, koForbiddenFor = null)
 
     private fun nextKoPoint(
         capturedStones: Set<BoardCoordinate>,

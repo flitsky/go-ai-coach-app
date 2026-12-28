@@ -98,7 +98,7 @@ internal fun runScheduledAutoAiTurnApplication(
     val job = request.launchAutoAiEffect {
         isBodyEntered = true
         // ⚠️ **정리(busy 해제·예약 해제)는 `finally`에서 한다**(refactor backlog #74, 설계 B-6). 이 블록은 취소될
-        // 수 있다 — 무르기·나가기·새 대국·이어하기·「엔진 다시 시작하기」가 Job을 취소한다. 정리를 본문 끝에
+        // 수 있다 — 무르기·기권·나가기·새 대국·이어하기·「엔진 다시 시작하기」가 Job을 취소한다. 정리를 본문 끝에
         // 두면 취소가 그것을 건너뛰어 busy와 예약 표시(pending)가 영원히 남고, **AI가 다시는 두지 않는다.**
         // 취소되면 실패 문구·후속 분석은 없다(그 둘은 `finally` 뒤·완료 적용 안에 있다).
         var startedOperationId: String? = null

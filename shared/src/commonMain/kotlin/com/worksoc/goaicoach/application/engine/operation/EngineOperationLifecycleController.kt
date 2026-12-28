@@ -278,8 +278,8 @@ class EngineOperationLifecycleController(
     }
 
     /**
-     * 도는 AI 차례를 **취소**한다(refactor backlog #74) — 무르기·나가기·새 대국·이어하기(분기 포함)·「엔진 다시
-     * 시작하기」가 부른다. Android 홈(일시정지)은 부르지 않는다 — 돌아오면 그 수가 그대로 둬져 있어야 한다.
+     * 도는 AI 차례를 **취소**한다(refactor backlog #74) — 무르기·기권·나가기·새 대국·이어하기(분기 포함)·「엔진
+     * 다시 시작하기」가 부른다. Android 홈(일시정지)은 부르지 않는다 — 돌아오면 그 수가 그대로 둬져 있어야 한다.
      *
      * 취소된 Job은 **곧바로** 끝난다(refactor backlog #15) — 막힌 GTP 읽기에 매달린 호출자도 답을 기다리지 않고
      * 취소로 돌아가고, 그 답 받기는 2계층 배수(`KataGoProcessEngineAdapter`의 `drainThenUnlock`)가 그 핸들의 왕복

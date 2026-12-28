@@ -30,7 +30,7 @@ import com.worksoc.goaicoach.shared.scoring.ScoreSnapshot
  *
  * ## 2026-10-07 — 뒤로가기 기권은 이제 보통 **그 자리에서 끝난다**
  * 사용자 결정으로 대국 중의 뒤로 가기는 대국 화면의 「기권」 버튼과 같은 일을 한다(판이 끝나고 화면에 남는다) — 그 판은 위의
- * `LaunchedEffect`가 기록한다. 위 수순(기권 직후 곧바로 `exitToHome()`)은 **기권이 들어가지 않았을 때의 폴백**으로만 남았고,
+ * `LaunchedEffect`가 기록한다. 위 수순(기권 직후 곧바로 `exitToHome()`)은 **기권이 들어가지 않았을 때**(AI끼리 두는 판 — 기권할 사람이 없다)**의 폴백**으로만 남았고,
  * 이 함수는 끝난 판에서 나가는 모든 길목의 안전망으로 그대로 둔다(멱등이라 이미 기록된 판은 건너뛴다).
  *
  * ## ⚠️ 두 번 기록되지 않는다
@@ -57,8 +57,8 @@ internal fun recordFinishedGameOnExit(
         playerSetup = playerSetup,
         nowMillis = currentEpochMillis(),
         store = store,
-        // ⚠️ **이 경로도 형세를 실어야 한다**(백로그 #151). 뒤로가기 기권은 여기서만
-        // 기록되므로, 빠뜨리면 **기권으로 끝난 판만 형세 없는** 기록이 된다. 손실집수는
+        // ⚠️ **이 경로도 형세를 실어야 한다**(백로그 #151). 화면의 효과가 기록하기 전에 나가면
+        // 여기서 기록되므로, 빠뜨리면 **그 판만 형세 없는** 기록이 된다. 손실집수는
         // 넘길 필요가 없다 — 호출된 함수가 이 형세로부터 직접 계산한다.
         scoreSnapshots = scoreSnapshots,
     )

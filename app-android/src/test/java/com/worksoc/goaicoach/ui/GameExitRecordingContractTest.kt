@@ -27,9 +27,8 @@ class GameExitRecordingContractTest {
      * ⚠️ **기록이 `refreshNewGamePreview()`보다 앞서야 한다.**
      *
      * `refreshNewGamePreview()`는 `applyGameSetupPreview`로 **새 미리보기 판을 적용**한다 —
-     * 즉 `gameState.moves`가 통째로 갈린다. 뒤로가기 기권은 `dispatch(ResignCurrentGame)`와
-     * `exitToHome()`을 **한 핸들러 안에서 연달아** 부르므로, 순서가 뒤집히면 기록 함수가 볼 때
-     * `Move.Resign`이 이미 사라지고 없다.
+     * 즉 `gameState.moves`가 통째로 갈린다. 화면의 효과가 아직 기록하지 못한 끝난 판에서 나가면
+     * 이 호출이 마지막 기회인데, 순서가 뒤집히면 기록 함수가 볼 때 `Move.Resign`이 이미 사라지고 없다.
      *
      * ⚠️ 순서를 되돌려도 **다른 테스트는 전부 초록**이다. 이 단언 하나가 유일한 그물이다.
      */
@@ -63,7 +62,7 @@ class GameExitRecordingContractTest {
     /**
      * **대국 중의 뒤로 가기는 대국 화면의 「기권」 버튼과 같은 일을 한다**(사용자 2026-10-07) — 판이 그 자리에서 끝난다.
      * 기권 확인 뒤에 무조건 나가 버리면, 연패로 기력이 내려간 것을 알리는 팝업을 볼 자리가 없다(폰에서 그렇게 지나갔다).
-     * 나가는 것은 **기권이 들어가지 않았을 때**(AI가 두는 순간·AI끼리 두는 판)의 폴백뿐이다.
+     * 나가는 것은 **기권이 들어가지 않았을 때**(AI끼리 두는 판)의 폴백뿐이다.
      */
     @Test
     fun aBackKeyResignationEndsTheGameInPlaceInsteadOfLeaving() {
@@ -75,14 +74,23 @@ class GameExitRecordingContractTest {
         )
     }
 
+    /** 누가 던지는지는 컨트롤러가 정한다(#319) — 셸이 「둘 차례인 색」으로 기권을 만들면 AI 차례의 기권이 거절되어 판이 기록 없이 사라진다. */
+    @Test
+    fun theShellLetsTheControllerDecideWhoResigns() {
+        assertTrue(
+            "셸의 기권 처리가 `HumanMoveController.resign`을 거치지 않는다 — AI가 생각하는 중의 기권이 기록되지 않는다(#319).",
+            shell.contains("resignCurrentGameIfAllowed(isGameEnded, controllers.humanMoveController::resign)"),
+        )
+    }
+
     /** 거절된 기권이 판을 끝내면 안 된다 — 결과 없는 끝난 판에 갇히고, 저장된 판이 기록 없이 지워진다. */
     @Test
     fun aRefusedResignationDoesNotEndTheGame() {
         var ended = 0
-        resignCurrentGameIfAllowed(isGameEnded = false, StoneColor.Black, submitMove = { false }) { ended++ }
+        resignCurrentGameIfAllowed(isGameEnded = false, resign = { false }) { ended++ }
         assertEquals(0, ended)
 
-        resignCurrentGameIfAllowed(isGameEnded = false, StoneColor.Black, submitMove = { true }) { ended++ }
+        resignCurrentGameIfAllowed(isGameEnded = false, resign = { true }) { ended++ }
         assertEquals(1, ended)
     }
 

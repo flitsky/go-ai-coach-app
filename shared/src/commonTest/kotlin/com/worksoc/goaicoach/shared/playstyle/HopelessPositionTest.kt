@@ -143,7 +143,7 @@ class HopelessPositionTest {
         assertNull(HopelessPosition.resignationGrounds(StoneColor.White, boardAfter(65), crushed))
     }
 
-    /** 제 차례가 아니면 근거가 없다 — 기권은 제 차례에만 둘 수 있다. 이기는 쪽에서 보면 같은 기록이 아무것도 아니다(부호). */
+    /** 제 차례가 아니면 근거가 없다 — AI는 두기 전에, 제 차례에만 제안한다. 이기는 쪽에서 보면 같은 기록이 아무것도 아니다(부호). */
     @Test
     fun onlyTheSideToMoveAndOnlyTheLosingSide() {
         val whiteIsBehind = readingsAfterBlackMoves(25..35 step 2, whiteScoreLead = -30.0)

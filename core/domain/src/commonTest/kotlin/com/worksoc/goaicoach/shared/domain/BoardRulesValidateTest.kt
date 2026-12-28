@@ -32,9 +32,6 @@ class BoardRulesValidateTest {
             "차례가 아닌 쪽의 통과" to (
                 plainState(nextPlayer = StoneColor.Black) to Move.Pass(StoneColor.White)
             ),
-            "차례가 아닌 쪽의 기권" to (
-                plainState(nextPlayer = StoneColor.Black) to Move.Resign(StoneColor.White)
-            ),
             "판 밖 좌표" to (
                 plainState(nextPlayer = StoneColor.Black) to
                     Move.Play(StoneColor.Black, BoardCoordinate(row = 9, column = 0))
@@ -58,9 +55,6 @@ class BoardRulesValidateTest {
         )
         assertIs<MoveRejection.WrongTurn>(
             BoardRules.validate(plainState(StoneColor.Black), Move.Pass(StoneColor.White)),
-        )
-        assertIs<MoveRejection.WrongTurn>(
-            BoardRules.validate(plainState(StoneColor.Black), Move.Resign(StoneColor.White)),
         )
         assertIs<MoveRejection.OutOfBounds>(
             BoardRules.validate(

@@ -26,6 +26,7 @@ import com.worksoc.goaicoach.shared.domain.Move
 import com.worksoc.goaicoach.shared.domain.StoneColor
 import com.worksoc.goaicoach.shared.policy.SearchTimeLimit
 import com.worksoc.goaicoach.shared.policy.SearchTimeSettings
+import com.worksoc.goaicoach.ui.play.resignCurrentGameIfAllowed
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -253,6 +254,46 @@ class EngineStallRecoveryWiringTest {
 
         assertTrue("늦은 답은 실제로 돌아왔다", engine.calls.contains("analyze:late-answer"))
         assertCancelledTurnLeftNoTrace(context)
+    }
+
+    /**
+     * A4 — **AI가 생각하는 중의 기권**(backlog #319): 나가려고 기권하면 AI의 차례가 멈추고 사람의 패로 끝난다 — 뒤늦은 답의 돌은
+     * 놓이지 않고, 끝난 판에서 AI를 다시 부르지 않는다. 전에는 거절되어 그 판이 기록 없이 사라졌다.
+     */
+    @Test
+    fun resigningWhileTheAiIsThinkingStopsItsTurnAndEndsTheGameAsThePersonsLoss() {
+        val context = newContext(inGameSession(playerSetup = HumanBlackAiWhite, boardSize = BoardSize.Nine))
+        context.changeCore { it.copy(gameState = it.gameState.play(BlackAtC3)) }
+        val hang = engine.hangNextAnalysis(cancellable = true)
+        startAiTurnUntilTheEngineIsStuck(context, hang)
+        val blackMillisBefore = context.turnTimeState().blackAccumulatedMillis
+
+        dispatch(context, GameUiEvent.ResignCurrentGame)
+
+        val resigned = listOf<Move>(BlackAtC3, Move.Resign(StoneColor.Black))
+        assertEquals(resigned, context.gameState().moves)
+        assertTrue("판이 그 자리에서 끝난다", context.isGameEnded())
+        assertTrue("도는 AI 차례를 취소했다", context.diagnosticLog.events.any { it.code == "engine_operation_cancelled" })
+        assertEquals("AI가 생각한 시간은 사람의 것이 아니다", blackMillisBefore, context.turnTimeState().blackAccumulatedMillis)
+
+        pumpUntil(context, "취소된 차례의 정리") { !context.holder.current.autoAiTurn.isPending && !context.engineIsBusy }
+        hang.answerLate()
+        runTurnAutomationEffect(context)
+        drainQueue(context)
+        assertEquals("늦은 답은 판을 바꾸지 않는다", resigned, context.gameState().moves)
+        assertEquals("끝난 판에서 AI를 다시 부르지 않는다", 1, events(context, "ai_turn_schedule"))
+    }
+
+    /** AI끼리 두는 판에는 기권할 사람이 없다 — 받지 않고, 나가기는 예전처럼 판을 두고 나간다(#319). */
+    @Test
+    fun nobodyResignsAGameBetweenTwoAis() {
+        val ai = SidePlayerSetup(controller = SeatController.Ai)
+        val context = newContext(inGameSession(playerSetup = PlayerSetup(black = ai, white = ai), boardSize = BoardSize.Nine))
+
+        dispatch(context, GameUiEvent.ResignCurrentGame)
+
+        assertTrue(context.gameState().moves.isEmpty())
+        assertFalse(context.isGameEnded())
     }
 
     /**
@@ -604,7 +645,7 @@ class EngineStallRecoveryWiringTest {
     }
 
     /**
-     * 사용자 동작 — `GoCoachApp.dispatch`가 이 시나리오의 세 이벤트에 묶는 것과 **같은 손잡이**다(무르기, 「엔진 다시
+     * 사용자 동작 — `GoCoachApp.dispatch`가 이 시나리오의 이벤트들에 묶는 것과 **같은 손잡이**다(무르기, 기권, 「엔진 다시
      * 시작하기」 = `restartEngineForStalledTurn(engineClient::forceResetEngine)`, 「한 번 더 기다리기」(상태 B) =
      * `retryTimedOutTurn`). 앱처럼 그 순간의 컨트롤러를 새로 배선해 쓴다. 나머지 손잡이는 닿으면 터진다.
      */
@@ -626,7 +667,7 @@ class EngineStallRecoveryWiringTest {
                 hideTopMoves = { unexpected("hideTopMoves") },
                 undoLastTurn = controllers.undoController::undoLastTurn,
                 submitMove = { unexpected("submitMove") },
-                resignCurrentGame = { unexpected("resignCurrentGame") },
+                resignCurrentGame = { resignCurrentGameIfAllowed(context.isGameEnded(), controllers.humanMoveController::resign) { context.setIsGameEnded(true) } },
                 dismissResumePrompt = { unexpected("dismissResumePrompt") },
                 acceptCacheOptimizationPrompt = { unexpected("acceptCacheOptimizationPrompt") },
                 dismissCacheOptimizationPrompt = { unexpected("dismissCacheOptimizationPrompt") },

@@ -28,8 +28,8 @@ class ReplayRecordingContractTest {
     private val wipe = source("src/main/java/com/worksoc/goaicoach/DeveloperModeResetCoordinator.kt")
 
     /**
-     * ⚠️ **기록 경로는 둘이다** — 평소의 `LaunchedEffect`와, 뒤로가기 기권 전용
-     * `recordFinishedGameOnExit`(#96). 한쪽만 실으면 **기권으로 끝난 판만 형세가 없는** 기록이 된다.
+     * ⚠️ **기록 경로는 둘이다** — 평소의 `LaunchedEffect`와, 끝난 판에서 나가는 길목의
+     * `recordFinishedGameOnExit`(#96). 한쪽만 실으면 **서둘러 나간 판만 형세가 없는** 기록이 된다.
      *
      * ⚠️ **손실집수(`moveEvaluations`)는 더 이상 호출부가 넘기지 않는다**(2026-09-20 개정) —
      * `runGameHistoryAppendIfCompleted`가 `scoreSnapshots`로부터 직접 계산한다. 그래서 여기서
@@ -42,7 +42,7 @@ class ReplayRecordingContractTest {
             goCoachApp.contains("scoreSnapshots = scoreState.scoreSnapshots"),
         )
         assertTrue(
-            "뒤로가기 기권 경로가 형세를 안 넘긴다 — 기권 판만 형세 없는 기록이 된다(#96·#151).",
+            "나가는 길목의 기록이 형세를 안 넘긴다 — 서둘러 나간 판만 형세 없는 기록이 된다(#96·#151).",
             exitRecording.contains("scoreSnapshots = scoreSnapshots"),
         )
     }
